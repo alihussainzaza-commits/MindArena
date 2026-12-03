@@ -17,13 +17,17 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
-
 @main
 struct MindArenaApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
+
+    // One shared session for the whole app, passed down through the environment.
+    @State private var session = SessionStore()
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environment(session)
         }
     }
 }

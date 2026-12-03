@@ -1,0 +1,125 @@
+//
+//  AuthService.swift
+//  MindArena
+//
+//  Created by BP-36-201-02 on 03/12/2026.
+//
+
+import Foundation
+
+// Errors we can show the user during sign in / sign up / joining a room.
+enum AuthError: LocalizedError {
+    case invalidCredentials
+    case duplicateEmail
+    case weakPassword
+    case invalidDisplayName
+    case roomNotFound
+    case roomFull
+    case roomStarted
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidCredentials: "That email or password doesn't match. Try again."
+        case .duplicateEmail: "An account with this email already exists."
+        case .weakPassword: "Your password must be at least 8 characters."
+        case .invalidDisplayName: "Your display name must be 2–30 characters."
+        case .roomNotFound: "We couldn't find a room with that code."
+        case .roomFull: "That room is full. Please wait and try again."
+        case .roomStarted: "That game has already started."
+        }
+    }
+}
+
+// Everything to do with signing in and out. The app talks to this, not to
+// Firebase directly, so we can swap the real version in later.
+protocol AuthServiceProtocol: Sendable {
+    func signIn(email: String, password: String) async throws -> AppUser
+    func signUp(displayName: String, email: String, password: String, role: UserRole) async throws -> AppUser
+    func signInGuest(roomCode: String, nickname: String) async throws -> AppUser
+    func sendPasswordReset(email: String) async throws
+    func requestRole(_ role: UserRole, for user: AppUser) async throws -> AppUser
+    func signOut() async
+}
+
+// Reads the categories and their quizzes.
+protocol CatalogServiceProtocol: Sendable {
+    func categories() async -> [Category]
+    func quizzes(for category: CategoryToken) async -> [QuizSummary]
+}
+
+// MARK: - Test versions
+
+// A fake auth service that checks the input and returns sample accounts.
+struct MockAuthService: AuthServiceProtocol {
+    func signIn(email: String, password: String) async throws -> AppUser {
+        try await Task.sleep(for: .milliseconds(300))
+        guard password.count >= 8 else { throw AuthError.invalidCredentials }
+        // If the email matches one of our sample accounts, sign in as that one.
+        if let match = SeedData.allPersonas.first(where: {
+            $0.email.caseInsensitiveCompare(email) == .orderedSame
+        }) {
+            return match
+        }
+        return SeedData.player
+    }
+
+    func signUp(displayName: String, email: String, password: String, role: UserRole) async throws -> AppUser {
+        try await Task.sleep(for: .milliseconds(300))
+        guard (2...30).contains(displayName.trimmingCharacters(in: .whitespaces).count) else {
+            throw AuthError.invalidDisplayName
+        }
+        guard password.count >= 8 else { throw AuthError.weakPassword }
+        guard email.contains("@"), !email.hasPrefix("taken@") else { throw AuthError.duplicateEmail }
+
+        // Creators and hosts start as a normal player with a request waiting.
+        let grantedRole: UserRole = role.requiresApproval ? .player : role
+        return AppUser(
+            id: UUID().uuidString,
+            displayName: displayName,
+            email: email,
+            role: grantedRole,
+            pendingRoleRequest: role.requiresApproval ? role : nil,
+            level: 1, totalXP: 0, weeklyXP: 0, weeklyRank: 0
+        )
+    }
+
+    func signInGuest(roomCode: String, nickname: String) async throws -> AppUser {
+        try await Task.sleep(for: .milliseconds(300))
+        let code = roomCode.uppercased()
+        guard code.count == 6 else { throw AuthError.roomNotFound }
+        guard code != "FULLLL" else { throw AuthError.roomFull }
+        return AppUser(
+            id: UUID().uuidString,
+            displayName: nickname.isEmpty ? "Guest" : nickname,
+            email: "",
+            role: .guest,
+            isGuest: true
+        )
+    }
+
+    func sendPasswordReset(email: String) async throws {
+        try await Task.sleep(for: .milliseconds(300))
+        // We always show the same message afterwards, even if the email isn't
+        // registered, so no one can tell which emails have accounts.
+    }
+
+    func requestRole(_ role: UserRole, for user: AppUser) async throws -> AppUser {
+        try await Task.sleep(for: .milliseconds(300))
+        var updated = user
+        updated.pendingRoleRequest = role
+        return updated
+    }
+
+    func signOut() async {}
+}
+
+// Returns the sample categories and quizzes.
+struct MockCatalogService: CatalogServiceProtocol {
+    func categories() async -> [Category] {
+        SeedData.categories.filter(\.isActive)
+    }
+
+    func quizzes(for category: CategoryToken) async -> [QuizSummary] {
+        SeedData.quizzes(for: category)
+    }
+}
