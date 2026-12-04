@@ -1,0 +1,13 @@
+# Project brief and design docs are shared privately, never committed
+CLAUDE.md
+*CLAUDE*.md
+docs/
+
+# Xcode per-user files
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+
+# macOS
+.DS_Store

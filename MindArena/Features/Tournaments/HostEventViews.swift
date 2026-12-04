@@ -1,0 +1,354 @@
+//
+//  HostEventViews.swift
+//  MindArena
+//
+//  Created by Ali Hussain on 04/12/2026.
+//
+
+import SwiftUI
+
+// MARK: - Events tab
+
+// The host's tournaments, split into Upcoming / Completed.
+struct HostEventsView: View {
+    @Environment(HostRouter.self) private var router
+    @State private var tournaments: [Tournament] = []
+    @State private var showCompleted = false
+
+    private let service: TournamentServiceProtocol = MockTournamentService()
+
+    private var visible: [Tournament] {
+        tournaments.filter { showCompleted ? $0.status == .completed : $0.status != .completed && $0.status != .cancelled }
+    }
+
+    var body: some View {
+        RoomScreen(navigationTitle: "Events") {
+            ScreenHeader(contextLabel: "Challenge Host · Events", title: "Your tournaments")
+
+            SegmentedTabs(options: [false, true], titleFor: { $0 ? "Completed" : "Upcoming" },
+                          selection: $showCompleted)
+
+            PrimaryButton("Create tournament", icon: "plus") { router.push(.createRoom) }
+
+            if visible.isEmpty {
+                EmptyStateView(icon: "calendar", title: "No events here",
+                               message: "Tournaments you publish will appear here.")
+            } else {
+                VStack(spacing: MASpacing.sm) {
+                    ForEach(visible) { tournament in
+                        Button {
+                            router.push(.event(tournament))
+                        } label: {
+                            ListRow(title: tournament.name,
+                                    detail: "\(tournament.scheduleText) · \(tournament.registrationText)",
+                                    icon: "trophy", tint: tournament.category.color, trailing: "Manage")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .task { tournaments = await service.tournaments() }
+    }
+}
+
+// MARK: - Event management
+
+struct HostEventManagementView: View {
+    let tournament: Tournament
+    @Environment(HostRouter.self) private var router
+    @State private var showCancel = false
+
+    var body: some View {
+        RoomScreen(navigationTitle: tournament.name) {
+            ScreenHeader(contextLabel: "Challenge Host · Event", title: "Manage \(tournament.name)")
+
+            CardView {
+                VStack(alignment: .leading, spacing: MASpacing.xs) {
+                    Label(tournament.status.title, systemImage: "circle.fill")
+                        .font(MAFont.caption.weight(.semibold))
+                        .foregroundStyle(Color.ma.textLink)
+                    Label("\(tournament.quizTitle) · \(tournament.categoryName)", systemImage: "list.bullet.rectangle")
+                    Label(tournament.scheduleText, systemImage: "calendar")
+                    Label("\(tournament.registrationText) · \(tournament.rounds) rounds", systemImage: "person.3")
+                }
+                .font(MAFont.caption)
+                .foregroundStyle(Color.ma.textPrimary)
+            }
+
+            VStack(spacing: MASpacing.sm) {
+                actionRow("Edit schedule and rules", icon: "slider.horizontal.3", route: .editEvent(tournament))
+                actionRow("Review submitted quizzes", icon: "tray.full", route: .submissions(tournament))
+                actionRow("View registrations and bracket", icon: "person.3", route: .registrations(tournament))
+            }
+
+            InfoNote(text: "Withdrawals before check-in free a place. Missing players receive a no-show loss; byes fill incomplete brackets.",
+                     icon: "info.circle")
+
+            if tournament.status != .completed && tournament.status != .cancelled {
+                SecondaryButton("Cancel tournament", icon: "xmark.circle") { showCancel = true }
+            }
+        }
+        .sheet(isPresented: $showCancel) {
+            CancelEventSheet(tournament: tournament) { reason in
+                router.replaceTop(with: .eventCancelled(tournament, reason))
+            }
+        }
+    }
+
+    private func actionRow(_ title: String, icon: String, route: HostRoute) -> some View {
+        Button {
+            router.push(route)
+        } label: {
+            ListRow(title: title, icon: icon, tint: Color.ma.general, trailing: "Open")
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Registrations
+
+struct HostRegistrationsView: View {
+    let tournament: Tournament
+    @Environment(HostRouter.self) private var router
+    @State private var registrations: [TournamentRegistration] = []
+
+    private let service: TournamentServiceProtocol = MockTournamentService()
+
+    private var checkedIn: Int { registrations.filter(\.checkedIn).count }
+
+    var body: some View {
+        RoomScreen(navigationTitle: "Registrations") {
+            ScreenHeader(contextLabel: "Challenge Host · \(tournament.name)",
+                         title: "Registrations & rounds",
+                         subtitle: "\(tournament.registrationText) · \(checkedIn) checked in")
+
+            List {
+                ForEach(registrations) { registration in
+                    HStack(spacing: MASpacing.md) {
+                        AvatarInitials(name: registration.name, size: 36, tint: Color.ma.reasoning)
+                        Text(registration.name)
+                            .font(MAFont.rowTitle)
+                        Spacer()
+                        Label(registration.checkedIn ? "Checked in" : "Awaiting check-in",
+                              systemImage: registration.checkedIn ? "checkmark.circle.fill" : "clock")
+                            .font(MAFont.caption.weight(.semibold))
+                            .foregroundStyle(registration.checkedIn ? Color.ma.correct : Color.ma.textMuted)
+                    }
+                    .listRowBackground(Color.ma.bgSurface)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .scrollDisabled(true)
+            .frame(height: CGFloat(max(registrations.count, 1)) * 60 + 40)
+            .foregroundStyle(Color.ma.textPrimary)
+
+            InfoNote(text: "Withdrawals free a place before check-in. No-shows lose their round; empty slots become byes.",
+                     icon: "info.circle")
+
+            PrimaryButton("View tournament bracket", icon: "square.grid.3x3") {
+                router.push(.bracket(tournament))
+            }
+        }
+        .task { registrations = await service.registrations(for: tournament) }
+    }
+}
+
+// MARK: - Quiz submissions
+
+struct HostQuizSubmissionsView: View {
+    let tournament: Tournament
+    @State private var submissions: [QuizSubmission] = []
+    @State private var declining: QuizSubmission?
+
+    private let service: TournamentServiceProtocol = MockTournamentService()
+
+    var body: some View {
+        RoomScreen(navigationTitle: "Submissions") {
+            ScreenHeader(contextLabel: "Challenge Host · \(tournament.name)",
+                         title: "Choose quality content",
+                         subtitle: "Creators offered these published quizzes for your event.")
+
+            VStack(spacing: MASpacing.md) {
+                ForEach(submissions) { submission in
+                    submissionCard(submission)
+                }
+            }
+
+            InfoNote(text: "Only published questions are eligible. Hosts choose event content; admins alone approve question accuracy.",
+                     icon: "checkmark.shield")
+        }
+        .task {
+            if submissions.isEmpty { submissions = await service.submissions(for: tournament) }
+        }
+        .sheet(item: $declining) { submission in
+            DeclineSubmissionSheet(submission: submission) { feedback in
+                update(submission.id) {
+                    $0.status = .declined
+                    $0.feedback = feedback
+                }
+            }
+        }
+    }
+
+    private func submissionCard(_ submission: QuizSubmission) -> some View {
+        CardView(fill: Color.ma.bgSurface) {
+            VStack(alignment: .leading, spacing: MASpacing.sm) {
+                Text(submission.quizTitle)
+                    .font(MAFont.section)
+                    .foregroundStyle(Color.ma.textPrimary)
+                Text("\(submission.creatorName) · Published · \(submission.questionCount) approved questions")
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+                Text("Submitted for \(tournament.name)")
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+
+                switch submission.status {
+                case .pending:
+                    HStack(spacing: MASpacing.sm) {
+                        PrimaryButton("Accept quiz", icon: "checkmark") {
+                            update(submission.id) { $0.status = .accepted }
+                        }
+                        SecondaryButton("Decline") { declining = submission }
+                    }
+                case .accepted:
+                    Label("Accepted for this event", systemImage: "checkmark.circle.fill")
+                        .font(MAFont.caption.weight(.semibold))
+                        .foregroundStyle(Color.ma.correct)
+                case .declined:
+                    VStack(alignment: .leading, spacing: MASpacing.xs) {
+                        Label("Submission declined", systemImage: "xmark.circle.fill")
+                            .font(MAFont.caption.weight(.semibold))
+                            .foregroundStyle(Color.ma.wrong)
+                        Text("Feedback: \(submission.feedback) \(submission.creatorName) is notified; its published status is unchanged.")
+                            .font(MAFont.caption)
+                            .foregroundStyle(Color.ma.textMuted)
+                    }
+                }
+            }
+        }
+    }
+
+    private func update(_ id: String, _ change: (inout QuizSubmission) -> Void) {
+        guard let index = submissions.firstIndex(where: { $0.id == id }) else { return }
+        change(&submissions[index])
+    }
+}
+
+// Declining needs feedback for the creator.
+private struct DeclineSubmissionSheet: View {
+    let submission: QuizSubmission
+    let onConfirm: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var feedback = ""
+
+    private var isValid: Bool { !feedback.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var body: some View {
+        NavigationStack {
+            RoomScreen(navigationTitle: "Decline") {
+                ScreenHeader(contextLabel: "Challenge Host · Submissions",
+                             title: "Decline \(submission.quizTitle)?",
+                             subtitle: "Tell \(submission.creatorName) why. Feedback is required.")
+                MATextField(title: "Feedback", text: $feedback,
+                            placeholder: "e.g. This quiz does not match the event topic.")
+                DestructiveButton(title: "Decline with feedback", icon: "xmark") {
+                    onConfirm(feedback.trimmingCharacters(in: .whitespacesAndNewlines))
+                    dismiss()
+                }
+                .disabled(!isValid)
+                .opacity(isValid ? 1 : 0.5)
+                SecondaryButton("Back to submissions") { dismiss() }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+// MARK: - Cancel event
+
+struct CancelEventSheet: View {
+    let tournament: Tournament
+    let onConfirm: (CancelReason) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var reason: CancelReason = .scheduling
+
+    var body: some View {
+        NavigationStack {
+            RoomScreen(navigationTitle: "Cancel event") {
+                ScreenHeader(contextLabel: "Challenge Host · \(tournament.name)",
+                             title: "Cancel \(tournament.name)?",
+                             subtitle: "\(tournament.registeredCount) players will be notified")
+                InfoNote(text: "Registration closes and all scheduled rounds are cancelled. Completed results, if any, stay in history.",
+                         icon: "exclamationmark.triangle", tint: Color.ma.textWarning)
+                VStack(alignment: .leading, spacing: MASpacing.sm) {
+                    RoomSectionHeader(title: "Reason")
+                    Picker("Reason", selection: $reason) {
+                        ForEach(CancelReason.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Color.ma.textLink)
+                }
+                VStack(spacing: MASpacing.sm) {
+                    DestructiveButton(title: "Confirm cancellation", icon: "xmark.circle") {
+                        dismiss()
+                        onConfirm(reason)
+                    }
+                    SecondaryButton("Keep tournament") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+struct EventCancelledView: View {
+    let tournament: Tournament
+    let reason: CancelReason
+    @Environment(HostRouter.self) private var router
+
+    var body: some View {
+        RoomScreen(navigationTitle: "Cancelled") {
+            ScreenHeader(contextLabel: "Challenge Host · \(tournament.name)", title: "Tournament cancelled")
+            CardView {
+                VStack(alignment: .leading, spacing: MASpacing.sm) {
+                    Label("Outcome: \(reason.rawValue)", systemImage: "xmark.circle.fill")
+                        .font(MAFont.rowTitle)
+                        .foregroundStyle(Color.ma.textPrimary)
+                    Text("Registration is closed and all registered players are notified.")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            PrimaryButton("Back to events", icon: "chevron.left") { router.popToRoot() }
+        }
+        .navigationBarBackButtonHidden()
+    }
+}
+
+#Preview("Event management · dark") {
+    NavigationStack {
+        HostEventManagementView(tournament: SeedData.tournaments[0]).hostDestinations()
+    }
+    .environment(HostRouter())
+    .environment(SessionStore())
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Submissions · light") {
+    NavigationStack {
+        HostQuizSubmissionsView(tournament: SeedData.tournaments[0])
+    }
+    .preferredColorScheme(.light)
+}
+
+#Preview("Registrations · dark") {
+    NavigationStack {
+        HostRegistrationsView(tournament: SeedData.tournaments[0])
+    }
+    .environment(HostRouter())
+    .preferredColorScheme(.dark)
+}

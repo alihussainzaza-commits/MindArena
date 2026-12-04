@@ -51,10 +51,7 @@ struct RoleHomeView: View {
                                     .init("Events", "calendar"),
                                     .init("Insights", "chart.bar")])
         case .challengeHost:
-            RoleTabsScaffold(role: .challengeHost,
-                             tabs: [.init("Rooms", "square.grid.2x2"),
-                                    .init("Events", "calendar"),
-                                    .init("Insights", "chart.bar")])
+            HostTabs()
         case .admin:
             RoleTabsScaffold(role: .admin,
                              tabs: [.init("Review", "checkmark.shield"),
@@ -75,7 +72,7 @@ struct PlayerTabs: View {
                 NavigationStack { PlayerHomeView() }
             }
             Tab("Tournaments", systemImage: "trophy") {
-                NavigationStack { SectionPlaceholder(role: .player, title: "Tournaments") }
+                NavigationStack { TournamentListingView().tournamentDestinations() }
             }
             Tab("Progress", systemImage: "chart.bar") {
                 NavigationStack { SectionPlaceholder(role: .player, title: "Progress") }

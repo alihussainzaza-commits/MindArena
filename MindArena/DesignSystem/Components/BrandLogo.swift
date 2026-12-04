@@ -12,14 +12,11 @@ struct BrandLogo: View {
     var size: CGFloat = 96
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-                .fill(Color.ma.primary)
-            Image(systemName: "brain.head.profile")
-                .font(.system(size: size * 0.5, weight: .bold))
-                .foregroundStyle(Color.ma.textOnPrimary)
-        }
-        .frame(width: size, height: size)
+        Image("BrandLogo")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .clipShape(Circle())
         .accessibilityLabel("MindArena logo")
     }
 }

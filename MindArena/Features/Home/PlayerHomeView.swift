@@ -37,7 +37,7 @@ struct PlayerHomeView: View {
 
                 section("Game modes") {
                     VStack(spacing: MASpacing.sm) {
-                        NavigationLink(value: HomeRoute.placeholder(title: "Multiplayer")) {
+                        NavigationLink(value: RoomRoute.browser) {
                             ListRow(title: "Multiplayer",
                                     detail: "Compete live in a quiz room",
                                     icon: "person.2", tint: Color.ma.reasoning, trailing: "Play")
@@ -47,7 +47,7 @@ struct PlayerHomeView: View {
                                     detail: "Practice against the adaptive AI rival",
                                     icon: "cpu", tint: Color.ma.creativity, trailing: "Play")
                         }
-                        NavigationLink(value: HomeRoute.placeholder(title: "Tournaments")) {
+                        NavigationLink(value: TournamentRoute.listing) {
                             ListRow(title: "Tournaments",
                                     detail: "Join a knockout and climb the bracket",
                                     icon: "trophy", tint: Color.ma.general, trailing: "View")
@@ -85,6 +85,8 @@ struct PlayerHomeView: View {
         .navigationTitle("Play")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: HomeRoute.self) { destination(for: $0) }
+        .roomDestinations()
+        .tournamentDestinations()
         .task { await model.loadCategories() }
     }
 
