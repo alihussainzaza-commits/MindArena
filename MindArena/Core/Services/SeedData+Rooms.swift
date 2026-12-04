@@ -57,12 +57,7 @@ extension SeedData {
     static let hostDashboard = HostDashboard(
         liveGames: 1, scheduledEvents: 2, playersToday: 18,
         liveRoom: liveHostedRoom, liveQuestion: 4,
-        upcoming: [
-            HostEventSummary(id: "campus-cup", name: "Campus Cup",
-                             schedule: "Sat, Jan 2 · 6:00 PM", status: "24 of 32 registered"),
-            HostEventSummary(id: "brain-bowl", name: "Weekend Brain Bowl",
-                             schedule: "Sun, Jan 3 · 4:00 PM", status: "Registration open")
-        ]
+        upcoming: tournaments.filter { $0.status != .completed && $0.status != .cancelled }
     )
 
     // The Mind Sprint result from the prototype: Alex comes 2nd of 4.

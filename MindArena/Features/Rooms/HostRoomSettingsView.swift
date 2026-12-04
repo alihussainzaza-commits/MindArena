@@ -55,13 +55,6 @@ struct HostRoomSettingsView: View {
     var body: some View {
         @Bindable var model = model
         Form {
-            Section {
-                ScreenHeader(contextLabel: "Challenge Host · Single match",
-                             title: "Create a game room")
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: MASpacing.xs, bottom: 0, trailing: 0))
-            }
-
             Section("Room") {
                 TextField("Room name", text: $model.settings.name)
                     .foregroundStyle(Color.ma.textPrimary)
@@ -136,9 +129,6 @@ struct HostRoomSettingsView: View {
         .scrollContentBackground(.hidden)
         .frame(maxWidth: MASpacing.readableWidth)
         .frame(maxWidth: .infinity)
-        .maScreenBackground()
-        .navigationTitle("Create room")
-        .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
         .alert("Something went wrong", isPresented: Binding(
             get: { model.errorMessage != nil },
@@ -156,7 +146,7 @@ struct HostRoomSettingsView: View {
 }
 
 #Preview("Create room · dark") {
-    NavigationStack { HostRoomSettingsView() }
+    NavigationStack { CreateChallengeView() }
         .environment(HostRouter())
         .environment({
             let store = SessionStore()
@@ -167,7 +157,7 @@ struct HostRoomSettingsView: View {
 }
 
 #Preview("Create room · light") {
-    NavigationStack { HostRoomSettingsView() }
+    NavigationStack { CreateChallengeView() }
         .environment(HostRouter())
         .environment(SessionStore())
         .preferredColorScheme(.light)

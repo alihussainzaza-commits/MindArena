@@ -63,7 +63,7 @@ struct HostDashboardView: View {
                                 router.push(.event(event))
                             } label: {
                                 ListRow(title: event.name,
-                                        detail: "\(event.schedule) · \(event.status)",
+                                        detail: "\(event.scheduleText) · \(event.registrationText)",
                                         icon: "trophy", tint: Color.ma.general, trailing: "Manage")
                             }
                             .buttonStyle(.plain)
@@ -105,7 +105,8 @@ struct HostDashboardView: View {
 }
 
 #Preview("Host dashboard · dark") {
-    HostRoomsTab()
+    NavigationStack { HostDashboardView().hostDestinations() }
+        .environment(HostRouter())
         .environment({
             let store = SessionStore()
             store.debugSignIn(as: SeedData.challengeHost)

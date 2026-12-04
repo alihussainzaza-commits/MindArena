@@ -100,14 +100,6 @@ enum RemovalReason: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-// A short line about an upcoming event on the host dashboard.
-struct HostEventSummary: Identifiable, Hashable {
-    let id: String
-    var name: String
-    var schedule: String
-    var status: String
-}
-
 // Everything on the host's dashboard.
 struct HostDashboard: Hashable {
     var liveGames: Int
@@ -115,7 +107,7 @@ struct HostDashboard: Hashable {
     var playersToday: Int
     var liveRoom: GameRoom?
     var liveQuestion: Int
-    var upcoming: [HostEventSummary]
+    var upcoming: [Tournament]
 }
 
 // A multiplayer quiz room. The 6-character code is how players join.

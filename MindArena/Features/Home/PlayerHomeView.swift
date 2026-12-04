@@ -47,7 +47,7 @@ struct PlayerHomeView: View {
                                     detail: "Practice against the adaptive AI rival",
                                     icon: "cpu", tint: Color.ma.creativity, trailing: "Play")
                         }
-                        NavigationLink(value: HomeRoute.placeholder(title: "Tournaments")) {
+                        NavigationLink(value: TournamentRoute.listing) {
                             ListRow(title: "Tournaments",
                                     detail: "Join a knockout and climb the bracket",
                                     icon: "trophy", tint: Color.ma.general, trailing: "View")
@@ -86,6 +86,7 @@ struct PlayerHomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: HomeRoute.self) { destination(for: $0) }
         .roomDestinations()
+        .tournamentDestinations()
         .task { await model.loadCategories() }
     }
 
