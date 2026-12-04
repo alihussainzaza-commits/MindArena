@@ -69,7 +69,7 @@ struct PlayerTabs: View {
                 NavigationStack { TournamentListingView().tournamentDestinations() }
             }
             Tab("Progress", systemImage: "chart.bar") {
-                NavigationStack { SectionPlaceholder(role: .player, title: "Progress") }
+                NavigationStack { ProgressHomeView().progressDestinations().botDestinations() }
             }
             Tab("Profile", systemImage: "person.crop.circle") {
                 NavigationStack { ProfileView(role: .player) }
