@@ -1,0 +1,276 @@
+//
+//  AIStudioView.swift
+//  MindArena
+//
+//  Created by Hamza Rasheed on 04/12/2026.
+//
+
+import SwiftUI
+
+// Asks the AI for questions and lets the creator review each draft.
+// Nothing is added to the quiz until the creator chooses to.
+@MainActor
+@Observable
+final class AIStudioViewModel {
+    var request = AIRequest()
+    private(set) var drafts: [QuizQuestion] = []
+    private(set) var index = 0
+    private(set) var isGenerating = false
+    private(set) var failed = false
+    private(set) var addedCount = 0
+    var editing: QuizQuestion?
+
+    private let quizID: String
+    private let service: MockQuizService
+
+    init(quizID: String, service: MockQuizService? = nil) {
+        self.quizID = quizID
+        self.service = service ?? MockQuizService.shared
+    }
+
+    var current: QuizQuestion? { drafts.indices.contains(index) ? drafts[index] : nil }
+
+    func generate() async {
+        guard request.isValid, !isGenerating else { return }
+        isGenerating = true
+        failed = false
+        defer { isGenerating = false }
+        do {
+            drafts = try await service.generate(request)
+            index = 0
+        } catch {
+            // The topic, settings and existing drafts are kept.
+            failed = true
+        }
+    }
+
+    func next() {
+        guard !drafts.isEmpty else { return }
+        index = (index + 1) % drafts.count
+    }
+
+    // Swaps the current draft for a different one.
+    func regenerate() async {
+        guard let current, let replacement = await replacementDraft(for: current) else { return }
+        drafts[index] = replacement
+    }
+
+    func discard() {
+        guard drafts.indices.contains(index) else { return }
+        drafts.remove(at: index)
+        index = min(index, max(drafts.count - 1, 0))
+    }
+
+    func saveEdit(_ question: QuizQuestion) {
+        guard let position = drafts.firstIndex(where: { $0.id == question.id }) else { return }
+        drafts[position] = question
+    }
+
+    func addCurrentToQuiz() async {
+        guard let question = current else { return }
+        var quiz = await service.quizzes().first { $0.id == quizID }
+        guard quiz != nil else { return }
+        var added = question
+        added = QuizQuestion(id: UUID().uuidString, text: added.text, options: added.options,
+                             correctIndex: added.correctIndex, explanation: added.explanation, isAIGenerated: true)
+        // An empty starter question is replaced by the first added one.
+        if quiz?.questions.count == 1, quiz?.questions.first?.text.isEmpty == true {
+            quiz?.questions = [added]
+        } else {
+            quiz?.questions.append(added)
+        }
+        if let quiz { await service.save(quiz) }
+        addedCount += 1
+        discard()
+    }
+
+    private func replacementDraft(for draft: QuizQuestion) async -> QuizQuestion? {
+        let pool = SeedData.aiDrafts.filter { candidate in !drafts.contains { $0.text == candidate.text } }
+        guard var replacement = pool.randomElement() else { return nil }
+        replacement.isAIGenerated = true
+        return replacement
+    }
+}
+
+struct AIStudioView: View {
+    let quizID: String
+    @Environment(CreatorRouter.self) private var router
+    @State private var model: AIStudioViewModel
+
+    init(quizID: String) {
+        self.quizID = quizID
+        _model = State(initialValue: AIStudioViewModel(quizID: quizID))
+    }
+
+    var body: some View {
+        @Bindable var model = model
+        RoomScreen(navigationTitle: "AI studio") {
+            ScreenHeader(contextLabel: "Quiz Creator · AI studio", title: "AI question studio")
+
+            if model.failed {
+                failureCard
+            }
+
+            MATextField(title: "Describe the questions you need", text: $model.request.topic,
+                        placeholder: "e.g. Number sequences for university students")
+
+            HStack(spacing: MASpacing.md) {
+                VStack(alignment: .leading, spacing: MASpacing.xs) {
+                    Text("Difficulty").font(MAFont.caption.weight(.medium)).foregroundStyle(Color.ma.textMuted)
+                    Picker("Difficulty", selection: $model.request.difficulty) {
+                        ForEach(Difficulty.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Color.ma.textLink)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: MASpacing.xs) {
+                    Text("Questions").font(MAFont.caption.weight(.medium)).foregroundStyle(Color.ma.textMuted)
+                    Picker("Questions", selection: $model.request.count) {
+                        ForEach(AIRequest.counts, id: \.self) { Text("\($0)").tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Color.ma.textLink)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            PrimaryButton(model.isGenerating ? "Generating…" : (model.failed ? "Try generating again" : "Generate questions"),
+                          icon: "sparkles", isEnabled: model.request.isValid && !model.isGenerating) {
+                Task { await model.generate() }
+            }
+            if model.isGenerating { ProgressView().frame(maxWidth: .infinity) }
+
+            if let draft = model.current {
+                preview(draft)
+            } else if model.addedCount > 0 {
+                InfoNote(text: "\(model.addedCount) question\(model.addedCount == 1 ? "" : "s") added to your quiz as drafts.",
+                         icon: "checkmark.circle")
+                PrimaryButton("Back to quiz", icon: "chevron.left") { router.replaceTop(with: .editor(quizID)) }
+            }
+
+            InfoNote(text: "AI-generated questions are drafts, never published automatically. Review accuracy, duplicates and answer explanations. Added questions remain drafts until approved.",
+                     icon: "sparkles")
+
+            // Lets the failure screen be tested.
+            Toggle("Simulate service unavailable", isOn: Binding(
+                get: { MockQuizService.shared.simulateAIFailure },
+                set: { MockQuizService.shared.simulateAIFailure = $0 }
+            ))
+            .font(MAFont.caption)
+            .tint(Color.ma.primary)
+        }
+        .sheet(item: $model.editing) { question in
+            EditAIQuestionSheet(question: question) { model.saveEdit($0) }
+        }
+    }
+
+    private var failureCard: some View {
+        CardView(fill: Color.ma.bgSurface) {
+            VStack(alignment: .leading, spacing: MASpacing.sm) {
+                Label("Question generation unavailable", systemImage: "exclamationmark.triangle.fill")
+                    .font(MAFont.section)
+                    .foregroundStyle(Color.ma.textError)
+                Text("The service did not respond. Your topic, settings and existing draft questions are still saved. Your ideas are safe.")
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+                SecondaryButton("Write questions manually", icon: "pencil") {
+                    router.replaceTop(with: .editor(quizID))
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func preview(_ draft: QuizQuestion) -> some View {
+        VStack(alignment: .leading, spacing: MASpacing.md) {
+            HStack {
+                RoomSectionHeader(title: "Generated preview · \(model.index + 1) of \(model.drafts.count)")
+                if model.drafts.count > 1 { TextLink("Next") { model.next() } }
+            }
+            CardView {
+                VStack(alignment: .leading, spacing: MASpacing.sm) {
+                    Label("AI Draft – Not yet added", systemImage: "sparkles")
+                        .font(MAFont.contextLabel)
+                        .textCase(.uppercase)
+                        .foregroundStyle(Color.ma.textWarning)
+                    Text(draft.text)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Color.ma.textPrimary)
+                    ForEach(draft.options.indices, id: \.self) { option in
+                        Label("\(LiveQuestion.letters[option]). \(draft.options[option])",
+                              systemImage: option == draft.correctIndex ? "checkmark.circle.fill" : "circle")
+                            .font(MAFont.body)
+                            .foregroundStyle(option == draft.correctIndex ? Color.ma.correct : Color.ma.textPrimary)
+                    }
+                    Text("Explanation: \(draft.explanation)")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            HStack(spacing: MASpacing.sm) {
+                SecondaryButton("Edit", icon: "pencil") { model.editing = draft }
+                SecondaryButton("Regenerate", icon: "arrow.clockwise") { Task { await model.regenerate() } }
+            }
+            SecondaryButton("Discard this AI draft", icon: "trash") { model.discard() }
+            PrimaryButton("Add this question to quiz", icon: "plus") {
+                Task { await model.addCurrentToQuiz() }
+            }
+        }
+    }
+}
+
+// Lets the creator fix a draft before adding it.
+private struct EditAIQuestionSheet: View {
+    @State var question: QuizQuestion
+    let onSave: (QuizQuestion) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Question") {
+                    TextField("Question text", text: $question.text, axis: .vertical)
+                }
+                Section("Answers") {
+                    ForEach(question.options.indices, id: \.self) { index in
+                        HStack {
+                            Button {
+                                question.correctIndex = index
+                            } label: {
+                                Image(systemName: question.correctIndex == index ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(question.correctIndex == index ? Color.ma.correct : Color.ma.textMuted)
+                                    .frame(width: MASize.hitTarget, height: MASize.hitTarget)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Mark \(LiveQuestion.letters[index]) as correct")
+                            TextField("Answer \(LiveQuestion.letters[index])", text: $question.options[index])
+                        }
+                    }
+                }
+                Section("Explanation") {
+                    TextField("Explanation", text: $question.explanation, axis: .vertical)
+                }
+            }
+            .navigationTitle("Edit AI question")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(question)
+                        dismiss()
+                    }
+                    .disabled(!question.isComplete)
+                }
+            }
+        }
+    }
+}
+
+#Preview("AI studio · dark") {
+    NavigationStack { AIStudioView(quizID: "cq-extension") }
+        .environment(CreatorRouter())
+        .preferredColorScheme(.dark)
+}

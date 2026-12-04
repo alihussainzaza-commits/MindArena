@@ -98,7 +98,9 @@ struct ProfileView: View {
                         icon: "medal", tint: Color.ma.general, trailing: "View")
             }
             .buttonStyle(.plain)
-            NavigationLink(value: ProfileRoute.placeholder(title: "Leaderboard")) {
+            NavigationLink {
+                LeaderboardView()
+            } label: {
                 ListRow(title: "Leaderboard",
                         detail: "See where you rank this week",
                         icon: "crown", tint: Color.ma.reasoning, trailing: "View")
