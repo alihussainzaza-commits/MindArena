@@ -42,7 +42,7 @@ struct PlayerHomeView: View {
                                     detail: "Compete live in a quiz room",
                                     icon: "person.2", tint: Color.ma.reasoning, trailing: "Play")
                         }
-                        NavigationLink(value: HomeRoute.placeholder(title: "Bot opponent")) {
+                        NavigationLink(value: BotRoute.setup) {
                             ListRow(title: "Bot opponent · Atlas",
                                     detail: "Practice against the adaptive AI rival",
                                     icon: "cpu", tint: Color.ma.creativity, trailing: "Play")
@@ -87,6 +87,7 @@ struct PlayerHomeView: View {
         .navigationDestination(for: HomeRoute.self) { destination(for: $0) }
         .roomDestinations()
         .tournamentDestinations()
+        .botDestinations()
         .task { await model.loadCategories() }
     }
 
