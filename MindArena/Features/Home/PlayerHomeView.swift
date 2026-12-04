@@ -37,7 +37,7 @@ struct PlayerHomeView: View {
 
                 section("Game modes") {
                     VStack(spacing: MASpacing.sm) {
-                        NavigationLink(value: HomeRoute.placeholder(title: "Multiplayer")) {
+                        NavigationLink(value: RoomRoute.browser) {
                             ListRow(title: "Multiplayer",
                                     detail: "Compete live in a quiz room",
                                     icon: "person.2", tint: Color.ma.reasoning, trailing: "Play")
@@ -85,6 +85,7 @@ struct PlayerHomeView: View {
         .navigationTitle("Play")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: HomeRoute.self) { destination(for: $0) }
+        .roomDestinations()
         .task { await model.loadCategories() }
     }
 
