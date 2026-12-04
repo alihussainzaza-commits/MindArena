@@ -40,6 +40,31 @@ extension SeedData {
                  visibility: .private, players: [])
     ]
 
+    // Maya's live game: MIND42 on question 4 with four players.
+    static let liveHostedRoom = GameRoom(
+        id: "room-mind42-live", code: "MIND42", name: "Mind Sprint",
+        hostName: "Maya", quizTitle: "Mind Sprint", category: .reasoning,
+        questionCount: 10, timerSeconds: 20, maxPlayers: 4, status: .live,
+        players: [
+            RoomPlayer(id: "alex", nickname: "Alex Morgan", level: 7, isReady: true, score: 1240),
+            RoomPlayer(id: "sam", nickname: "Sam Patel", level: 8, isReady: true, score: 1380, hasAnswered: true),
+            RoomPlayer(id: "jo", nickname: "Jo Chen", level: 6, isReady: true, score: 1090, hasAnswered: true),
+            RoomPlayer(id: "lee", nickname: "Lee Kim", level: 9, isReady: true, score: 980)
+        ],
+        currentQuestion: 4
+    )
+
+    static let hostDashboard = HostDashboard(
+        liveGames: 1, scheduledEvents: 2, playersToday: 18,
+        liveRoom: liveHostedRoom, liveQuestion: 4,
+        upcoming: [
+            HostEventSummary(id: "campus-cup", name: "Campus Cup",
+                             schedule: "Sat, Jan 2 · 6:00 PM", status: "24 of 32 registered"),
+            HostEventSummary(id: "brain-bowl", name: "Weekend Brain Bowl",
+                             schedule: "Sun, Jan 3 · 4:00 PM", status: "Registration open")
+        ]
+    )
+
     // The Mind Sprint result from the prototype: Alex comes 2nd of 4.
     static func sampleResult(for room: GameRoom) -> MatchResult {
         MatchResult(

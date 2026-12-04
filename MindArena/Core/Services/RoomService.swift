@@ -14,6 +14,11 @@ protocol RoomServiceProtocol: Sendable {
     func room(withCode code: String) async throws -> GameRoom
     func result(for room: GameRoom) async -> MatchResult
     func answerReview(for room: GameRoom) async -> [AnswerReviewItem]
+
+    // Host side
+    func hostDashboard() async -> HostDashboard
+    func publishedQuizzes() async -> [QuizSummary]
+    func createRoom(_ settings: RoomSettings, hostName: String) async throws -> GameRoom
 }
 
 // MARK: - Test version
@@ -46,5 +51,26 @@ struct MockRoomService: RoomServiceProtocol {
 
     func answerReview(for room: GameRoom) async -> [AnswerReviewItem] {
         SeedData.sampleReview
+    }
+
+    func hostDashboard() async -> HostDashboard {
+        SeedData.hostDashboard
+    }
+
+    // Only published quizzes can be used in rooms. In the sample data that's all of them.
+    func publishedQuizzes() async -> [QuizSummary] {
+        SeedData.quizzes
+    }
+
+    func createRoom(_ settings: RoomSettings, hostName: String) async throws -> GameRoom {
+        try await Task.sleep(for: .milliseconds(300))
+        guard let quiz = settings.quiz else { throw RoomJoinError.notFound }
+        return GameRoom(id: UUID().uuidString, code: GameRoom.makeCode(),
+                        name: settings.name.trimmingCharacters(in: .whitespaces),
+                        hostName: hostName, quizTitle: quiz.title, category: quiz.category,
+                        questionCount: quiz.questionCount, timerSeconds: settings.timerSeconds,
+                        maxPlayers: settings.playerLimit, visibility: settings.visibility,
+                        shuffleAnswers: settings.shuffleAnswers,
+                        allowSpectators: settings.allowSpectators)
     }
 }

@@ -51,10 +51,7 @@ struct RoleHomeView: View {
                                     .init("Events", "calendar"),
                                     .init("Insights", "chart.bar")])
         case .challengeHost:
-            RoleTabsScaffold(role: .challengeHost,
-                             tabs: [.init("Rooms", "square.grid.2x2"),
-                                    .init("Events", "calendar"),
-                                    .init("Insights", "chart.bar")])
+            HostTabs()
         case .admin:
             RoleTabsScaffold(role: .admin,
                              tabs: [.init("Review", "checkmark.shield"),

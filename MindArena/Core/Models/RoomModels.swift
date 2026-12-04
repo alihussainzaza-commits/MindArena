@@ -50,6 +50,72 @@ struct RoomPlayer: Identifiable, Hashable {
     var score: Int = 0
     var correctCount: Int = 0
     var connection: PlayerConnection = .connected
+    // Used during a live question so the host can see who has answered.
+    var hasAnswered: Bool = false
+}
+
+// Who starts the match.
+enum StartMode: String, Codable, CaseIterable, Identifiable {
+    case hostStarts, autoWhenReady
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .hostStarts: "Host starts"
+        case .autoWhenReady: "Auto-start when all ready"
+        }
+    }
+}
+
+// What the host fills in on the "Create a game room" screen.
+struct RoomSettings: Hashable {
+    var name = ""
+    var quiz: QuizSummary?
+    var playerLimit = 4
+    var visibility: RoomVisibility = .public
+    var timerSeconds = 20
+    var startMode: StartMode = .hostStarts
+    var shuffleAnswers = false
+    var allowSpectators = false
+
+    static let playerLimits = [2, 4, 6, 8, 10, 16]
+    static let timerOptions = [10, 15, 20, 30, 45, 60]
+
+    // Room names follow the same 2–30 character rule as display names.
+    var isNameValid: Bool {
+        (2...30).contains(name.trimmingCharacters(in: .whitespaces).count)
+    }
+
+    var isValid: Bool { isNameValid && quiz != nil }
+}
+
+// Reasons the host can pick when removing a player.
+enum RemovalReason: String, CaseIterable, Identifiable {
+    case disruptive = "Disruptive behaviour"
+    case nickname = "Inappropriate nickname"
+    case requested = "Player asked to leave"
+    case other = "Other"
+
+    var id: String { rawValue }
+}
+
+// A short line about an upcoming event on the host dashboard.
+struct HostEventSummary: Identifiable, Hashable {
+    let id: String
+    var name: String
+    var schedule: String
+    var status: String
+}
+
+// Everything on the host's dashboard.
+struct HostDashboard: Hashable {
+    var liveGames: Int
+    var scheduledEvents: Int
+    var playersToday: Int
+    var liveRoom: GameRoom?
+    var liveQuestion: Int
+    var upcoming: [HostEventSummary]
 }
 
 // A multiplayer quiz room. The 6-character code is how players join.
@@ -69,6 +135,8 @@ struct GameRoom: Identifiable, Hashable {
     var shuffleAnswers: Bool = false
     var allowSpectators: Bool = false
     var players: [RoomPlayer] = []
+    // 1-based number of the question being played.
+    var currentQuestion: Int = 1
 
     var isFull: Bool { players.count >= maxPlayers }
 
@@ -79,6 +147,13 @@ struct GameRoom: Identifiable, Hashable {
 
     var timerText: String {
         timerSeconds > 0 ? "\(timerSeconds) sec / question" : "No timer"
+    }
+
+    // Makes a random 6-character code. Letters like O/0 and I/1 are left out so
+    // codes are easy to read out loud.
+    static func makeCode() -> String {
+        let characters = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+        return String((0..<6).map { _ in characters.randomElement() ?? "A" })
     }
 }
 
