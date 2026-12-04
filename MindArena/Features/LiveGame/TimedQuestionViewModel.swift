@@ -1,0 +1,149 @@
+//
+//  TimedQuestionViewModel.swift
+//  MindArena
+//
+//  Created by Abdullah Abuhassira on 04/12/2026.
+//
+
+import SwiftUI
+
+// Runs one player's side of a timed match: the countdown, answer locking,
+// scoring, and the 45-second reconnect window.
+@MainActor
+@Observable
+final class TimedQuestionViewModel {
+    let room: GameRoom
+    private(set) var questions: [LiveQuestion] = []
+    private(set) var index = 0
+    private(set) var timeLeft: Int
+    private(set) var phase: AnswerPhase = .choosing
+    var selected: Int?
+    private(set) var score = 0
+    private(set) var correctCount = 0
+    private(set) var othersAnswered = 0
+    private(set) var isFinished = false
+
+    // Connection
+    private(set) var connection: ConnectionPhase = .online
+    private(set) var reserveSecondsLeft = TimedQuestionViewModel.reserveSeconds
+    private(set) var isReconnecting = false
+
+    static let reserveSeconds = 45
+    static let maxAttempts = 3
+
+    private let service: LiveGameServiceProtocol
+
+    // Rooms without a timer still use 20 seconds for quiz questions.
+    let timerSeconds: Int
+
+    init(room: GameRoom, service: LiveGameServiceProtocol? = nil) {
+        self.room = room
+        self.timerSeconds = room.timerSeconds > 0 ? room.timerSeconds : 20
+        self.timeLeft = timerSeconds
+        self.service = service ?? MockLiveGameService()
+    }
+
+    var question: LiveQuestion? { questions.indices.contains(index) ? questions[index] : nil }
+    var isLastQuestion: Bool { index >= questions.count - 1 }
+    // Everyone in the room including this player. Tournament rounds have no roster, so use the limit.
+    var totalPlayers: Int { room.players.isEmpty ? max(room.maxPlayers, 2) : max(room.players.count, 2) }
+    var otherPlayers: Int { totalPlayers - 1 }
+
+    var answeredCount: Int {
+        othersAnswered + (phase == .choosing ? 0 : 1)
+    }
+
+    var progress: Double {
+        guard !questions.isEmpty else { return 0 }
+        return Double(index) / Double(questions.count)
+    }
+
+    func load() async {
+        guard questions.isEmpty else { return }
+        questions = await service.questions(for: room)
+    }
+
+    // Ticks once a second. The live game keeps going even while the player is offline.
+    func run() async {
+        while !isFinished && !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1))
+            if phase == .choosing {
+                timeLeft = max(timeLeft - 1, 0)
+                if timeLeft % 4 == 0, othersAnswered < otherPlayers {
+                    othersAnswered += 1
+                }
+                if timeLeft == 0 {
+                    phase = .timedOut
+                    selected = nil
+                }
+            }
+            if case .reconnecting(let attempt) = connection {
+                reserveSecondsLeft -= 1
+                if reserveSecondsLeft <= 0 {
+                    connection = .expired
+                } else if reserveSecondsLeft % 10 == 0 && !isReconnecting {
+                    // Try again automatically every 10 seconds.
+                    await tryReconnect(attempt: attempt + 1)
+                }
+            }
+        }
+    }
+
+    func select(_ choice: Int) {
+        guard phase == .choosing else { return }
+        selected = choice
+    }
+
+    func submit() {
+        guard phase == .choosing, let choice = selected, let question else { return }
+        let isCorrect = choice == question.correctIndex
+        let points = ScoringEngine.points(difficulty: question.difficulty,
+                                          isCorrect: isCorrect,
+                                          secondsTaken: Double(timerSeconds - timeLeft))
+        score += points
+        if isCorrect { correctCount += 1 }
+        phase = .locked(choice: choice, points: points)
+    }
+
+    func nextQuestion() {
+        guard !isLastQuestion else {
+            isFinished = true
+            return
+        }
+        index += 1
+        timeLeft = timerSeconds
+        phase = .choosing
+        selected = nil
+        othersAnswered = 0
+    }
+
+    // MARK: Connection
+
+    func simulateConnectionDrop() {
+        guard connection == .online else { return }
+        reserveSecondsLeft = Self.reserveSeconds
+        connection = .reconnecting(attempt: 1)
+    }
+
+    func tryReconnectNow() async {
+        guard case .reconnecting(let attempt) = connection else { return }
+        await tryReconnect(attempt: attempt + 1)
+    }
+
+    private func tryReconnect(attempt: Int) async {
+        isReconnecting = true
+        let back = await service.reconnect(to: room, attempt: attempt)
+        isReconnecting = false
+        guard case .reconnecting = connection else { return }
+        if back {
+            connection = .rejoined
+        } else {
+            connection = .reconnecting(attempt: min(attempt, Self.maxAttempts))
+        }
+    }
+
+    // Back to the current question. Anything missed while away already counts as 0.
+    func continueAfterRejoin() {
+        connection = .online
+    }
+}

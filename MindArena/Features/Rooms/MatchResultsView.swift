@@ -48,7 +48,7 @@ struct MatchFlowView: View {
 
     var body: some View {
         NavigationStack {
-            LiveMatchPlaceholderView(room: room)
+            LiveMatchView(room: room)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Leave game") { dismiss() }
@@ -67,23 +67,18 @@ struct MatchFlowView: View {
     }
 }
 
-// Temporary screen until the timed question screen is ready.
-struct LiveMatchPlaceholderView: View {
+// The questions of the match, then on to the results.
+struct LiveMatchView: View {
     let room: GameRoom
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        RoomScreen(navigationTitle: room.name) {
-            ScreenHeader(contextLabel: "Player · \(room.name)", title: "Match in progress",
-                         subtitle: "Question 1 of \(room.questionCount) · \(room.timerText)")
-            EmptyStateView(icon: "timer",
-                           title: "Questions coming up",
-                           message: "The questions will appear here.")
+        TimedQuestionView(room: room, onLeave: { dismiss() }) {
             NavigationLink(value: MatchRoute.results) {
-                ButtonLabel(title: "Finish match", icon: "flag.checkered")
+                ButtonLabel(title: "Continue to match summary", icon: "flag.checkered")
             }
             .buttonStyle(.plain)
         }
-        .navigationBarBackButtonHidden()
     }
 }
 

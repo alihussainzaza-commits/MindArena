@@ -53,10 +53,7 @@ struct RoleHomeView: View {
         case .challengeHost:
             HostTabs()
         case .admin:
-            RoleTabsScaffold(role: .admin,
-                             tabs: [.init("Review", "checkmark.shield"),
-                                    .init("Reports", "flag"),
-                                    .init("Activity", "chart.bar")])
+            AdminTabs()
         case .guest:
             GuestLobbyView()
         }
