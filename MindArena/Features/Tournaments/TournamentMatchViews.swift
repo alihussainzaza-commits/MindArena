@@ -66,7 +66,7 @@ struct TournamentRoundFlowView: View {
 
     var body: some View {
         NavigationStack {
-            LiveMatchPlaceholderView(room: Self.roundRoom(for: tournament))
+            LiveMatchView(room: Self.roundRoom(for: tournament))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Leave round") { dismiss() }
