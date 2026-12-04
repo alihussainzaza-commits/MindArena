@@ -1,0 +1,240 @@
+//
+//  PlayerHomeView.swift
+//  MindArena
+//
+//  Created by BP-36-201-02 on 03/12/2026.
+//
+
+import SwiftUI
+
+// Screens the player home can push to.
+enum HomeRoute: Hashable {
+    case allCategories
+    case category(Category)
+    case difficulty(Category)
+    case levelsInfo
+    case placeholder(title: String)
+}
+
+// The player's main screen: their level card, the game modes, the categories
+// grid and the next event.
+struct PlayerHomeView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var model = CatalogViewModel()
+
+    private var user: AppUser { session.currentUser ?? SeedData.player }
+
+    // Wider tiles on iPad, narrower on iPhone.
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: sizeClass == .regular ? 220 : 150), spacing: MASpacing.md)]
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: MASpacing.xl) {
+                welcomeCard
+
+                section("Game modes") {
+                    VStack(spacing: MASpacing.sm) {
+                        NavigationLink(value: RoomRoute.browser) {
+                            ListRow(title: "Multiplayer",
+                                    detail: "Compete live in a quiz room",
+                                    icon: "person.2", tint: Color.ma.reasoning, trailing: "Play")
+                        }
+                        NavigationLink(value: HomeRoute.placeholder(title: "Bot opponent")) {
+                            ListRow(title: "Bot opponent · Atlas",
+                                    detail: "Practice against the adaptive AI rival",
+                                    icon: "cpu", tint: Color.ma.creativity, trailing: "Play")
+                        }
+                        NavigationLink(value: TournamentRoute.listing) {
+                            ListRow(title: "Tournaments",
+                                    detail: "Join a knockout and climb the bracket",
+                                    icon: "trophy", tint: Color.ma.general, trailing: "View")
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                section("Categories", trailing: ("View all", HomeRoute.allCategories)) {
+                    LazyVGrid(columns: columns, spacing: MASpacing.md) {
+                        ForEach(model.categories) { category in
+                            NavigationLink(value: HomeRoute.category(category)) {
+                                CategoryTile(category: category)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                nextEventCard
+
+                NavigationLink(value: HomeRoute.placeholder(title: "Friends & challenges")) {
+                    ListRow(title: "Friends & direct challenges",
+                            detail: "Challenge a friend to a quick match",
+                            icon: "person.2.badge.plus", tint: Color.ma.language, trailing: "Open")
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, MASpacing.page)
+            .padding(.vertical, MASpacing.lg)
+            .frame(maxWidth: MASpacing.readableWidth)
+            .frame(maxWidth: .infinity)
+        }
+        .maScreenBackground()
+        .navigationTitle("Play")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(for: HomeRoute.self) { destination(for: $0) }
+        .roomDestinations()
+        .tournamentDestinations()
+        .task { await model.loadCategories() }
+    }
+
+    // MARK: Pieces of the screen
+
+    private var welcomeCard: some View {
+        CardView {
+            VStack(alignment: .leading, spacing: MASpacing.md) {
+                HStack(spacing: MASpacing.md) {
+                    AvatarInitials(name: user.displayName, size: 52)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(user.role.displayName) · \(user.displayName)".uppercased())
+                            .font(MAFont.contextLabel)
+                            .foregroundStyle(Color.ma.textMuted)
+                        Text("Level \(user.level) · \(LevelSystem.title(forLevel: user.level))")
+                            .font(MAFont.section)
+                            .foregroundStyle(Color.ma.textPrimary)
+                    }
+                    Spacer()
+                }
+                ProgressBarView(value: LevelSystem.progressInLevel(fromTotalXP: user.totalXP))
+                HStack {
+                    Text("\(user.totalXP.formatted()) XP")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
+                    Spacer()
+                    let toNext = LevelSystem.xpToNextLevel(fromTotalXP: user.totalXP)
+                    if toNext > 0 {
+                        Text("\(toNext.formatted()) XP to Level \(user.level + 1)")
+                            .font(MAFont.caption)
+                            .foregroundStyle(Color.ma.textMuted)
+                    }
+                }
+                HStack(spacing: MASpacing.md) {
+                    Label("Weekly rank #\(user.weeklyRank)", systemImage: "chart.bar")
+                    Spacer()
+                    NavigationLink(value: HomeRoute.levelsInfo) {
+                        Text("Levels & XP")
+                            .font(MAFont.caption.weight(.medium))
+                            .foregroundStyle(Color.ma.textLink)
+                    }
+                }
+                .font(MAFont.caption)
+                .foregroundStyle(Color.ma.textMuted)
+            }
+        }
+    }
+
+    private var nextEventCard: some View {
+        CardView(fill: Color.ma.bgSelected) {
+            HStack(spacing: MASpacing.md) {
+                Image(systemName: "calendar")
+                    .font(.title3)
+                    .foregroundStyle(Color.ma.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Next event")
+                        .font(MAFont.contextLabel)
+                        .foregroundStyle(Color.ma.textMuted)
+                    Text("Campus Cup · Reasoning · starts Jan 2")
+                        .font(MAFont.rowTitle)
+                        .foregroundStyle(Color.ma.textPrimary)
+                }
+                Spacer()
+            }
+        }
+    }
+
+    // Small helper for a titled section with an optional link on the right.
+    @ViewBuilder
+    private func section<Content: View>(_ title: String,
+                                        trailing: (String, HomeRoute)? = nil,
+                                        @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: MASpacing.md) {
+            HStack {
+                Text(title)
+                    .font(MAFont.section)
+                    .foregroundStyle(Color.ma.textPrimary)
+                Spacer()
+                if let trailing {
+                    NavigationLink(value: trailing.1) {
+                        Text(trailing.0)
+                            .font(MAFont.caption.weight(.medium))
+                            .foregroundStyle(Color.ma.textLink)
+                    }
+                }
+            }
+            content()
+        }
+    }
+
+    @ViewBuilder
+    private func destination(for route: HomeRoute) -> some View {
+        switch route {
+        case .allCategories:
+            AllCategoriesView()
+        case .category(let category):
+            CategoryQuizzesView(category: category)
+        case .difficulty(let category):
+            ChallengeDifficultyView(category: category)
+        case .levelsInfo:
+            LevelsInfoView()
+        case .placeholder(let title):
+            SectionPlaceholder(role: .player, title: title)
+        }
+    }
+}
+
+// One square tile in the categories grid.
+struct CategoryTile: View {
+    let category: Category
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: MASpacing.sm) {
+            Image(systemName: category.icon)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color.ma.textOnPrimary)
+                .frame(width: MASize.iconTile, height: MASize.iconTile)
+                .background(category.color)
+                .clipShape(RoundedRectangle(cornerRadius: MARadius.tile, style: .continuous))
+            Text(category.name)
+                .font(MAFont.rowTitle)
+                .foregroundStyle(Color.ma.textPrimary)
+            Text(category.detail)
+                .font(MAFont.caption)
+                .foregroundStyle(Color.ma.textMuted)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(MASpacing.md)
+        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+        .background(Color.ma.bgSurface)
+        .clipShape(RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous)
+                .stroke(Color.ma.borderInk, lineWidth: 1)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(category.name). \(category.detail)")
+    }
+}
+
+#Preview {
+    NavigationStack {
+        PlayerHomeView()
+            .environment({
+                let store = SessionStore()
+                store.debugSignIn(as: SeedData.player)
+                return store
+            }())
+    }
+}

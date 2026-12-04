@@ -1,0 +1,184 @@
+//
+//  Models.swift
+//  MindArena
+//
+//  Created by BP-36-201-02 on 03/12/2026.
+//
+
+import SwiftUI
+
+// MARK: - Roles
+
+// The different kinds of user. Guest is someone who joined a room with a code.
+enum UserRole: String, Codable, CaseIterable, Identifiable {
+    case player
+    case quizCreator
+    case challengeHost
+    case admin
+    case guest
+
+    var id: String { rawValue }
+
+    // Name shown in the UI.
+    var displayName: String {
+        switch self {
+        case .player: "Player"
+        case .quizCreator: "Quiz Creator"
+        case .challengeHost: "Challenge Host"
+        case .admin: "Admin"
+        case .guest: "Guest"
+        }
+    }
+
+    // Short line shown on the sign-up role cards.
+    var signUpBlurb: String {
+        switch self {
+        case .player: "Play and compete"
+        case .quizCreator: "Build question sets"
+        case .challengeHost: "Run games & events"
+        case .admin: "Admin access requires an invitation"
+        case .guest: "Join a single room with a code"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .player: "person"
+        case .quizCreator: "pencil"
+        case .challengeHost: "person.2"
+        case .admin: "checkmark.shield"
+        case .guest: "number"
+        }
+    }
+
+    // Roles you can pick when signing up. Admin isn't here on purpose.
+    static var selectableAtSignUp: [UserRole] { [.player, .quizCreator, .challengeHost, .admin] }
+
+    // Creator and host have to be approved by an admin first.
+    var requiresApproval: Bool { self == .quizCreator || self == .challengeHost }
+}
+
+// MARK: - Categories
+
+// Each category has its own colour.
+enum CategoryToken: String, Codable {
+    case reasoning, memory, creativity, language, general
+
+    var color: Color {
+        switch self {
+        case .reasoning: Color.ma.reasoning
+        case .memory: Color.ma.memory
+        case .creativity: Color.ma.creativity
+        case .language: Color.ma.language
+        case .general: Color.ma.general
+        }
+    }
+}
+
+// A challenge category the player can browse.
+struct Category: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let detail: String
+    let token: CategoryToken
+    let icon: String
+    var isActive: Bool = true
+
+    var color: Color { token.color }
+}
+
+// MARK: - Difficulty
+
+// Difficulty level, with the base points a correct answer is worth.
+enum Difficulty: String, Codable, CaseIterable, Identifiable {
+    case easy, medium, hard
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .easy: "Easy"
+        case .medium: "Medium"
+        case .hard: "Hard"
+        }
+    }
+
+    var blurb: String {
+        switch self {
+        case .easy: "Build confidence"
+        case .medium: "A balanced challenge"
+        case .hard: "Push your limits"
+        }
+    }
+
+    var basePoints: Int {
+        switch self {
+        case .easy: 200
+        case .medium: 400
+        case .hard: 600
+        }
+    }
+}
+
+// MARK: - Quiz
+
+// Short info about a quiz, used in the category list.
+struct QuizSummary: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let category: CategoryToken
+    let difficulty: Difficulty
+    let questionCount: Int
+    let timePerQuestion: Int
+    let creatorName: String
+    let plays: Int
+}
+
+// MARK: - User
+
+// The signed-in user and their progress.
+struct AppUser: Identifiable, Hashable {
+    var id: String
+    var displayName: String
+    var email: String
+    var role: UserRole
+    var isGuest: Bool = false
+    var pendingRoleRequest: UserRole?
+
+    // Progress
+    var level: Int = 1
+    var totalXP: Int = 0
+    var weeklyXP: Int = 0
+    var weeklyRank: Int = 0
+    var categoryXP: [String: Int] = [:]
+
+    // Settings saved on the device and copied here.
+    var prefs: UserPrefs = .init()
+}
+
+// The user's accessibility and practice settings.
+struct UserPrefs: Hashable {
+    var ageRange: AgeRange = .a18to24
+    var reducedMotion: Bool = false
+    var soundOn: Bool = true
+    var textSize: TextSizePref = .medium
+}
+
+// Age range only changes the recommended practice difficulty. We don't store a birthday.
+enum AgeRange: String, CaseIterable, Identifiable {
+    case a14to17 = "14–17"
+    case a18to24 = "18–24"
+    case a25to36 = "25–36"
+    case a37to63 = "37–63"
+    case a64plus = "64+"
+
+    var id: String { rawValue }
+}
+
+enum TextSizePref: String, CaseIterable, Identifiable {
+    case small = "Small"
+    case medium = "Medium"
+    case large = "Large"
+
+    var id: String { rawValue }
+}

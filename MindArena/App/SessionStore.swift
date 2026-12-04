@@ -1,0 +1,122 @@
+//
+//  SessionStore.swift
+//  MindArena
+//
+//  Created by BP-36-201-02 on 03/12/2026.
+//
+
+import SwiftUI
+
+// Holds the current sign-in state and user for the whole app. Views read this
+// from the environment to know who is signed in and what their role is.
+@MainActor
+@Observable
+final class SessionStore {
+    enum Phase: Equatable {
+        case launching
+        case signedOut
+        case signedIn
+    }
+
+    private(set) var phase: Phase = .launching
+    private(set) var currentUser: AppUser?
+
+    // Set when a sign in / sign up fails, so the screen can show the message.
+    var authErrorMessage: String?
+
+    // Set after signing up as a creator or host so we can show the
+    // "request sent" screen once. The UI clears it when it's dismissed.
+    var justRequestedRole: UserRole?
+
+    private let auth: AuthServiceProtocol
+
+    init(auth: AuthServiceProtocol? = nil) {
+        self.auth = auth ?? MockAuthService()
+    }
+
+    var role: UserRole { currentUser?.role ?? .guest }
+
+    // Runs once on the splash screen to decide where to go first.
+    func bootstrap() async {
+        try? await Task.sleep(for: .milliseconds(900))
+        if phase == .launching { phase = .signedOut }
+    }
+
+    // MARK: Actions
+
+    func signIn(email: String, password: String) async {
+        await run {
+            let user = try await self.auth.signIn(email: email, password: password)
+            self.setSignedIn(user)
+        }
+    }
+
+    func signUp(displayName: String, email: String, password: String, role: UserRole) async {
+        await run {
+            let user = try await self.auth.signUp(
+                displayName: displayName, email: email, password: password, role: role
+            )
+            self.setSignedIn(user)
+            if role.requiresApproval {
+                self.justRequestedRole = role
+            }
+        }
+    }
+
+    func signInGuest(roomCode: String, nickname: String) async {
+        await run {
+            let user = try await self.auth.signInGuest(roomCode: roomCode, nickname: nickname)
+            self.setSignedIn(user)
+        }
+    }
+
+    func sendPasswordReset(email: String) async throws {
+        try await auth.sendPasswordReset(email: email)
+    }
+
+    func requestRole(_ role: UserRole) async {
+        guard let user = currentUser else { return }
+        await run {
+            let updated = try await self.auth.requestRole(role, for: user)
+            self.currentUser = updated
+            self.justRequestedRole = role
+        }
+    }
+
+    func signOut() {
+        Task { await auth.signOut() }
+        currentUser = nil
+        justRequestedRole = nil
+        phase = .signedOut
+    }
+
+    // Updates the current user, e.g. after editing the profile.
+    func updateProfile(_ transform: (inout AppUser) -> Void) {
+        guard var user = currentUser else { return }
+        transform(&user)
+        currentUser = user
+    }
+
+    // Used by the SwiftUI previews to start already signed in.
+    func debugSignIn(as persona: AppUser) {
+        setSignedIn(persona)
+    }
+
+    // MARK: Helpers
+
+    private func setSignedIn(_ user: AppUser) {
+        currentUser = user
+        authErrorMessage = nil
+        phase = .signedIn
+    }
+
+    // Runs an action and turns any error into a message for the UI.
+    private func run(_ action: @escaping () async throws -> Void) async {
+        do {
+            authErrorMessage = nil
+            try await action()
+        } catch {
+            authErrorMessage = error.localizedDescription
+        }
+    }
+}

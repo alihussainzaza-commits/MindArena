@@ -1,0 +1,281 @@
+//
+//  HostLobbyView.swift
+//  MindArena
+//
+//  Created by Ali Hussain on 04/12/2026.
+//
+
+import SwiftUI
+import UIKit
+
+// The host's view of the lobby: who has joined, who is ready, and when the game can start.
+@MainActor
+@Observable
+final class HostLobbyViewModel {
+    private(set) var room: GameRoom
+    var playerToRemove: RoomPlayer?
+
+    init(room: GameRoom) {
+        self.room = room
+    }
+
+    var everyoneReady: Bool {
+        !room.players.isEmpty && room.players.allSatisfy(\.isReady)
+    }
+
+    // Needs at least 2 players and everyone ready.
+    var canStart: Bool {
+        room.players.count >= RoomLobbyViewModel.minimumPlayers && everyoneReady
+    }
+
+    // Sample players join and get ready one by one, like they would in a real lobby.
+    func simulateArrivals() async {
+        let arrivals = SeedData.roomRegulars.prefix(min(3, room.maxPlayers))
+        for var player in arrivals where !room.players.contains(where: { $0.id == player.id }) {
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled else { return }
+            player.isReady = false
+            room.players.append(player)
+        }
+        for index in room.players.indices {
+            try? await Task.sleep(for: .seconds(0.8))
+            guard !Task.isCancelled, room.players.indices.contains(index) else { return }
+            room.players[index].isReady = true
+        }
+    }
+
+    func remove(_ player: RoomPlayer) {
+        room.players.removeAll { $0.id == player.id }
+    }
+
+    func roomForMatch() -> GameRoom {
+        var live = room
+        live.status = .live
+        return live
+    }
+}
+
+struct HostLobbyView: View {
+    @Environment(HostRouter.self) private var router
+    @State private var model: HostLobbyViewModel
+    @State private var showShare = false
+
+    init(room: GameRoom) {
+        _model = State(initialValue: HostLobbyViewModel(room: room))
+    }
+
+    var body: some View {
+        @Bindable var model = model
+        RoomScreen(navigationTitle: "Host lobby") {
+            ScreenHeader(contextLabel: "Challenge Host · Lobby", title: "Your room is ready")
+
+            CardView {
+                VStack(alignment: .leading, spacing: MASpacing.md) {
+                    HStack(spacing: MASpacing.md) {
+                        CategoryIconTile(category: model.room.category)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.room.name)
+                                .font(MAFont.section)
+                                .foregroundStyle(Color.ma.textPrimary)
+                            Text("\(model.room.categoryName) · \(model.room.questionCount) questions · \(model.room.timerSeconds) seconds each")
+                                .font(MAFont.caption)
+                                .foregroundStyle(Color.ma.textMuted)
+                        }
+                    }
+                    HStack {
+                        Text(model.room.code)
+                            .font(.title.weight(.bold).monospaced())
+                            .foregroundStyle(Color.ma.textPrimary)
+                            .accessibilityLabel("Room code \(model.room.code)")
+                        Spacer()
+                        TextLink("Copy code / invite") { showShare = true }
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: MASpacing.md) {
+                HStack {
+                    RoomSectionHeader(title: "Players \(model.room.players.count)/\(model.room.maxPlayers)")
+                    if model.everyoneReady {
+                        Label("All ready", systemImage: "checkmark.circle.fill")
+                            .font(MAFont.caption.weight(.semibold))
+                            .foregroundStyle(Color.ma.correct)
+                    }
+                }
+                if model.room.players.isEmpty {
+                    EmptyStateView(icon: "person.2", title: "Waiting for players",
+                                   message: "Share the room code so players can join.")
+                } else {
+                    VStack(spacing: MASpacing.sm) {
+                        ForEach(model.room.players) { player in
+                            HStack(spacing: MASpacing.sm) {
+                                LobbyPlayerRow(player: player)
+                                Button {
+                                    model.playerToRemove = player
+                                } label: {
+                                    Image(systemName: "person.badge.minus")
+                                        .foregroundStyle(Color.ma.textError)
+                                        .frame(width: MASize.hitTarget, height: MASize.hitTarget)
+                                }
+                                .accessibilityLabel("Remove \(player.nickname)")
+                            }
+                        }
+                    }
+                }
+            }
+
+            InfoNote(text: "Minimum 2 players. If the host disconnects, the game pauses for 45 seconds; if they do not return, it ends with earned scores saved.",
+                     icon: "exclamationmark.shield")
+
+            VStack(spacing: MASpacing.sm) {
+                PrimaryButton("Start game", icon: "play.fill", isEnabled: model.canStart) {
+                    router.replaceTop(with: .live(model.roomForMatch()))
+                }
+                SecondaryButton("Back to hosting hub", icon: "chevron.left") {
+                    router.popToRoot()
+                }
+            }
+        }
+        .task { await model.simulateArrivals() }
+        .sheet(isPresented: $showShare) {
+            ShareRoomCodeView(room: model.room)
+        }
+        .sheet(item: $model.playerToRemove) { player in
+            RemovePlayerSheet(player: player, isLive: false) { _ in
+                model.remove(player)
+            }
+        }
+    }
+}
+
+// MARK: - Share code
+
+// Big room code the host can copy or share.
+struct ShareRoomCodeView: View {
+    let room: GameRoom
+    @Environment(\.dismiss) private var dismiss
+    @State private var copied = false
+
+    private var inviteText: String {
+        "Join my MindArena room \"\(room.name)\". Open the app, tap \"Join with a game code\" and enter \(room.code)."
+    }
+
+    var body: some View {
+        NavigationStack {
+            RoomScreen(navigationTitle: "Share code") {
+                ScreenHeader(contextLabel: "Challenge Host · Invite", title: "Bring your people",
+                             subtitle: "Share this code with your friends. They can enter it on the welcome screen and join as guests.")
+
+                Button {
+                    UIPasteboard.general.string = room.code
+                    copied = true
+                } label: {
+                    VStack(spacing: MASpacing.sm) {
+                        Text(room.code)
+                            .font(.system(size: 44, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color.ma.textPrimary)
+                        Label(copied ? "Code copied" : "Tap to copy",
+                              systemImage: copied ? "checkmark.circle.fill" : "doc.on.doc")
+                            .font(MAFont.caption.weight(.semibold))
+                            .foregroundStyle(copied ? Color.ma.correct : Color.ma.textLink)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(MASpacing.xl)
+                    .background(Color.ma.bgHighlight)
+                    .clipShape(RoundedRectangle(cornerRadius: MARadius.hero, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(copied ? "Room code \(room.code), copied" : "Room code \(room.code). Double tap to copy")
+
+                ShareLink(item: inviteText) {
+                    ButtonLabel(title: "Share invite", icon: "square.and.arrow.up")
+                }
+                .buttonStyle(.plain)
+
+                VStack(alignment: .leading, spacing: MASpacing.sm) {
+                    RoomSectionHeader(title: "What players see")
+                    InfoNote(text: inviteText, icon: "envelope")
+                }
+
+                SecondaryButton("Return to lobby", icon: "chevron.left") { dismiss() }
+            }
+        }
+        .presentationDetents([.large])
+    }
+}
+
+// MARK: - Remove player
+
+// Confirmation before removing a player, with a reason the player is told about.
+struct RemovePlayerSheet: View {
+    let player: RoomPlayer
+    let isLive: Bool
+    let onConfirm: (RemovalReason) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var reason: RemovalReason = .disruptive
+
+    private var firstName: String {
+        player.nickname.split(separator: " ").first.map(String.init) ?? player.nickname
+    }
+
+    var body: some View {
+        NavigationStack {
+            RoomScreen(navigationTitle: "Remove player") {
+                ScreenHeader(contextLabel: "Challenge Host · Manage players",
+                             title: "Remove this player?",
+                             subtitle: isLive
+                                ? "Removing \(firstName) takes them out of the match. Their earned points stay in the standings."
+                                : "Removing \(firstName) frees a seat before play.")
+
+                LobbyPlayerRow(player: player)
+
+                VStack(alignment: .leading, spacing: MASpacing.sm) {
+                    RoomSectionHeader(title: "Reason")
+                    Picker("Reason", selection: $reason) {
+                        ForEach(RemovalReason.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Color.ma.textLink)
+                }
+
+                InfoNote(text: "The player is notified and cannot rejoin this room. Other players keep playing.",
+                         icon: "bell")
+
+                VStack(spacing: MASpacing.sm) {
+                    Button(role: .destructive) {
+                        onConfirm(reason)
+                        dismiss()
+                    } label: {
+                        Label("Confirm removal", systemImage: "person.badge.minus")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: MASize.buttonLarge)
+                            .foregroundStyle(Color.ma.textOnPrimary)
+                            .background(Color.ma.wrong)
+                            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    SecondaryButton("Keep player") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+#Preview("Host lobby · dark") {
+    NavigationStack {
+        HostLobbyView(room: SeedData.rooms[0])
+    }
+    .environment(HostRouter())
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Share code · light") {
+    ShareRoomCodeView(room: SeedData.rooms[0])
+        .preferredColorScheme(.light)
+}
+
+#Preview("Remove player · dark") {
+    RemovePlayerSheet(player: SeedData.roomRegulars[2], isLive: true) { _ in }
+        .preferredColorScheme(.dark)
+}
