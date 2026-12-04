@@ -160,7 +160,9 @@ struct ProfileView: View {
                             detail: "Motion, sound, text size, age range",
                             icon: "accessibility", tint: Color.ma.creativity, trailing: "Open")
                 }
-                NavigationLink(value: ProfileRoute.placeholder(title: "Notifications")) {
+                NavigationLink {
+                    NotificationCentreView(role: role)
+                } label: {
                     ListRow(title: "Notifications", detail: "Your alerts and reminders",
                             icon: "bell", tint: Color.ma.general, trailing: "Open")
                 }
