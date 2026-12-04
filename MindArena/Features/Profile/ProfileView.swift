@@ -92,7 +92,9 @@ struct ProfileView: View {
                 MetricTile(value: user.totalXP.formatted(), label: "Total XP", icon: "bolt")
                 MetricTile(value: "#\(user.weeklyRank)", label: "Weekly rank", icon: "chart.bar")
             }
-            NavigationLink(value: ProfileRoute.placeholder(title: "Achievements")) {
+            NavigationLink {
+                BadgesView()
+            } label: {
                 ListRow(title: "Achievements & history",
                         detail: "Badges earned and recent matches",
                         icon: "medal", tint: Color.ma.general, trailing: "View")
