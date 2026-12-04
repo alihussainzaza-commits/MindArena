@@ -1,0 +1,161 @@
+//
+//  QuizModels.swift
+//  MindArena
+//
+//  Created by Hamza Rasheed on 04/12/2026.
+//
+
+import Foundation
+
+// Where a quiz is in the creator's workflow.
+enum QuizStatus: String, Codable, CaseIterable {
+    case draft, inReview, published, returned
+
+    var title: String {
+        switch self {
+        case .draft: "Draft"
+        case .inReview: "Awaiting admin"
+        case .published: "Approved"
+        case .returned: "Returned"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .draft: "pencil"
+        case .inReview: "hourglass"
+        case .published: "checkmark.seal"
+        case .returned: "arrow.uturn.backward"
+        }
+    }
+}
+
+enum MediaKind: String, Codable, CaseIterable, Identifiable {
+    case image, audio, video
+
+    var id: String { rawValue }
+
+    var title: String { rawValue.capitalized }
+
+    var icon: String {
+        switch self {
+        case .image: "photo"
+        case .audio: "waveform"
+        case .video: "video"
+        }
+    }
+
+    // Size limits from the design.
+    var limitMB: Int {
+        switch self {
+        case .image: 5
+        case .audio: 10
+        case .video: 25
+        }
+    }
+}
+
+// One attachment per question, with a text alternative so everyone can follow it.
+struct QuestionMedia: Hashable {
+    var kind: MediaKind
+    var altText: String
+}
+
+// A question inside a quiz being edited.
+struct QuizQuestion: Identifiable, Hashable {
+    let id: String
+    var text = ""
+    var options = ["", "", "", ""]
+    var correctIndex = 0
+    var explanation = ""
+    var media: QuestionMedia?
+    var isAIGenerated = false
+
+    // A question needs text, four answers and an explanation.
+    var isComplete: Bool {
+        !text.trimmed.isEmpty && options.allSatisfy { !$0.trimmed.isEmpty } && !explanation.trimmed.isEmpty
+    }
+}
+
+// A quiz in the creator's library.
+struct CreatorQuiz: Identifiable, Hashable {
+    let id: String
+    var title: String
+    var category: CategoryToken
+    var difficulty: Difficulty
+    var timePerQuestion: Int
+    var status: QuizStatus
+    var questions: [QuizQuestion]
+    // Admin feedback when the quiz was returned.
+    var feedback: String = ""
+    var questionCount: Int { questions.count }
+
+    var categoryName: String {
+        SeedData.categories.first { $0.token == category }?.name ?? category.rawValue.capitalized
+    }
+
+    var isTitleValid: Bool { (2...40).contains(title.trimmed.count) }
+
+    // Ready to submit when it has a title and every question is complete.
+    var canSubmit: Bool { isTitleValid && !questions.isEmpty && questions.allSatisfy(\.isComplete) }
+}
+
+// Counts shown on the creator dashboard.
+struct CreatorStats: Hashable {
+    var published: Int
+    var drafts: Int
+    var inReview: Int
+}
+
+// MARK: - AI
+
+// What the creator asks the AI for.
+struct AIRequest: Hashable {
+    var topic = ""
+    var difficulty: Difficulty = .medium
+    var count = 5
+
+    static let counts = [3, 5, 8, 10]
+
+    var isValid: Bool { !topic.trimmed.isEmpty }
+}
+
+enum AIError: LocalizedError {
+    case unavailable
+
+    var errorDescription: String? { "Question generation unavailable" }
+}
+
+// MARK: - Leaderboard
+
+enum LeaderboardScope: Hashable, CaseIterable {
+    case weekly, allTime, friends
+
+    var title: String {
+        switch self {
+        case .weekly: "Weekly"
+        case .allTime: "All time"
+        case .friends: "Friends"
+        }
+    }
+}
+
+struct LeaderboardEntry: Identifiable, Hashable {
+    let id: String
+    var rank: Int
+    var name: String
+    var xp: Int
+    var isCurrentUser = false
+}
+
+// The signed-in player's own position.
+struct MyRanking: Hashable {
+    var rank: Int
+    var xp: Int
+    var placesGained: Int
+    var xpToNext: Int
+}
+
+extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}

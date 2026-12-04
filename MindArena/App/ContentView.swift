@@ -46,10 +46,7 @@ struct RoleHomeView: View {
         case .player:
             PlayerTabs()
         case .quizCreator:
-            RoleTabsScaffold(role: .quizCreator,
-                             tabs: [.init("Quizzes", "list.clipboard"),
-                                    .init("Events", "calendar"),
-                                    .init("Insights", "chart.bar")])
+            CreatorTabs()
         case .challengeHost:
             HostTabs()
         case .admin:
