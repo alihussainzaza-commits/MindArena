@@ -68,7 +68,7 @@ struct AdminDashboardView: View {
                                     detail: "\(overview.reportedQuestions) questions · \(overview.roomReports) room report",
                                     icon: "flag", tint: Color.ma.creativity, trailing: "Review")
                         }
-                        Button { comingSoon = "User & role requests" } label: {
+                        NavigationLink { RoleRequestsView() } label: {
                             ListRow(title: "User & role requests",
                                     detail: "\(overview.creatorRequests) creator requests · \(overview.adminInvites) admin invitation",
                                     icon: "person.badge.key", tint: Color.ma.language, trailing: "Manage")

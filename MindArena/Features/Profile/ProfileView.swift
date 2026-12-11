@@ -136,7 +136,7 @@ struct ProfileView: View {
         case .admin:
             section("Administration") {
                 VStack(spacing: MASpacing.sm) {
-                    NavigationLink(value: ProfileRoute.placeholder(title: "Users & roles")) {
+                    NavigationLink { RoleRequestsView() } label: {
                         ListRow(title: "Users & roles", icon: "person.2", tint: Color.ma.reasoning, trailing: "Manage")
                     }
                     NavigationLink(value: ProfileRoute.placeholder(title: "Security & 2FA")) {

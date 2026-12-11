@@ -49,7 +49,7 @@ final class FirebaseAuthService: AuthServiceProtocol {
         )
         try await db.collection("users").document(uid).setData(Self.encode(user))
         if let pending {
-            try await saveRoleRequest(pending, uid: uid)
+            try await saveRoleRequest(pending, for: user)
         }
         return user
     }
@@ -81,7 +81,7 @@ final class FirebaseAuthService: AuthServiceProtocol {
     }
 
     func requestRole(_ role: UserRole, for user: AppUser) async throws -> AppUser {
-        try await saveRoleRequest(role, uid: user.id)
+        try await saveRoleRequest(role, for: user)
         try await db.collection("users").document(user.id)
             .updateData(["pendingRoleRequest": role.rawValue])
         var updated = user
@@ -120,9 +120,12 @@ final class FirebaseAuthService: AuthServiceProtocol {
 
     // MARK: Helpers
 
-    private func saveRoleRequest(_ role: UserRole, uid: String) async throws {
+    // Name and email are copied in so the admin list doesn't need extra reads.
+    private func saveRoleRequest(_ role: UserRole, for user: AppUser) async throws {
         try await db.collection("roleRequests").addDocument(data: [
-            "uid": uid,
+            "uid": user.id,
+            "displayName": user.displayName,
+            "email": user.email,
             "requestedRole": role.rawValue,
             "status": "pending",
             "createdAt": FieldValue.serverTimestamp()
