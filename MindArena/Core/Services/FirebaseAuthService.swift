@@ -94,6 +94,26 @@ final class FirebaseAuthService: AuthServiceProtocol {
         return try? await loadProfile(uid: current.uid, fallbackEmail: current.email ?? "")
     }
 
+    // Saves the parts of the profile the user can edit. Role and xp are
+    // left out so they can't be changed from here.
+    func saveProfile(_ user: AppUser) async throws {
+        try await db.collection("users").document(user.id).updateData([
+            "displayName": user.displayName,
+            "prefs": Self.encodePrefs(user.prefs)
+        ])
+    }
+
+    // Firebase emails a link to the new address. The email only changes
+    // once that link is opened.
+    func requestEmailChange(to email: String) async throws {
+        guard let current = Auth.auth().currentUser else { throw AuthError.invalidCredentials }
+        do {
+            try await current.sendEmailVerification(beforeUpdatingEmail: email)
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
     func signOut() async {
         try? Auth.auth().signOut()
     }
@@ -111,7 +131,12 @@ final class FirebaseAuthService: AuthServiceProtocol {
 
     private func loadProfile(uid: String, fallbackEmail: String) async throws -> AppUser {
         let snapshot = try await db.collection("users").document(uid).getDocument()
-        if let data = snapshot.data(), let user = Self.decode(data, id: uid) {
+        if let data = snapshot.data(), var user = Self.decode(data, id: uid) {
+            // After a verified email change, Auth has the new email first.
+            if !fallbackEmail.isEmpty, user.email != fallbackEmail {
+                user.email = fallbackEmail
+                try? await db.collection("users").document(uid).updateData(["email": fallbackEmail])
+            }
             return user
         }
         // Account exists in Auth but has no profile yet, so make a basic one.
@@ -146,18 +171,22 @@ final class FirebaseAuthService: AuthServiceProtocol {
             "totalXP": user.totalXP,
             "weeklyXP": user.weeklyXP,
             "categoryXP": user.categoryXP,
-            "prefs": [
-                "ageRange": user.prefs.ageRange.rawValue,
-                "reducedMotion": user.prefs.reducedMotion,
-                "soundOn": user.prefs.soundOn,
-                "textSize": user.prefs.textSize.rawValue
-            ],
+            "prefs": encodePrefs(user.prefs),
             "createdAt": FieldValue.serverTimestamp()
         ]
         if let pending = user.pendingRoleRequest {
             data["pendingRoleRequest"] = pending.rawValue
         }
         return data
+    }
+
+    private static func encodePrefs(_ prefs: UserPrefs) -> [String: Any] {
+        [
+            "ageRange": prefs.ageRange.rawValue,
+            "reducedMotion": prefs.reducedMotion,
+            "soundOn": prefs.soundOn,
+            "textSize": prefs.textSize.rawValue
+        ]
     }
 
     private static func decode(_ data: [String: Any], id: String) -> AppUser? {

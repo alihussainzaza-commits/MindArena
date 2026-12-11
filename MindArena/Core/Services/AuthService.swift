@@ -39,6 +39,8 @@ protocol AuthServiceProtocol: Sendable {
     func sendPasswordReset(email: String) async throws
     func requestRole(_ role: UserRole, for user: AppUser) async throws -> AppUser
     func restoreSession() async -> AppUser?
+    func saveProfile(_ user: AppUser) async throws
+    func requestEmailChange(to email: String) async throws
     func signOut() async
 }
 
@@ -112,6 +114,10 @@ struct MockAuthService: AuthServiceProtocol {
     }
 
     func restoreSession() async -> AppUser? { nil }
+
+    func saveProfile(_ user: AppUser) async throws {}
+
+    func requestEmailChange(to email: String) async throws {}
 
     func signOut() async {}
 }

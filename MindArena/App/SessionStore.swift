@@ -101,6 +101,20 @@ final class SessionStore {
         guard var user = currentUser else { return }
         transform(&user)
         currentUser = user
+        let saved = user
+        Task { try? await auth.saveProfile(saved) }
+    }
+
+    // Sends a verification link to the new email. Returns false if it failed.
+    func requestEmailChange(to email: String) async -> Bool {
+        do {
+            authErrorMessage = nil
+            try await auth.requestEmailChange(to: email)
+            return true
+        } catch {
+            authErrorMessage = error.localizedDescription
+            return false
+        }
     }
 
     // Used by the SwiftUI previews to start already signed in.

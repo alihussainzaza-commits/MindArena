@@ -16,6 +16,7 @@ struct AccountDetailsView: View {
     @State private var displayName = ""
     @State private var email = ""
     @State private var showSaved = false
+    @State private var savedMessage = "Account saved"
 
     private var nameValid: Bool {
         (2...30).contains(displayName.trimmingCharacters(in: .whitespaces).count)
@@ -47,17 +48,19 @@ struct AccountDetailsView: View {
                     .foregroundStyle(Color.ma.textMuted)
 
                 if showSaved {
-                    Label("Account saved", systemImage: "checkmark.circle.fill")
+                    Label(savedMessage, systemImage: "checkmark.circle.fill")
                         .font(MAFont.caption.weight(.medium))
                         .foregroundStyle(Color.ma.correct)
                 }
 
+                if let error = session.authErrorMessage {
+                    Label(error, systemImage: "xmark.circle.fill")
+                        .font(MAFont.caption.weight(.medium))
+                        .foregroundStyle(Color.ma.textError)
+                }
+
                 PrimaryButton("Save changes", icon: "checkmark", isEnabled: canSave) {
-                    session.updateProfile {
-                        $0.displayName = displayName.trimmingCharacters(in: .whitespaces)
-                        $0.email = email
-                    }
-                    withAnimation { showSaved = true }
+                    Task { await save() }
                 }
             }
             .padding(.horizontal, MASpacing.page)
@@ -75,6 +78,20 @@ struct AccountDetailsView: View {
                 email = user.email
             }
         }
+    }
+
+    // The name saves straight away. A new email waits for verification.
+    private func save() async {
+        session.updateProfile {
+            $0.displayName = displayName.trimmingCharacters(in: .whitespaces)
+        }
+        savedMessage = "Account saved"
+        let newEmail = email.trimmingCharacters(in: .whitespaces)
+        if newEmail.caseInsensitiveCompare(session.currentUser?.email ?? "") != .orderedSame {
+            guard await session.requestEmailChange(to: newEmail) else { return }
+            savedMessage = "Account saved. Check \(newEmail) to confirm the new email."
+        }
+        withAnimation { showSaved = true }
     }
 }
 
