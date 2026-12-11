@@ -19,6 +19,7 @@ enum ProfileRoute: Hashable {
 struct ProfileView: View {
     let role: UserRole
     @Environment(SessionStore.self) private var session
+    @State private var seedMessage = "Writes the categories to Firestore"
 
     private var user: AppUser {
         session.currentUser ?? SeedData.allPersonas.first { $0.role == role } ?? SeedData.player
@@ -144,6 +145,15 @@ struct ProfileView: View {
                     NavigationLink(value: ProfileRoute.placeholder(title: "Active sessions")) {
                         ListRow(title: "Active sessions", icon: "checkmark.shield", tint: Color.ma.language, trailing: "View")
                     }
+                    #if DEBUG
+                    // Only in debug builds, fills Firestore with the starting categories.
+                    Button {
+                        Task { await seedDemoData() }
+                    } label: {
+                        ListRow(title: "Seed demo data", detail: seedMessage,
+                                icon: "tray.and.arrow.down", tint: Color.ma.memory, trailing: "Run")
+                    }
+                    #endif
                 }
                 .buttonStyle(.plain)
             }
@@ -172,6 +182,16 @@ struct ProfileView: View {
                 }
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    private func seedDemoData() async {
+        seedMessage = "Seeding…"
+        do {
+            try await DemoSeeder.seedCategories()
+            seedMessage = "Categories saved to Firestore"
+        } catch {
+            seedMessage = "Couldn't seed: \(error.localizedDescription)"
         }
     }
 
