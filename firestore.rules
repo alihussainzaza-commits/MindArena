@@ -23,8 +23,11 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if isSelf(uid)
         && request.resource.data.role in ['player', 'guest'];
+      // A guest can only move up to player, when they create an account.
       allow update: if isAdmin()
-        || (isSelf(uid) && request.resource.data.role == resource.data.role);
+        || (isSelf(uid) && request.resource.data.role == resource.data.role)
+        || (isSelf(uid) && resource.data.role == 'guest'
+            && request.resource.data.role == 'player');
       allow delete: if isSelf(uid) || isAdmin();
 
       // Badges, history and notifications belong to the user.

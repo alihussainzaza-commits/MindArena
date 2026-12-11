@@ -62,6 +62,21 @@ struct AccountDetailsView: View {
                 PrimaryButton("Save changes", icon: "checkmark", isEnabled: canSave) {
                     Task { await save() }
                 }
+
+                VStack(alignment: .leading, spacing: MASpacing.sm) {
+                    Text("Security")
+                        .font(MAFont.section)
+                        .foregroundStyle(Color.ma.textPrimary)
+                    NavigationLink { ChangePasswordView() } label: {
+                        ListRow(title: "Change password", detail: "Needs your current password",
+                                icon: "lock", tint: Color.ma.general, trailing: "Change")
+                    }
+                    NavigationLink { DeleteAccountView() } label: {
+                        ListRow(title: "Delete account", detail: "Removes your profile and progress",
+                                icon: "trash", tint: Color.ma.creativity, trailing: "Delete")
+                    }
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, MASpacing.page)
             .padding(.vertical, MASpacing.lg)

@@ -105,6 +105,33 @@ final class SessionStore {
         Task { try? await auth.saveProfile(saved) }
     }
 
+    // Returns true when it worked, otherwise the message is in authErrorMessage.
+    func changePassword(current: String, new: String) async -> Bool {
+        await attempt { try await self.auth.changePassword(current: current, new: new) }
+    }
+
+    // Deletes the account. The screen shows "Account deleted" and then calls
+    // finishDeletion() to go back to the welcome screen.
+    func deleteAccount(password: String) async -> Bool {
+        await attempt { try await self.auth.deleteAccount(password: password) }
+    }
+
+    func finishDeletion() {
+        currentUser = nil
+        justRequestedRole = nil
+        phase = .signedOut
+    }
+
+    // A guest keeps playing as a normal player after making an account.
+    func upgradeGuest(displayName: String, email: String, password: String) async -> Bool {
+        await attempt {
+            let user = try await self.auth.upgradeGuest(
+                displayName: displayName, email: email, password: password
+            )
+            self.setSignedIn(user)
+        }
+    }
+
     // Sends a verification link to the new email. Returns false if it failed.
     func requestEmailChange(to email: String) async -> Bool {
         do {
@@ -128,6 +155,11 @@ final class SessionStore {
         currentUser = user
         authErrorMessage = nil
         phase = .signedIn
+    }
+
+    private func attempt(_ action: @escaping () async throws -> Void) async -> Bool {
+        await run(action)
+        return authErrorMessage == nil
     }
 
     // Runs an action and turns any error into a message for the UI.

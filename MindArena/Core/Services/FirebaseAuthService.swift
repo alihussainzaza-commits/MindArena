@@ -114,11 +114,71 @@ final class FirebaseAuthService: AuthServiceProtocol {
         }
     }
 
+    func changePassword(current: String, new: String) async throws {
+        guard new.count >= 8 else { throw AuthError.weakPassword }
+        let user = try await reauthenticate(password: current)
+        do {
+            try await user.updatePassword(to: new)
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    // The profile goes first while we are still signed in, then the login.
+    // Old standings keep only the uid, so they show "Deleted player".
+    func deleteAccount(password: String) async throws {
+        let user = try await reauthenticate(password: password)
+        try await db.collection("users").document(user.uid).delete()
+        do {
+            try await user.delete()
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    // Turns the guest's anonymous login into a normal account. The uid stays
+    // the same, so anything saved during the match is kept.
+    func upgradeGuest(displayName: String, email: String, password: String) async throws -> AppUser {
+        let name = displayName.trimmingCharacters(in: .whitespaces)
+        guard (2...30).contains(name.count) else { throw AuthError.invalidDisplayName }
+        guard password.count >= 8 else { throw AuthError.weakPassword }
+        guard let current = Auth.auth().currentUser, current.isAnonymous else {
+            throw AuthError.invalidCredentials
+        }
+        do {
+            let credential = EmailAuthProvider.credential(withEmail: email, password: password)
+            try await current.link(with: credential)
+        } catch {
+            throw Self.map(error)
+        }
+        try await db.collection("users").document(current.uid).updateData([
+            "displayName": name,
+            "email": email,
+            "role": UserRole.player.rawValue,
+            "isGuest": false
+        ])
+        return try await loadProfile(uid: current.uid, fallbackEmail: email)
+    }
+
     func signOut() async {
         try? Auth.auth().signOut()
     }
 
     // MARK: Helpers
+
+    // Firebase asks for the password again before sensitive changes.
+    private func reauthenticate(password: String) async throws -> User {
+        guard let user = Auth.auth().currentUser, let email = user.email else {
+            throw AuthError.invalidCredentials
+        }
+        do {
+            let credential = EmailAuthProvider.credential(withEmail: email, password: password)
+            try await user.reauthenticate(with: credential)
+            return user
+        } catch {
+            throw AuthError.wrongPassword
+        }
+    }
 
     // Name and email are copied in so the admin list doesn't need extra reads.
     private func saveRoleRequest(_ role: UserRole, for user: AppUser) async throws {

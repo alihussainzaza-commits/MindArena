@@ -142,6 +142,7 @@ struct SectionPlaceholder: View {
 // Where a guest waits after joining a room with a code.
 struct GuestLobbyView: View {
     @Environment(SessionStore.self) private var session
+    @State private var showCreateAccount = false
 
     var body: some View {
         VStack(spacing: MASpacing.lg) {
@@ -149,14 +150,23 @@ struct GuestLobbyView: View {
             EmptyStateView(icon: "hourglass",
                            title: "You're in",
                            message: "Waiting for the host to start the game.")
-            SecondaryButton("Leave game", icon: "rectangle.portrait.and.arrow.forward") {
-                session.signOut()
+            VStack(spacing: MASpacing.sm) {
+                PrimaryButton("Create an account", icon: "person.badge.plus") {
+                    showCreateAccount = true
+                }
+                SecondaryButton("Leave game", icon: "rectangle.portrait.and.arrow.forward") {
+                    session.signOut()
+                }
             }
             .padding(.horizontal, MASpacing.page)
+            .frame(maxWidth: MASpacing.readableWidth)
             Spacer()
         }
         .frame(maxWidth: .infinity)
         .maScreenBackground()
+        .sheet(isPresented: $showCreateAccount) {
+            GuestCreateAccountView()
+        }
     }
 }
 
