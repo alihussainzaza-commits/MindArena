@@ -38,6 +38,7 @@ protocol AuthServiceProtocol: Sendable {
     func signInGuest(roomCode: String, nickname: String) async throws -> AppUser
     func sendPasswordReset(email: String) async throws
     func requestRole(_ role: UserRole, for user: AppUser) async throws -> AppUser
+    func restoreSession() async -> AppUser?
     func signOut() async
 }
 
@@ -109,6 +110,8 @@ struct MockAuthService: AuthServiceProtocol {
         updated.pendingRoleRequest = role
         return updated
     }
+
+    func restoreSession() async -> AppUser? { nil }
 
     func signOut() async {}
 }

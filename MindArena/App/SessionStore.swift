@@ -39,7 +39,13 @@ final class SessionStore {
     // Runs once on the splash screen to decide where to go first.
     func bootstrap() async {
         try? await Task.sleep(for: .milliseconds(900))
-        if phase == .launching { phase = .signedOut }
+        guard phase == .launching else { return }
+        // If Firebase still has a saved login, go straight in.
+        if let user = await auth.restoreSession() {
+            setSignedIn(user)
+        } else {
+            phase = .signedOut
+        }
     }
 
     // MARK: Actions
