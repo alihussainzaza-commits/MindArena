@@ -55,7 +55,9 @@ final class FirebaseAuthService: AuthServiceProtocol {
     }
 
     func signInGuest(roomCode: String, nickname: String) async throws -> AppUser {
-        guard roomCode.trimmingCharacters(in: .whitespaces).count == 6 else {
+        // Room codes are 6 letters or numbers, e.g. MIND42.
+        let code = roomCode.trimmingCharacters(in: .whitespaces).uppercased()
+        guard code.count == 6, code.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else {
             throw AuthError.roomNotFound
         }
         let name = nickname.trimmingCharacters(in: .whitespaces)
@@ -113,9 +115,12 @@ final class FirebaseAuthService: AuthServiceProtocol {
             return user
         }
         // Account exists in Auth but has no profile yet, so make a basic one.
+        // If a profile exists but is incomplete we leave it alone.
         let name = fallbackEmail.split(separator: "@").first.map(String.init) ?? "Player"
         let user = AppUser(id: uid, displayName: name, email: fallbackEmail, role: .player)
-        try await db.collection("users").document(uid).setData(Self.encode(user))
+        if !snapshot.exists {
+            try await db.collection("users").document(uid).setData(Self.encode(user))
+        }
         return user
     }
 

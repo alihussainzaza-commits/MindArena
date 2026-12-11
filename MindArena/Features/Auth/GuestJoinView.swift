@@ -28,11 +28,16 @@ struct GuestJoinView: View {
 
                 VStack(spacing: MASpacing.md) {
                     MATextField(title: "Room code", text: $roomCode,
-                                placeholder: "e.g. MIND42", icon: "number")
+                                placeholder: "e.g. MIND42", icon: "number",
+                                keyboard: .asciiCapable)
                         .textCase(.uppercase)
                         .onChange(of: roomCode) { _, newValue in
-                            // Force upper case and cap the length at 6.
-                            roomCode = String(newValue.uppercased().prefix(6))
+                            // Codes mix letters and numbers, so keep only those,
+                            // in upper case and at most 6 long.
+                            let cleaned = String(newValue.uppercased()
+                                .filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+                                .prefix(6))
+                            if cleaned != newValue { roomCode = cleaned }
                         }
                     MATextField(title: "Nickname", text: $nickname,
                                 placeholder: "Shown to other players", icon: "person")
