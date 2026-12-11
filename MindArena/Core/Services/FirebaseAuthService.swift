@@ -1,0 +1,277 @@
+//
+//  FirebaseAuthService.swift
+//  MindArena
+//
+//  Created by Yousif Husain Kadhem on 11/12/2026.
+//
+
+import Foundation
+import FirebaseAuth
+import FirebaseFirestore
+
+// The real auth service. Accounts live in Firebase Auth and the profile
+// (name, role, xp) lives in the users collection in Firestore.
+final class FirebaseAuthService: AuthServiceProtocol {
+    // Looked up when used, because Firebase is configured after the app starts.
+    private var db: Firestore { Firestore.firestore() }
+
+    // MARK: Sign in / sign up
+
+    func signIn(email: String, password: String) async throws -> AppUser {
+        do {
+            let result = try await Auth.auth().signIn(withEmail: email, password: password)
+            return try await loadProfile(uid: result.user.uid, fallbackEmail: email)
+        } catch let error as AuthError {
+            throw error
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    func signUp(displayName: String, email: String, password: String, role: UserRole) async throws -> AppUser {
+        let name = displayName.trimmingCharacters(in: .whitespaces)
+        guard (2...30).contains(name.count) else { throw AuthError.invalidDisplayName }
+        guard password.count >= 8 else { throw AuthError.weakPassword }
+
+        let uid: String
+        do {
+            uid = try await Auth.auth().createUser(withEmail: email, password: password).user.uid
+        } catch {
+            throw Self.map(error)
+        }
+
+        // Admin can't be picked at sign up. Creators and hosts start as a
+        // player until an admin approves the request.
+        let pending: UserRole? = role.requiresApproval ? role : nil
+        let user = AppUser(
+            id: uid, displayName: name, email: email, role: .player,
+            pendingRoleRequest: pending
+        )
+        try await db.collection("users").document(uid).setData(Self.encode(user))
+        if let pending {
+            try await saveRoleRequest(pending, for: user)
+        }
+        return user
+    }
+
+    func signInGuest(roomCode: String, nickname: String) async throws -> AppUser {
+        // Room codes are 6 letters or numbers, e.g. MIND42.
+        let code = roomCode.trimmingCharacters(in: .whitespaces).uppercased()
+        guard code.count == 6, code.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else {
+            throw AuthError.roomNotFound
+        }
+        let name = nickname.trimmingCharacters(in: .whitespaces)
+        let uid: String
+        do {
+            uid = try await Auth.auth().signInAnonymously().user.uid
+        } catch {
+            throw Self.map(error)
+        }
+        let user = AppUser(
+            id: uid, displayName: name.isEmpty ? "Guest" : name, email: "",
+            role: .guest, isGuest: true
+        )
+        try await db.collection("users").document(uid).setData(Self.encode(user))
+        return user
+    }
+
+    func sendPasswordReset(email: String) async throws {
+        // Errors are ignored so the screen looks the same for unknown emails.
+        try? await Auth.auth().sendPasswordReset(withEmail: email)
+    }
+
+    func requestRole(_ role: UserRole, for user: AppUser) async throws -> AppUser {
+        try await saveRoleRequest(role, for: user)
+        try await db.collection("users").document(user.id)
+            .updateData(["pendingRoleRequest": role.rawValue])
+        var updated = user
+        updated.pendingRoleRequest = role
+        return updated
+    }
+
+    func restoreSession() async -> AppUser? {
+        guard let current = Auth.auth().currentUser else { return nil }
+        return try? await loadProfile(uid: current.uid, fallbackEmail: current.email ?? "")
+    }
+
+    // Saves the parts of the profile the user can edit. Role and xp are
+    // left out so they can't be changed from here.
+    func saveProfile(_ user: AppUser) async throws {
+        try await db.collection("users").document(user.id).updateData([
+            "displayName": user.displayName,
+            "prefs": Self.encodePrefs(user.prefs)
+        ])
+    }
+
+    // Firebase emails a link to the new address. The email only changes
+    // once that link is opened.
+    func requestEmailChange(to email: String) async throws {
+        guard let current = Auth.auth().currentUser else { throw AuthError.invalidCredentials }
+        do {
+            try await current.sendEmailVerification(beforeUpdatingEmail: email)
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    func changePassword(current: String, new: String) async throws {
+        guard new.count >= 8 else { throw AuthError.weakPassword }
+        let user = try await reauthenticate(password: current)
+        do {
+            try await user.updatePassword(to: new)
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    // The profile goes first while we are still signed in, then the login.
+    // Old standings keep only the uid, so they show "Deleted player".
+    func deleteAccount(password: String) async throws {
+        let user = try await reauthenticate(password: password)
+        try await db.collection("users").document(user.uid).delete()
+        do {
+            try await user.delete()
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    // Turns the guest's anonymous login into a normal account. The uid stays
+    // the same, so anything saved during the match is kept.
+    func upgradeGuest(displayName: String, email: String, password: String) async throws -> AppUser {
+        let name = displayName.trimmingCharacters(in: .whitespaces)
+        guard (2...30).contains(name.count) else { throw AuthError.invalidDisplayName }
+        guard password.count >= 8 else { throw AuthError.weakPassword }
+        guard let current = Auth.auth().currentUser, current.isAnonymous else {
+            throw AuthError.invalidCredentials
+        }
+        do {
+            let credential = EmailAuthProvider.credential(withEmail: email, password: password)
+            try await current.link(with: credential)
+        } catch {
+            throw Self.map(error)
+        }
+        try await db.collection("users").document(current.uid).updateData([
+            "displayName": name,
+            "email": email,
+            "role": UserRole.player.rawValue,
+            "isGuest": false
+        ])
+        return try await loadProfile(uid: current.uid, fallbackEmail: email)
+    }
+
+    func signOut() async {
+        try? Auth.auth().signOut()
+    }
+
+    // MARK: Helpers
+
+    // Firebase asks for the password again before sensitive changes.
+    private func reauthenticate(password: String) async throws -> User {
+        guard let user = Auth.auth().currentUser, let email = user.email else {
+            throw AuthError.invalidCredentials
+        }
+        do {
+            let credential = EmailAuthProvider.credential(withEmail: email, password: password)
+            try await user.reauthenticate(with: credential)
+            return user
+        } catch {
+            throw AuthError.wrongPassword
+        }
+    }
+
+    // Name and email are copied in so the admin list doesn't need extra reads.
+    private func saveRoleRequest(_ role: UserRole, for user: AppUser) async throws {
+        try await db.collection("roleRequests").addDocument(data: [
+            "uid": user.id,
+            "displayName": user.displayName,
+            "email": user.email,
+            "requestedRole": role.rawValue,
+            "status": "pending",
+            "createdAt": FieldValue.serverTimestamp()
+        ])
+    }
+
+    private func loadProfile(uid: String, fallbackEmail: String) async throws -> AppUser {
+        let snapshot = try await db.collection("users").document(uid).getDocument()
+        if let data = snapshot.data(), var user = Self.decode(data, id: uid) {
+            // After a verified email change, Auth has the new email first.
+            if !fallbackEmail.isEmpty, user.email != fallbackEmail {
+                user.email = fallbackEmail
+                try? await db.collection("users").document(uid).updateData(["email": fallbackEmail])
+            }
+            return user
+        }
+        // Account exists in Auth but has no profile yet, so make a basic one.
+        // If a profile exists but is incomplete we leave it alone.
+        let name = fallbackEmail.split(separator: "@").first.map(String.init) ?? "Player"
+        let user = AppUser(id: uid, displayName: name, email: fallbackEmail, role: .player)
+        if !snapshot.exists {
+            try await db.collection("users").document(uid).setData(Self.encode(user))
+        }
+        return user
+    }
+
+    // Turns Firebase errors into the messages our screens already use.
+    private static func map(_ error: Error) -> AuthError {
+        let code = AuthErrorCode(rawValue: (error as NSError).code)
+        switch code {
+        case .emailAlreadyInUse: return .duplicateEmail
+        case .weakPassword: return .weakPassword
+        default: return .invalidCredentials
+        }
+    }
+
+    // MARK: Profile <-> Firestore
+
+    private static func encode(_ user: AppUser) -> [String: Any] {
+        var data: [String: Any] = [
+            "displayName": user.displayName,
+            "email": user.email,
+            "role": user.role.rawValue,
+            "isGuest": user.isGuest,
+            "level": user.level,
+            "totalXP": user.totalXP,
+            "weeklyXP": user.weeklyXP,
+            "categoryXP": user.categoryXP,
+            "prefs": encodePrefs(user.prefs),
+            "createdAt": FieldValue.serverTimestamp()
+        ]
+        if let pending = user.pendingRoleRequest {
+            data["pendingRoleRequest"] = pending.rawValue
+        }
+        return data
+    }
+
+    private static func encodePrefs(_ prefs: UserPrefs) -> [String: Any] {
+        [
+            "ageRange": prefs.ageRange.rawValue,
+            "reducedMotion": prefs.reducedMotion,
+            "soundOn": prefs.soundOn,
+            "textSize": prefs.textSize.rawValue
+        ]
+    }
+
+    private static func decode(_ data: [String: Any], id: String) -> AppUser? {
+        guard let name = data["displayName"] as? String,
+              let roleRaw = data["role"] as? String,
+              let role = UserRole(rawValue: roleRaw) else { return nil }
+
+        var user = AppUser(
+            id: id, displayName: name, email: data["email"] as? String ?? "", role: role,
+            isGuest: data["isGuest"] as? Bool ?? false
+        )
+        user.pendingRoleRequest = (data["pendingRoleRequest"] as? String).flatMap(UserRole.init)
+        user.level = data["level"] as? Int ?? 1
+        user.totalXP = data["totalXP"] as? Int ?? 0
+        user.weeklyXP = data["weeklyXP"] as? Int ?? 0
+        user.categoryXP = data["categoryXP"] as? [String: Int] ?? [:]
+        if let prefs = data["prefs"] as? [String: Any] {
+            user.prefs.ageRange = (prefs["ageRange"] as? String).flatMap(AgeRange.init) ?? .a18to24
+            user.prefs.reducedMotion = prefs["reducedMotion"] as? Bool ?? false
+            user.prefs.soundOn = prefs["soundOn"] as? Bool ?? true
+            user.prefs.textSize = (prefs["textSize"] as? String).flatMap(TextSizePref.init) ?? .medium
+        }
+        return user
+    }
+}

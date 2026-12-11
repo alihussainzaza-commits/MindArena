@@ -17,7 +17,7 @@ final class CatalogViewModel {
     private let service: CatalogServiceProtocol
 
     init(service: CatalogServiceProtocol? = nil) {
-        self.service = service ?? MockCatalogService()
+        self.service = service ?? FirestoreCatalogService()
     }
 
     func loadCategories() async {

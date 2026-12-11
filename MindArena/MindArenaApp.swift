@@ -22,7 +22,7 @@ struct MindArenaApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
     // One shared session for the whole app, passed down through the environment.
-    @State private var session = SessionStore()
+    @State private var session = SessionStore(auth: FirebaseAuthService())
 
     var body: some Scene {
         WindowGroup {

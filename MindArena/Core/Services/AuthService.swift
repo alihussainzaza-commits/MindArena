@@ -16,6 +16,7 @@ enum AuthError: LocalizedError {
     case roomNotFound
     case roomFull
     case roomStarted
+    case wrongPassword
 
     var errorDescription: String? {
         switch self {
@@ -26,6 +27,7 @@ enum AuthError: LocalizedError {
         case .roomNotFound: "We couldn't find a room with that code."
         case .roomFull: "That room is full. Please wait and try again."
         case .roomStarted: "That game has already started."
+        case .wrongPassword: "That password isn't right. Try again."
         }
     }
 }
@@ -38,6 +40,12 @@ protocol AuthServiceProtocol: Sendable {
     func signInGuest(roomCode: String, nickname: String) async throws -> AppUser
     func sendPasswordReset(email: String) async throws
     func requestRole(_ role: UserRole, for user: AppUser) async throws -> AppUser
+    func restoreSession() async -> AppUser?
+    func saveProfile(_ user: AppUser) async throws
+    func requestEmailChange(to email: String) async throws
+    func changePassword(current: String, new: String) async throws
+    func deleteAccount(password: String) async throws
+    func upgradeGuest(displayName: String, email: String, password: String) async throws -> AppUser
     func signOut() async
 }
 
@@ -108,6 +116,29 @@ struct MockAuthService: AuthServiceProtocol {
         var updated = user
         updated.pendingRoleRequest = role
         return updated
+    }
+
+    func restoreSession() async -> AppUser? { nil }
+
+    func saveProfile(_ user: AppUser) async throws {}
+
+    func requestEmailChange(to email: String) async throws {}
+
+    func changePassword(current: String, new: String) async throws {
+        try await Task.sleep(for: .milliseconds(300))
+        guard current.count >= 8 else { throw AuthError.wrongPassword }
+        guard new.count >= 8 else { throw AuthError.weakPassword }
+    }
+
+    func deleteAccount(password: String) async throws {
+        try await Task.sleep(for: .milliseconds(300))
+        guard password.count >= 8 else { throw AuthError.wrongPassword }
+    }
+
+    func upgradeGuest(displayName: String, email: String, password: String) async throws -> AppUser {
+        try await Task.sleep(for: .milliseconds(300))
+        guard password.count >= 8 else { throw AuthError.weakPassword }
+        return AppUser(id: UUID().uuidString, displayName: displayName, email: email, role: .player)
     }
 
     func signOut() async {}

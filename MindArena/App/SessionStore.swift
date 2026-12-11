@@ -39,7 +39,13 @@ final class SessionStore {
     // Runs once on the splash screen to decide where to go first.
     func bootstrap() async {
         try? await Task.sleep(for: .milliseconds(900))
-        if phase == .launching { phase = .signedOut }
+        guard phase == .launching else { return }
+        // If Firebase still has a saved login, go straight in.
+        if let user = await auth.restoreSession() {
+            setSignedIn(user)
+        } else {
+            phase = .signedOut
+        }
     }
 
     // MARK: Actions
@@ -95,6 +101,47 @@ final class SessionStore {
         guard var user = currentUser else { return }
         transform(&user)
         currentUser = user
+        let saved = user
+        Task { try? await auth.saveProfile(saved) }
+    }
+
+    // Returns true when it worked, otherwise the message is in authErrorMessage.
+    func changePassword(current: String, new: String) async -> Bool {
+        await attempt { try await self.auth.changePassword(current: current, new: new) }
+    }
+
+    // Deletes the account. The screen shows "Account deleted" and then calls
+    // finishDeletion() to go back to the welcome screen.
+    func deleteAccount(password: String) async -> Bool {
+        await attempt { try await self.auth.deleteAccount(password: password) }
+    }
+
+    func finishDeletion() {
+        currentUser = nil
+        justRequestedRole = nil
+        phase = .signedOut
+    }
+
+    // A guest keeps playing as a normal player after making an account.
+    func upgradeGuest(displayName: String, email: String, password: String) async -> Bool {
+        await attempt {
+            let user = try await self.auth.upgradeGuest(
+                displayName: displayName, email: email, password: password
+            )
+            self.setSignedIn(user)
+        }
+    }
+
+    // Sends a verification link to the new email. Returns false if it failed.
+    func requestEmailChange(to email: String) async -> Bool {
+        do {
+            authErrorMessage = nil
+            try await auth.requestEmailChange(to: email)
+            return true
+        } catch {
+            authErrorMessage = error.localizedDescription
+            return false
+        }
     }
 
     // Used by the SwiftUI previews to start already signed in.
@@ -108,6 +155,11 @@ final class SessionStore {
         currentUser = user
         authErrorMessage = nil
         phase = .signedIn
+    }
+
+    private func attempt(_ action: @escaping () async throws -> Void) async -> Bool {
+        await run(action)
+        return authErrorMessage == nil
     }
 
     // Runs an action and turns any error into a message for the UI.
