@@ -28,6 +28,9 @@ final class SessionStore {
     // "request sent" screen once. The UI clears it when it's dismissed.
     var justRequestedRole: UserRole?
 
+    // The room a guest joined with, so the guest home can open its lobby.
+    private(set) var guestRoomCode: String?
+
     private let auth: AuthServiceProtocol
 
     init(auth: AuthServiceProtocol? = nil) {
@@ -72,6 +75,7 @@ final class SessionStore {
     func signInGuest(roomCode: String, nickname: String) async {
         await run {
             let user = try await self.auth.signInGuest(roomCode: roomCode, nickname: nickname)
+            self.guestRoomCode = roomCode.uppercased()
             self.setSignedIn(user)
         }
     }
@@ -93,6 +97,7 @@ final class SessionStore {
         Task { await auth.signOut() }
         currentUser = nil
         justRequestedRole = nil
+        guestRoomCode = nil
         phase = .signedOut
     }
 

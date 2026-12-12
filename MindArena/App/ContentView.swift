@@ -145,6 +145,24 @@ struct GuestLobbyView: View {
     @State private var showCreateAccount = false
 
     var body: some View {
+        if let code = session.guestRoomCode {
+            NavigationStack {
+                GuestRoomView(code: code) { session.signOut() }
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Create account") { showCreateAccount = true }
+                        }
+                    }
+            }
+            .sheet(isPresented: $showCreateAccount) {
+                GuestCreateAccountView()
+            }
+        } else {
+            waitingView
+        }
+    }
+
+    private var waitingView: some View {
         VStack(spacing: MASpacing.lg) {
             Spacer()
             EmptyStateView(icon: "hourglass",
