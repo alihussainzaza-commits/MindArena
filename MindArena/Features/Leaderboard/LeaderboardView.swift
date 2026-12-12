@@ -19,7 +19,7 @@ final class LeaderboardViewModel {
     private let service: QuizServiceProtocol
 
     init(service: QuizServiceProtocol? = nil) {
-        self.service = service ?? MockQuizService.shared
+        self.service = service ?? FirestoreQuizService()
     }
 
     var categoryName: String {
