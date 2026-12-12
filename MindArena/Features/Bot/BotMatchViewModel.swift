@@ -37,7 +37,7 @@ final class BotMatchViewModel {
         self.questions = Array(SeedData.liveQuestions.prefix(setup.questionCount))
         self.timeLeft = setup.timerSeconds
         self.adaptive = AdaptiveDifficulty(start: setup.start.startingDifficulty)
-        self.service = service ?? MockProgressService.shared
+        self.service = service ?? FirestoreProgressService()
         planAtlasAnswer()
     }
 
