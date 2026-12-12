@@ -21,10 +21,13 @@ extension DemoSeeder {
         let alex = db.collection("users").document(alexID)
         let batch = db.batch()
 
-        // His name and XP like in the prototype, so the level card isn't empty.
+        // His name, role and XP like in the prototype. The app can't read a
+        // profile without a name and role, so those are filled in too.
         let player = SeedData.player
         batch.setData([
             "displayName": player.displayName,
+            "role": player.role.rawValue,
+            "isGuest": false,
             "level": player.level,
             "totalXP": player.totalXP
         ], forDocument: alex, merge: true)
