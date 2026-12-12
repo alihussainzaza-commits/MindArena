@@ -47,13 +47,24 @@ struct AdaptiveDifficulty: Equatable {
     // The explanation shown on the adaptive card.
     var message: String {
         if correctStreak > 0 {
+            if level == .hard {
+                return "\(correctStreak) correct in a row on Hard, the top level. Atlas adjusts accuracy and response time."
+            }
             let left = Self.streakToRaise - correctStreak
             return "\(correctStreak) correct in a row. \(left) more raises you above \(level.title). Atlas adjusts accuracy and response time."
         }
         if missStreak > 0 {
+            if level == .easy {
+                return "One missed answer. You're on Easy, the lowest level. Atlas adjusts accuracy and response time."
+            }
             return "One missed answer. Another lowers the difficulty. Atlas adjusts accuracy and response time."
         }
-        return "You're on \(level.title). Three correct answers raise it and two misses lower it."
+        // The top and bottom levels can only move one way.
+        switch level {
+        case .hard: return "You're on Hard, the top level. Two misses in a row lower it."
+        case .easy: return "You're on Easy. Three correct answers in a row raise it."
+        case .medium: return "You're on Medium. Three correct answers raise it and two misses lower it."
+        }
     }
 
     private static func step(_ level: Difficulty, up: Bool) -> Difficulty {
