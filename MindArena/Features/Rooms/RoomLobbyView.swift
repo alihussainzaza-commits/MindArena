@@ -8,7 +8,9 @@
 import SwiftUI
 import UIKit
 
-// Keeps track of the players in the lobby and who is ready.
+// Keeps track of the players in the lobby and who is ready. With Firestore the
+// players and the start of the game come from the listener; with sample data
+// the lobby counts down by itself once everyone is ready.
 @MainActor
 @Observable
 final class RoomLobbyViewModel {
@@ -17,14 +19,28 @@ final class RoomLobbyViewModel {
     // Seconds left before the match starts once everyone is ready.
     private(set) var countdown = 3
     var isMatchPresented = false
+    // Set when the player can't stay in the room (removed, closed, couldn't join).
+    var exitMessage: String?
 
     // A room needs at least 2 players before the host can start.
     static let minimumPlayers = 2
     static let countdownSeconds = 3
 
-    init(room: GameRoom) {
+    private let service: RoomServiceProtocol
+    private var listener: RoomListener?
+    // Stops the same match opening again after the player closes it.
+    private var hasPlayedThisMatch = false
+
+    init(room: GameRoom, service: RoomServiceProtocol? = nil) {
         self.room = room
+        self.service = service ?? FirestoreRoomService()
     }
+
+    isolated deinit {
+        listener?.stop()
+    }
+
+    var syncsLive: Bool { service.syncsLive }
 
     var players: [RoomPlayer] { room.players }
 
@@ -36,48 +52,121 @@ final class RoomLobbyViewModel {
         room.players.count >= Self.minimumPlayers && readyCount == room.players.count
     }
 
-    // Adds the signed-in user to the roster (they start as not ready).
-    func enter(as user: AppUser?) {
+    // Takes a seat in the room (as not ready) and starts listening for changes.
+    func enter(as user: AppUser?) async {
+        guard currentUserID.isEmpty else { return }
         let id = user?.id ?? "you"
         currentUserID = id
-        guard !room.players.contains(where: { $0.id == id }) else { return }
         let me = RoomPlayer(id: id, nickname: user?.displayName ?? "You", level: user?.level ?? 1)
-        room.players.insert(me, at: 0)
+        do {
+            room = try await service.join(room, as: me)
+        } catch let error as RoomJoinError {
+            exitMessage = "\(error.errorDescription ?? "") \(error.advice)"
+            return
+        } catch {
+            exitMessage = "We couldn't join this room. Check your connection and try again."
+            return
+        }
+        listener = service.listen(to: room) { [weak self] updated in
+            self?.apply(updated)
+        }
+        apply(room)
     }
 
     func toggleReady() {
         guard let index = room.players.firstIndex(where: { $0.id == currentUserID }) else { return }
         room.players[index].isReady.toggle()
+        let isReady = room.players[index].isReady
+        Task {
+            await service.setReady(isReady, playerID: currentUserID, in: room)
+            if isReady { await GameStartNotifier.shared.requestPermission() }
+        }
     }
 
-    // Counts down, then opens the match. Cancelled automatically if someone un-readies.
+    func leave() async {
+        listener?.stop()
+        listener = nil
+        GameStartNotifier.shared.stopListening()
+        await service.leave(room, playerID: currentUserID)
+    }
+
+    // Keeps listening for a little while when a ready player switches apps.
+    func appMoved(to phase: ScenePhase) {
+        if phase == .background, me?.isReady == true, room.status == .lobby {
+            GameStartNotifier.shared.keepListening()
+        } else if phase == .active {
+            GameStartNotifier.shared.stopListening()
+        }
+    }
+
+    // Sample data only: counts down, then opens the match. Cancelled if someone un-readies.
     func runCountdown() async {
-        guard everyoneReady else { return }
+        guard !syncsLive, everyoneReady else { return }
         countdown = Self.countdownSeconds
         while countdown > 0 {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled, everyoneReady else { return }
             countdown -= 1
         }
-        isMatchPresented = true
+        openMatch()
     }
 
-    // After a match, everyone goes back to "not ready" for the next round.
+    // After a match, the player goes back to "not ready" for the next round.
     func resetAfterMatch() {
         if let index = room.players.firstIndex(where: { $0.id == currentUserID }) {
             room.players[index].isReady = false
         }
+        Task { await service.setReady(false, playerID: currentUserID, in: room) }
+    }
+
+    // MARK: Updates from Firestore
+
+    private func apply(_ updated: GameRoom) {
+        let wasReady = me?.isReady ?? false
+        room = updated
+        if updated.removedIDs.contains(currentUserID) {
+            stopWithMessage("The host removed you from this room.")
+            return
+        }
+        switch updated.status {
+        case .ended:
+            if !isMatchPresented { stopWithMessage("The host closed this room.") }
+        case .live, .paused:
+            if !hasPlayedThisMatch && !isMatchPresented && (wasReady || me?.isReady == true) {
+                openMatch()
+            }
+        case .lobby:
+            hasPlayedThisMatch = false
+        }
+    }
+
+    private func openMatch() {
+        hasPlayedThisMatch = true
+        isMatchPresented = true
+        // Lets the player know if they switched to another app.
+        GameStartNotifier.shared.notifyGameStarted(in: room)
+    }
+
+    private func stopWithMessage(_ message: String) {
+        listener?.stop()
+        listener = nil
+        GameStartNotifier.shared.stopListening()
+        exitMessage = message
     }
 }
 
 struct RoomLobbyView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: RoomLobbyViewModel
     @State private var copied = false
+    // Guests sign out when they leave, everyone else goes back a screen.
+    private let onLeave: (() -> Void)?
 
-    init(room: GameRoom) {
+    init(room: GameRoom, onLeave: (() -> Void)? = nil) {
         _model = State(initialValue: RoomLobbyViewModel(room: room))
+        self.onLeave = onLeave
     }
 
     var body: some View {
@@ -100,7 +189,7 @@ struct RoomLobbyView: View {
                 }
             }
 
-            InfoNote(text: "Ready? \(model.room.hostName) starts when everyone is set. If disconnected, your spot is held for 45 seconds.",
+            InfoNote(text: "Ready? \(model.room.hostName) starts when everyone is set. If you switch apps we'll send you a notification when the game starts. If disconnected, your spot is held for 45 seconds.",
                      icon: "wifi")
 
             VStack(spacing: MASpacing.sm) {
@@ -110,15 +199,37 @@ struct RoomLobbyView: View {
                     model.toggleReady()
                 }
                 SecondaryButton("Leave room", icon: "rectangle.portrait.and.arrow.forward") {
-                    dismiss()
+                    Task {
+                        await model.leave()
+                        exit()
+                    }
                 }
             }
         }
-        .onAppear { model.enter(as: session.currentUser) }
+        // Leaving has to go through "Leave room" so the seat is freed.
+        .navigationBarBackButtonHidden(true)
+        .task { await model.enter(as: session.currentUser) }
         // Restarts whenever the ready state changes, so un-readying cancels the countdown.
         .task(id: model.everyoneReady) { await model.runCountdown() }
+        .onChange(of: scenePhase) { _, phase in model.appMoved(to: phase) }
         .fullScreenCover(isPresented: $model.isMatchPresented, onDismiss: model.resetAfterMatch) {
             MatchFlowView(room: model.room)
+        }
+        .alert("Room update", isPresented: Binding(
+            get: { model.exitMessage != nil },
+            set: { if !$0 { model.exitMessage = nil } }
+        )) {
+            Button("OK") { exit() }
+        } message: {
+            Text(model.exitMessage ?? "")
+        }
+    }
+
+    private func exit() {
+        if let onLeave {
+            onLeave()
+        } else {
+            dismiss()
         }
     }
 
@@ -177,7 +288,9 @@ struct RoomLobbyView: View {
                 Text("\(model.readyCount) of \(model.players.count) players ready. All set. Let's play.")
                     .font(MAFont.body)
                     .foregroundStyle(Color.ma.textPrimary)
-                Text("\(model.room.hostName) is starting the match. It starts automatically in \(model.countdown) seconds.")
+                Text(model.syncsLive
+                     ? "Waiting for \(model.room.hostName) to start the match."
+                     : "\(model.room.hostName) is starting the match. It starts automatically in \(model.countdown) seconds.")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
                     .contentTransition(.numericText())

@@ -37,7 +37,7 @@ final class RoomBrowserViewModel {
     private let service: RoomServiceProtocol
 
     init(service: RoomServiceProtocol? = nil) {
-        self.service = service ?? MockRoomService()
+        self.service = service ?? FirestoreRoomService()
     }
 
     // Rooms matching the filter tab and the search box (name or code).

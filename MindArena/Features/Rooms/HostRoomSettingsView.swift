@@ -19,7 +19,7 @@ final class HostRoomSettingsViewModel {
     private let service: RoomServiceProtocol
 
     init(service: RoomServiceProtocol? = nil) {
-        self.service = service ?? MockRoomService()
+        self.service = service ?? FirestoreRoomService()
     }
 
     func load() async {

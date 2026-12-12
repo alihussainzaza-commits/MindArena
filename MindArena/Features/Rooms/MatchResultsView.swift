@@ -19,7 +19,7 @@ final class MatchResultsViewModel {
 
     init(room: GameRoom, service: RoomServiceProtocol? = nil) {
         self.room = room
-        self.service = service ?? MockRoomService()
+        self.service = service ?? FirestoreRoomService()
     }
 
     func load() async {

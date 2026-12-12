@@ -129,6 +129,10 @@ struct GameRoom: Identifiable, Hashable {
     var players: [RoomPlayer] = []
     // 1-based number of the question being played.
     var currentQuestion: Int = 1
+    var hostId: String = ""
+    var startMode: StartMode = .hostStarts
+    // Players the host removed. They can't join this room again.
+    var removedIDs: Set<String> = []
 
     var isFull: Bool { players.count >= maxPlayers }
 
@@ -157,6 +161,7 @@ enum RoomJoinError: LocalizedError, Equatable {
     case full
     case alreadyStarted
     case closed
+    case removed
 
     var errorDescription: String? {
         switch self {
@@ -164,6 +169,7 @@ enum RoomJoinError: LocalizedError, Equatable {
         case .full: "That room is full"
         case .alreadyStarted: "That game has already started"
         case .closed: "That room is closed"
+        case .removed: "You were removed from this room"
         }
     }
 
@@ -173,6 +179,7 @@ enum RoomJoinError: LocalizedError, Equatable {
         case .full: "Wait for a free spot, then try again."
         case .alreadyStarted: "You can only reconnect if you were already in the room."
         case .closed: "Ask the host for a new code."
+        case .removed: "Removed players can't rejoin. Try another room."
         }
     }
 }

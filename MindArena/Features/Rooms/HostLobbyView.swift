@@ -15,8 +15,16 @@ final class HostLobbyViewModel {
     private(set) var room: GameRoom
     var playerToRemove: RoomPlayer?
 
-    init(room: GameRoom) {
+    private let service: RoomServiceProtocol
+    private var listener: RoomListener?
+
+    init(room: GameRoom, service: RoomServiceProtocol? = nil) {
         self.room = room
+        self.service = service ?? FirestoreRoomService()
+    }
+
+    isolated deinit {
+        listener?.stop()
     }
 
     var everyoneReady: Bool {
@@ -28,8 +36,20 @@ final class HostLobbyViewModel {
         room.players.count >= RoomLobbyViewModel.minimumPlayers && everyoneReady
     }
 
-    // Sample players join and get ready one by one, like they would in a real lobby.
-    func simulateArrivals() async {
+    // Real players come from Firestore. With sample data, players join and
+    // get ready one by one, like they would in a real lobby.
+    func watchPlayers() async {
+        guard service.syncsLive else {
+            await simulateArrivals()
+            return
+        }
+        guard listener == nil else { return }
+        listener = service.listen(to: room) { [weak self] updated in
+            self?.room = updated
+        }
+    }
+
+    private func simulateArrivals() async {
         let arrivals = SeedData.roomRegulars.prefix(min(3, room.maxPlayers))
         for var player in arrivals where !room.players.contains(where: { $0.id == player.id }) {
             try? await Task.sleep(for: .seconds(1.2))
@@ -46,12 +66,27 @@ final class HostLobbyViewModel {
 
     func remove(_ player: RoomPlayer) {
         room.players.removeAll { $0.id == player.id }
+        Task { await service.remove(playerID: player.id, from: room) }
     }
 
-    func roomForMatch() -> GameRoom {
+    // Sets the room live so every player's lobby opens the match.
+    func start() async -> GameRoom {
+        stopListening()
+        await service.start(room)
         var live = room
         live.status = .live
         return live
+    }
+
+    // Ends the lobby for everyone. Players are told the room was closed.
+    func close() async {
+        stopListening()
+        await service.close(room)
+    }
+
+    func stopListening() {
+        listener?.stop()
+        listener = nil
     }
 }
 
@@ -129,14 +164,25 @@ struct HostLobbyView: View {
 
             VStack(spacing: MASpacing.sm) {
                 PrimaryButton("Start game", icon: "play.fill", isEnabled: model.canStart) {
-                    router.replaceTop(with: .live(model.roomForMatch()))
+                    startGame()
                 }
                 SecondaryButton("Back to hosting hub", icon: "chevron.left") {
+                    model.stopListening()
                     router.popToRoot()
+                }
+                TextLink("Close room for everyone") {
+                    Task {
+                        await model.close()
+                        router.popToRoot()
+                    }
                 }
             }
         }
-        .task { await model.simulateArrivals() }
+        .task { await model.watchPlayers() }
+        // "Auto-start when all ready" rooms start as soon as they can.
+        .onChange(of: model.canStart) { _, canStart in
+            if canStart && model.room.startMode == .autoWhenReady { startGame() }
+        }
         .sheet(isPresented: $showShare) {
             ShareRoomCodeView(room: model.room)
         }
@@ -144,6 +190,13 @@ struct HostLobbyView: View {
             RemovePlayerSheet(player: player, isLive: false) { _ in
                 model.remove(player)
             }
+        }
+    }
+
+    private func startGame() {
+        Task {
+            let live = await model.start()
+            router.replaceTop(with: .live(live))
         }
     }
 }

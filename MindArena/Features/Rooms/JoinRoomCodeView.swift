@@ -26,7 +26,7 @@ final class JoinRoomViewModel {
     private let service: RoomServiceProtocol
 
     init(service: RoomServiceProtocol? = nil) {
-        self.service = service ?? MockRoomService()
+        self.service = service ?? FirestoreRoomService()
     }
 
     var canJoin: Bool { code.count == 6 && !isJoining }

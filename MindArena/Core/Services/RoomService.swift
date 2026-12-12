@@ -19,6 +19,31 @@ protocol RoomServiceProtocol: Sendable {
     func hostDashboard() async -> HostDashboard
     func publishedQuizzes() async -> [QuizSummary]
     func createRoom(_ settings: RoomSettings, hostName: String) async throws -> GameRoom
+
+    // Live lobby. When syncsLive is false (sample data) the screens
+    // fake other players themselves.
+    var syncsLive: Bool { get }
+    func join(_ room: GameRoom, as player: RoomPlayer) async throws -> GameRoom
+    func setReady(_ isReady: Bool, playerID: String, in room: GameRoom) async
+    func leave(_ room: GameRoom, playerID: String) async
+    func remove(playerID: String, from room: GameRoom) async
+    func start(_ room: GameRoom) async
+    func close(_ room: GameRoom) async
+    func listen(to room: GameRoom, onChange: @escaping (GameRoom) -> Void) -> RoomListener
+}
+
+// Returned by listen(to:). Call stop() when the screen is done with the room.
+final class RoomListener {
+    private var onStop: (() -> Void)?
+
+    init(onStop: @escaping () -> Void) {
+        self.onStop = onStop
+    }
+
+    func stop() {
+        onStop?()
+        onStop = nil
+    }
 }
 
 // MARK: - Test version
@@ -71,6 +96,28 @@ struct MockRoomService: RoomServiceProtocol {
                         questionCount: quiz.questionCount, timerSeconds: settings.timerSeconds,
                         maxPlayers: settings.playerLimit, visibility: settings.visibility,
                         shuffleAnswers: settings.shuffleAnswers,
-                        allowSpectators: settings.allowSpectators)
+                        allowSpectators: settings.allowSpectators,
+                        startMode: settings.startMode)
+    }
+
+    // Nothing is shared in the sample version, so these only change the local copy.
+    var syncsLive: Bool { false }
+
+    func join(_ room: GameRoom, as player: RoomPlayer) async throws -> GameRoom {
+        var updated = room
+        if !updated.players.contains(where: { $0.id == player.id }) {
+            updated.players.insert(player, at: 0)
+        }
+        return updated
+    }
+
+    func setReady(_ isReady: Bool, playerID: String, in room: GameRoom) async {}
+    func leave(_ room: GameRoom, playerID: String) async {}
+    func remove(playerID: String, from room: GameRoom) async {}
+    func start(_ room: GameRoom) async {}
+    func close(_ room: GameRoom) async {}
+
+    func listen(to room: GameRoom, onChange: @escaping (GameRoom) -> Void) -> RoomListener {
+        RoomListener {}
     }
 }

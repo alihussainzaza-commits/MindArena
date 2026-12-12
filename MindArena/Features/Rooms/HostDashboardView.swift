@@ -16,7 +16,7 @@ final class HostDashboardViewModel {
     private let service: RoomServiceProtocol
 
     init(service: RoomServiceProtocol? = nil) {
-        self.service = service ?? MockRoomService()
+        self.service = service ?? FirestoreRoomService()
     }
 
     func load() async {
@@ -50,7 +50,7 @@ struct HostDashboardView: View {
 
                 if let live = dashboard.liveRoom {
                     VStack(alignment: .leading, spacing: MASpacing.md) {
-                        RoomSectionHeader(title: "Live now")
+                        RoomSectionHeader(title: live.status == .lobby ? "Open lobby" : "Live now")
                         liveCard(live, question: dashboard.liveQuestion)
                     }
                 }
@@ -87,17 +87,27 @@ struct HostDashboardView: View {
                         Text(room.name)
                             .font(MAFont.section)
                             .foregroundStyle(Color.ma.textPrimary)
-                        Text("Room \(room.code) · Question \(question) of \(room.questionCount) · \(room.players.count) players")
+                        Text(room.status == .lobby
+                             ? "Room \(room.code) · Waiting to start · \(room.players.count) players"
+                             : "Room \(room.code) · Question \(question) of \(room.questionCount) · \(room.players.count) players")
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textMuted)
                     }
                     Spacer()
-                    Label("Live", systemImage: "dot.radiowaves.left.and.right")
+                    Label(room.status == .lobby ? "Lobby" : "Live",
+                          systemImage: room.status == .lobby ? "person.2" : "dot.radiowaves.left.and.right")
                         .font(MAFont.caption.weight(.semibold))
                         .foregroundStyle(Color.ma.correct)
                 }
-                SecondaryButton("Manage live game", icon: "slider.horizontal.3") {
-                    router.push(.live(room))
+                // A room still in its lobby goes back to the lobby, not the live controls.
+                if room.status == .lobby {
+                    SecondaryButton("Open lobby", icon: "person.2") {
+                        router.push(.lobby(room))
+                    }
+                } else {
+                    SecondaryButton("Manage live game", icon: "slider.horizontal.3") {
+                        router.push(.live(room))
+                    }
                 }
             }
         }

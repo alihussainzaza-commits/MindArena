@@ -1,0 +1,336 @@
+//
+//  FirestoreRoomService.swift
+//  MindArena
+//
+//  Created by Ali Hussain on 12/12/2026.
+//
+
+import Foundation
+import FirebaseCore
+import FirebaseAuth
+import FirebaseFirestore
+
+// Rooms saved in Firestore. Each room is rooms/{roomId} and the people in it
+// are rooms/{roomId}/players/{uid}. Previews have no Firebase, so they use
+// the sample version instead.
+struct FirestoreRoomService: RoomServiceProtocol {
+    private let sample = MockRoomService()
+
+    // Previews have Firebase set up but nobody signed in, so they use samples.
+    private var isFirebaseReady: Bool { FirebaseApp.app() != nil && Auth.auth().currentUser != nil }
+    private var db: Firestore { Firestore.firestore() }
+    private var rooms: CollectionReference { db.collection("rooms") }
+    private var uid: String? { Auth.auth().currentUser?.uid }
+
+    var syncsLive: Bool { isFirebaseReady }
+
+    // MARK: Browsing and joining
+
+    func openRooms() async -> [GameRoom] {
+        guard isFirebaseReady else { return await sample.openRooms() }
+        do {
+            let snapshot = try await rooms
+                .whereField("visibility", isEqualTo: RoomVisibility.public.rawValue)
+                .whereField("status", isEqualTo: RoomStatus.lobby.rawValue)
+                .getDocuments()
+            var found: [GameRoom] = []
+            for document in snapshot.documents {
+                guard var room = Self.decodeRoom(document.data(), id: document.documentID) else { continue }
+                try await loadPlayers(into: &room)
+                found.append(room)
+            }
+            return found.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+        } catch {
+            return []
+        }
+    }
+
+    // Finds a room by its code and checks the player is allowed in.
+    func room(withCode code: String) async throws -> GameRoom {
+        guard isFirebaseReady else { return try await sample.room(withCode: code) }
+        let snapshot = try await rooms
+            .whereField("code", isEqualTo: code.uppercased())
+            .limit(to: 1)
+            .getDocuments()
+        guard let document = snapshot.documents.first,
+              var room = Self.decodeRoom(document.data(), id: document.documentID) else {
+            throw RoomJoinError.notFound
+        }
+        try await loadPlayers(into: &room)
+        try check(room)
+        return room
+    }
+
+    func join(_ room: GameRoom, as player: RoomPlayer) async throws -> GameRoom {
+        guard isFirebaseReady else { return try await sample.join(room, as: player) }
+        // Load it again so we check the latest status and player count.
+        let roomRef = rooms.document(room.id)
+        let snapshot = try await roomRef.getDocument()
+        guard let data = snapshot.data(), var latest = Self.decodeRoom(data, id: room.id) else {
+            throw RoomJoinError.notFound
+        }
+        try await loadPlayers(into: &latest)
+        try check(latest)
+
+        let playerRef = roomRef.collection("players").document(player.id)
+        if latest.players.contains(where: { $0.id == player.id }) {
+            // Coming back to a room they were already in.
+            try await playerRef.updateData(["status": PlayerConnection.connected.rawValue])
+        } else {
+            try await playerRef.setData([
+                "nickname": player.nickname,
+                "level": player.level,
+                "isReady": false,
+                "score": 0,
+                "correctCount": 0,
+                "status": PlayerConnection.connected.rawValue,
+                "joinedAt": FieldValue.serverTimestamp()
+            ])
+            var joined = player
+            joined.isReady = false
+            latest.players.append(joined)
+        }
+        return latest
+    }
+
+    func setReady(_ isReady: Bool, playerID: String, in room: GameRoom) async {
+        guard isFirebaseReady else { return }
+        try? await rooms.document(room.id).collection("players").document(playerID)
+            .updateData(["isReady": isReady])
+    }
+
+    // Leaving the lobby frees the seat.
+    func leave(_ room: GameRoom, playerID: String) async {
+        guard isFirebaseReady else { return }
+        try? await rooms.document(room.id).collection("players").document(playerID).delete()
+    }
+
+    // MARK: Host actions
+
+    func publishedQuizzes() async -> [QuizSummary] {
+        // Quizzes move to Firestore with the quiz creator work. Until then
+        // the sample ones are all published.
+        await sample.publishedQuizzes()
+    }
+
+    func createRoom(_ settings: RoomSettings, hostName: String) async throws -> GameRoom {
+        guard isFirebaseReady else { return try await sample.createRoom(settings, hostName: hostName) }
+        guard let quiz = settings.quiz, let uid else { throw RoomJoinError.notFound }
+
+        // Making the reference first gives us the new room's id.
+        let ref = rooms.document()
+        let room = GameRoom(id: ref.documentID, code: try await uniqueCode(),
+                            name: settings.name.trimmingCharacters(in: .whitespaces),
+                            hostName: hostName, quizTitle: quiz.title, category: quiz.category,
+                            questionCount: quiz.questionCount, timerSeconds: settings.timerSeconds,
+                            maxPlayers: settings.playerLimit, visibility: settings.visibility,
+                            shuffleAnswers: settings.shuffleAnswers,
+                            allowSpectators: settings.allowSpectators,
+                            hostId: uid, startMode: settings.startMode)
+        var data = Self.encode(room)
+        data["quizId"] = quiz.id
+        data["createdAt"] = FieldValue.serverTimestamp()
+        try await ref.setData(data)
+        return room
+    }
+
+    // Removed players keep their doc (and points) so they can't join again.
+    func remove(playerID: String, from room: GameRoom) async {
+        guard isFirebaseReady else { return }
+        try? await rooms.document(room.id).collection("players").document(playerID)
+            .updateData(["status": PlayerConnection.removed.rawValue, "isReady": false])
+    }
+
+    func start(_ room: GameRoom) async {
+        guard isFirebaseReady else { return }
+        try? await rooms.document(room.id).updateData([
+            "status": RoomStatus.live.rawValue,
+            "currentQuestionIndex": 0,
+            "questionStartedAt": FieldValue.serverTimestamp()
+        ])
+    }
+
+    func close(_ room: GameRoom) async {
+        guard isFirebaseReady else { return }
+        try? await rooms.document(room.id).updateData(["status": RoomStatus.ended.rawValue])
+    }
+
+    func hostDashboard() async -> HostDashboard {
+        guard isFirebaseReady, let uid else { return await sample.hostDashboard() }
+        do {
+            let snapshot = try await rooms.whereField("hostId", isEqualTo: uid).getDocuments()
+            var hosted: [GameRoom] = []
+            var playersToday = 0
+            let startOfDay = Calendar.current.startOfDay(for: .now)
+            for document in snapshot.documents {
+                guard var room = Self.decodeRoom(document.data(), id: document.documentID),
+                      room.status != .ended else { continue }
+                try await loadPlayers(into: &room)
+                hosted.append(room)
+                let created = (document.data()["createdAt"] as? Timestamp)?.dateValue() ?? .now
+                if created >= startOfDay { playersToday += room.players.count }
+            }
+            let live = hosted.filter { $0.status == .live || $0.status == .paused }
+            // A live game comes first, otherwise a lobby the host left open.
+            let featured = live.first ?? hosted.first { $0.status == .lobby }
+            let upcoming = await FirestoreTournamentService().hostedTournaments()
+                .filter { $0.status != .completed && $0.status != .cancelled }
+            return HostDashboard(liveGames: live.count, scheduledEvents: upcoming.count,
+                                 playersToday: playersToday, liveRoom: featured,
+                                 liveQuestion: featured?.currentQuestion ?? 1, upcoming: upcoming)
+        } catch {
+            return HostDashboard(liveGames: 0, scheduledEvents: 0, playersToday: 0,
+                                 liveRoom: nil, liveQuestion: 1, upcoming: [])
+        }
+    }
+
+    // Results and answer review are saved during the match (next phase).
+    func result(for room: GameRoom) async -> MatchResult {
+        await sample.result(for: room)
+    }
+
+    func answerReview(for room: GameRoom) async -> [AnswerReviewItem] {
+        await sample.answerReview(for: room)
+    }
+
+    // MARK: Live updates
+
+    // Listens to the room and its players together and sends back the merged room.
+    func listen(to room: GameRoom, onChange: @escaping (GameRoom) -> Void) -> RoomListener {
+        guard isFirebaseReady else { return RoomListener {} }
+        let latest = LatestRoom(room)
+        let roomRef = rooms.document(room.id)
+
+        let roomListener = roomRef.addSnapshotListener { snapshot, _ in
+            guard let snapshot, let data = snapshot.data(),
+                  var updated = Self.decodeRoom(data, id: snapshot.documentID) else { return }
+            updated.players = latest.room.players
+            updated.removedIDs = latest.room.removedIDs
+            latest.room = updated
+            onChange(updated)
+        }
+        let playersListener = roomRef.collection("players")
+            .order(by: "joinedAt")
+            .addSnapshotListener { snapshot, _ in
+                guard let snapshot else { return }
+                Self.apply(snapshot.documents, to: &latest.room)
+                onChange(latest.room)
+            }
+        return RoomListener {
+            roomListener.remove()
+            playersListener.remove()
+        }
+    }
+
+    // MARK: Helpers
+
+    // The same rules the room code screen explains to the player.
+    private func check(_ room: GameRoom) throws {
+        let me = uid ?? ""
+        if room.removedIDs.contains(me) { throw RoomJoinError.removed }
+        let alreadyIn = room.players.contains { $0.id == me }
+        switch room.status {
+        case .ended:
+            throw RoomJoinError.closed
+        case .live, .paused:
+            if !alreadyIn { throw RoomJoinError.alreadyStarted }
+        case .lobby:
+            if !alreadyIn && room.isFull { throw RoomJoinError.full }
+        }
+    }
+
+    private func loadPlayers(into room: inout GameRoom) async throws {
+        let snapshot = try await rooms.document(room.id).collection("players")
+            .order(by: "joinedAt")
+            .getDocuments()
+        Self.apply(snapshot.documents, to: &room)
+    }
+
+    // Makes a code and tries again if another room already has it.
+    private func uniqueCode() async throws -> String {
+        for _ in 0..<5 {
+            let code = GameRoom.makeCode()
+            let taken = try await rooms.whereField("code", isEqualTo: code).limit(to: 1).getDocuments()
+            if taken.documents.isEmpty { return code }
+        }
+        throw RoomJoinError.notFound
+    }
+
+    // MARK: Firestore mapping
+
+    private static func apply(_ documents: [QueryDocumentSnapshot], to room: inout GameRoom) {
+        var players: [RoomPlayer] = []
+        var removed: Set<String> = []
+        for document in documents {
+            let data = document.data()
+            let status = (data["status"] as? String).flatMap(PlayerConnection.init) ?? .connected
+            if status == .removed {
+                removed.insert(document.documentID)
+                continue
+            }
+            guard status != .left else { continue }
+            players.append(RoomPlayer(
+                id: document.documentID,
+                nickname: data["nickname"] as? String ?? "Player",
+                level: data["level"] as? Int ?? 1,
+                isReady: data["isReady"] as? Bool ?? false,
+                score: data["score"] as? Int ?? 0,
+                correctCount: data["correctCount"] as? Int ?? 0,
+                connection: status
+            ))
+        }
+        room.players = players
+        room.removedIDs = removed
+    }
+
+    static func decodeRoom(_ data: [String: Any], id: String) -> GameRoom? {
+        guard let code = data["code"] as? String,
+              let name = data["name"] as? String,
+              let category = (data["category"] as? String).flatMap(CategoryToken.init) else { return nil }
+        return GameRoom(
+            id: id, code: code, name: name,
+            hostName: data["hostName"] as? String ?? "Host",
+            quizTitle: data["quizTitle"] as? String ?? name,
+            category: category,
+            questionCount: data["questionCount"] as? Int ?? 10,
+            timerSeconds: data["timerSeconds"] as? Int ?? 20,
+            maxPlayers: data["maxPlayers"] as? Int ?? 4,
+            visibility: (data["visibility"] as? String).flatMap(RoomVisibility.init) ?? .public,
+            status: (data["status"] as? String).flatMap(RoomStatus.init) ?? .lobby,
+            shuffleAnswers: data["shuffleAnswers"] as? Bool ?? false,
+            allowSpectators: data["allowSpectators"] as? Bool ?? false,
+            currentQuestion: (data["currentQuestionIndex"] as? Int ?? 0) + 1,
+            hostId: data["hostId"] as? String ?? "",
+            startMode: (data["startMode"] as? String).flatMap(StartMode.init) ?? .hostStarts
+        )
+    }
+
+    static func encode(_ room: GameRoom) -> [String: Any] {
+        [
+            "code": room.code,
+            "name": room.name,
+            "hostId": room.hostId,
+            "hostName": room.hostName,
+            "quizTitle": room.quizTitle,
+            "category": room.category.rawValue,
+            "questionCount": room.questionCount,
+            "timerSeconds": room.timerSeconds,
+            "maxPlayers": room.maxPlayers,
+            "visibility": room.visibility.rawValue,
+            "status": room.status.rawValue,
+            "startMode": room.startMode.rawValue,
+            "shuffleAnswers": room.shuffleAnswers,
+            "allowSpectators": room.allowSpectators,
+            "currentQuestionIndex": room.currentQuestion - 1
+        ]
+    }
+}
+
+// The two listeners both update this, so each one sees the other's last change.
+private final class LatestRoom {
+    var room: GameRoom
+
+    init(_ room: GameRoom) {
+        self.room = room
+    }
+}

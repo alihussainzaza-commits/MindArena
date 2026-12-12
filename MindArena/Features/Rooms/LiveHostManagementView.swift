@@ -19,9 +19,12 @@ final class LiveHostViewModel {
     var playerToRemove: RoomPlayer?
     var showEndConfirmation = false
 
-    init(room: GameRoom) {
+    private let service: RoomServiceProtocol
+
+    init(room: GameRoom, service: RoomServiceProtocol? = nil) {
         self.room = room
         self.timeLeft = room.timerSeconds
+        self.service = service ?? FirestoreRoomService()
     }
 
     var answeredCount: Int { activePlayers.filter(\.hasAnswered).count }
@@ -69,11 +72,13 @@ final class LiveHostViewModel {
     func remove(_ player: RoomPlayer) {
         guard let index = room.players.firstIndex(where: { $0.id == player.id }) else { return }
         room.players[index].connection = .removed
+        Task { await service.remove(playerID: player.id, from: room) }
     }
 
     func endGame() {
         room.status = .ended
         isFinished = true
+        Task { await service.close(room) }
     }
 
     private func nextQuestion() {
