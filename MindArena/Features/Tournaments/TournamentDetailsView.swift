@@ -20,7 +20,7 @@ final class TournamentDetailViewModel {
 
     init(tournament: Tournament, service: TournamentServiceProtocol? = nil) {
         self.tournament = tournament
-        self.service = service ?? MockTournamentService()
+        self.service = service ?? FirestoreTournamentService()
     }
 
     var isFull: Bool { tournament.registeredCount >= tournament.maxPlayers }

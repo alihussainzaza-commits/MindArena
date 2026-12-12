@@ -41,6 +41,7 @@ struct Tournament: Identifiable, Hashable {
     var rewardBadge: String = "Campus Champion"
     // Whether the signed-in player has a place.
     var isRegistered: Bool = false
+    var hostId: String = ""
 
     var rounds: Int { BracketBuilder.rounds(for: maxPlayers) }
 
@@ -54,6 +55,21 @@ struct Tournament: Identifiable, Hashable {
     }
 
     var registrationText: String { "\(registeredCount) of \(maxPlayers) registered" }
+
+    // Copies the edited form back onto the event.
+    mutating func apply(_ settings: TournamentSettings) {
+        name = settings.name.trimmingCharacters(in: .whitespaces)
+        if let quiz = settings.quiz {
+            quizTitle = quiz.title
+            category = quiz.category
+        }
+        maxPlayers = settings.playerLimit
+        timerSeconds = settings.timerSeconds
+        startAt = settings.startAt
+        visibility = settings.visibility
+        shuffleAnswers = settings.shuffleAnswers
+        allowSpectators = settings.allowSpectators
+    }
 }
 
 // One round on the player's "path to the final".

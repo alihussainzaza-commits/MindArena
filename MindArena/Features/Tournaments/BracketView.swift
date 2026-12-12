@@ -18,7 +18,7 @@ final class BracketViewModel {
 
     init(tournament: Tournament, service: TournamentServiceProtocol? = nil) {
         self.tournament = tournament
-        self.service = service ?? MockTournamentService()
+        self.service = service ?? FirestoreTournamentService()
     }
 
     var roundNumbers: [Int] {
