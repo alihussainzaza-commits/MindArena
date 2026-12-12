@@ -14,7 +14,7 @@ final class QuizLookup {
     private(set) var quiz: CreatorQuiz?
 
     func load(_ id: String) async {
-        quiz = await MockQuizService.shared.quizzes().first { $0.id == id }
+        quiz = await FirestoreQuizService().quizzes().first { $0.id == id }
     }
 }
 
@@ -69,7 +69,7 @@ struct QuizPreviewView: View {
                 VStack(spacing: MASpacing.sm) {
                     PrimaryButton("Submit quiz for review", icon: "paperplane", isEnabled: quiz.canSubmit) {
                         Task {
-                            _ = await MockQuizService.shared.submit(quiz)
+                            _ = await FirestoreQuizService().submit(quiz)
                             router.replaceTop(with: .submitted(quizID))
                         }
                     }

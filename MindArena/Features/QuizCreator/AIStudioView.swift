@@ -21,11 +21,11 @@ final class AIStudioViewModel {
     var editing: QuizQuestion?
 
     private let quizID: String
-    private let service: MockQuizService
+    private let service: QuizServiceProtocol
 
-    init(quizID: String, service: MockQuizService? = nil) {
+    init(quizID: String, service: QuizServiceProtocol? = nil) {
         self.quizID = quizID
-        self.service = service ?? MockQuizService.shared
+        self.service = service ?? FirestoreQuizService()
     }
 
     var current: QuizQuestion? { drafts.indices.contains(index) ? drafts[index] : nil }

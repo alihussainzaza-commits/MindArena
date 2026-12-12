@@ -16,7 +16,7 @@ final class MyQuizzesViewModel {
     private let service: QuizServiceProtocol
 
     init(service: QuizServiceProtocol? = nil) {
-        self.service = service ?? MockQuizService.shared
+        self.service = service ?? FirestoreQuizService()
     }
 
     var stats: CreatorStats {

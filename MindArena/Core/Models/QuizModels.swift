@@ -59,6 +59,8 @@ enum MediaKind: String, Codable, CaseIterable, Identifiable {
 struct QuestionMedia: Hashable {
     var kind: MediaKind
     var altText: String
+    // The Cloudinary link once the file is uploaded.
+    var url: String = ""
 }
 
 // A question inside a quiz being edited.
@@ -154,6 +156,16 @@ struct MyRanking: Hashable {
     var xp: Int
     var placesGained: Int
     var xpToNext: Int
+}
+
+extension Date {
+    // e.g. "2026-W50". Weekly XP saved with an older week counts as 0,
+    // so the weekly board resets without a server job.
+    var weekID: String {
+        let calendar = Calendar(identifier: .iso8601)
+        let parts = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: self)
+        return String(format: "%d-W%02d", parts.yearForWeekOfYear ?? 0, parts.weekOfYear ?? 0)
+    }
 }
 
 extension String {
