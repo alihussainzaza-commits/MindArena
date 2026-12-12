@@ -21,8 +21,9 @@ service cloud.firestore {
     // Profiles. Users can't give themselves a role, only an admin can.
     match /users/{uid} {
       allow read: if signedIn();
-      allow create: if isSelf(uid)
-        && request.resource.data.role in ['player', 'guest'];
+      // The admin can also add the demo leaderboard players.
+      allow create: if isAdmin() || (isSelf(uid)
+        && request.resource.data.role in ['player', 'guest']);
       // A guest can only move up to player, when they create an account.
       allow update: if isAdmin()
         || (isSelf(uid) && request.resource.data.role == resource.data.role)
@@ -144,12 +145,45 @@ service cloud.firestore {
       }
     }
 
+    function quizOwner(quizId) {
+      return get(/databases/$(database)/documents/quizzes/$(quizId)).data.creatorId == request.auth.uid
+        || getAfter(/databases/$(database)/documents/quizzes/$(quizId)).data.creatorId == request.auth.uid;
+    }
+
+    // Quizzes. Everyone sees published ones, creators see and edit their own.
+    // Only the admin review can publish a quiz.
+    match /quizzes/{quizId} {
+      allow read: if signedIn()
+        && (resource.data.status == 'published'
+            || resource.data.creatorId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() || (signedIn()
+        && request.resource.data.creatorId == request.auth.uid
+        && request.resource.data.status in ['draft', 'inReview']);
+      allow update: if isAdmin() || (signedIn()
+        && resource.data.creatorId == request.auth.uid
+        && request.resource.data.creatorId == request.auth.uid
+        && (request.resource.data.status == resource.data.status
+            || request.resource.data.status in ['draft', 'inReview', 'archived']));
+      allow delete: if isAdmin() || (signedIn() && resource.data.creatorId == request.auth.uid);
+
+      // Creators can't approve their own questions.
+      match /questions/{questionId} {
+        allow read: if signedIn();
+        allow create: if isAdmin() || (signedIn() && quizOwner(quizId)
+          && request.resource.data.reviewStatus == 'pending');
+        allow update: if isAdmin() || (signedIn() && quizOwner(quizId)
+          && (request.resource.data.reviewStatus == 'pending'
+              || request.resource.data.reviewStatus == resource.data.reviewStatus));
+        allow delete: if isAdmin() || (signedIn() && quizOwner(quizId));
+      }
+    }
+
     // Quizzes, reports and the rest are added by each feature in later
     // phases. Signed-in only until their rules are written.
     match /{collection}/{doc=**} {
       allow read, write: if signedIn()
         && !(collection in ['users', 'roleRequests', 'categories', 'rooms', 'tournaments',
-                            'auditLog', 'reports']);
+                            'auditLog', 'reports', 'quizzes']);
     }
   }
 }
