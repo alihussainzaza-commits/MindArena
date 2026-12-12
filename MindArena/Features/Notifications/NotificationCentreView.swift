@@ -17,7 +17,7 @@ final class NotificationCentreViewModel {
 
     init(role: UserRole, service: NotificationServiceProtocol? = nil) {
         self.role = role
-        self.service = service ?? MockNotificationService.shared
+        self.service = service ?? FirestoreNotificationService()
     }
 
     var unreadCount: Int { items.filter { !$0.isRead }.count }
