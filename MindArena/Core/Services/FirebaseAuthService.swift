@@ -67,6 +67,19 @@ final class FirebaseAuthService: AuthServiceProtocol {
         } catch {
             throw Self.map(error)
         }
+        // Rooms can only be read when signed in, so check the code after the
+        // anonymous login and remove that login again if the room can't be joined.
+        do {
+            _ = try await FirestoreRoomService().room(withCode: code)
+        } catch {
+            try? await Auth.auth().currentUser?.delete()
+            switch error as? RoomJoinError {
+            case .full: throw AuthError.roomFull
+            case .alreadyStarted: throw AuthError.roomStarted
+            case .closed, .removed: throw AuthError.roomClosed
+            default: throw AuthError.roomNotFound
+            }
+        }
         let user = AppUser(
             id: uid, displayName: name.isEmpty ? "Guest" : name, email: "",
             role: .guest, isGuest: true

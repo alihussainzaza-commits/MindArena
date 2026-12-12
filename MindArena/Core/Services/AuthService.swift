@@ -16,6 +16,7 @@ enum AuthError: LocalizedError {
     case roomNotFound
     case roomFull
     case roomStarted
+    case roomClosed
     case wrongPassword
 
     var errorDescription: String? {
@@ -27,6 +28,7 @@ enum AuthError: LocalizedError {
         case .roomNotFound: "We couldn't find a room with that code."
         case .roomFull: "That room is full. Please wait and try again."
         case .roomStarted: "That game has already started."
+        case .roomClosed: "That room is closed. Ask the host for a new code."
         case .wrongPassword: "That password isn't right. Try again."
         }
     }

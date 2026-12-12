@@ -15,7 +15,7 @@ struct HostEventsView: View {
     @State private var tournaments: [Tournament] = []
     @State private var showCompleted = false
 
-    private let service: TournamentServiceProtocol = MockTournamentService()
+    private let service: TournamentServiceProtocol = FirestoreTournamentService()
 
     private var visible: [Tournament] {
         tournaments.filter { showCompleted ? $0.status == .completed : $0.status != .completed && $0.status != .cancelled }
@@ -48,7 +48,7 @@ struct HostEventsView: View {
                 }
             }
         }
-        .task { tournaments = await service.tournaments() }
+        .task { tournaments = await service.hostedTournaments() }
     }
 }
 
@@ -58,6 +58,8 @@ struct HostEventManagementView: View {
     let tournament: Tournament
     @Environment(HostRouter.self) private var router
     @State private var showCancel = false
+
+    private let service: TournamentServiceProtocol = FirestoreTournamentService()
 
     var body: some View {
         RoomScreen(navigationTitle: tournament.name) {
@@ -91,7 +93,10 @@ struct HostEventManagementView: View {
         }
         .sheet(isPresented: $showCancel) {
             CancelEventSheet(tournament: tournament) { reason in
-                router.replaceTop(with: .eventCancelled(tournament, reason))
+                Task {
+                    await service.cancel(tournament, reason: reason)
+                    router.replaceTop(with: .eventCancelled(tournament, reason))
+                }
             }
         }
     }
@@ -113,7 +118,7 @@ struct HostRegistrationsView: View {
     @Environment(HostRouter.self) private var router
     @State private var registrations: [TournamentRegistration] = []
 
-    private let service: TournamentServiceProtocol = MockTournamentService()
+    private let service: TournamentServiceProtocol = FirestoreTournamentService()
 
     private var checkedIn: Int { registrations.filter(\.checkedIn).count }
 
@@ -163,7 +168,7 @@ struct HostQuizSubmissionsView: View {
     @State private var submissions: [QuizSubmission] = []
     @State private var declining: QuizSubmission?
 
-    private let service: TournamentServiceProtocol = MockTournamentService()
+    private let service: TournamentServiceProtocol = FirestoreTournamentService()
 
     var body: some View {
         RoomScreen(navigationTitle: "Submissions") {

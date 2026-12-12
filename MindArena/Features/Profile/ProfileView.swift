@@ -189,7 +189,8 @@ struct ProfileView: View {
         seedMessage = "Seeding…"
         do {
             try await DemoSeeder.seedCategories()
-            seedMessage = "Categories saved to Firestore"
+            try await DemoSeeder.seedRoomsAndTournaments()
+            seedMessage = "Categories, rooms and tournaments saved to Firestore"
         } catch {
             seedMessage = "Couldn't seed: \(error.localizedDescription)"
         }

@@ -17,6 +17,11 @@ protocol TournamentServiceProtocol: Sendable {
     func register(for tournament: Tournament) async throws -> Tournament
     func withdraw(from tournament: Tournament) async throws -> Tournament
     func publish(_ settings: TournamentSettings, hostName: String) async throws -> Tournament
+
+    // Host side
+    func hostedTournaments() async -> [Tournament]
+    func update(_ tournament: Tournament, with settings: TournamentSettings) async throws -> Tournament
+    func cancel(_ tournament: Tournament, reason: CancelReason) async
 }
 
 // MARK: - Test version
@@ -72,4 +77,18 @@ struct MockTournamentService: TournamentServiceProtocol {
                           shuffleAnswers: settings.shuffleAnswers,
                           allowSpectators: settings.allowSpectators)
     }
+
+    func hostedTournaments() async -> [Tournament] {
+        await tournaments()
+    }
+
+    // Editing keeps the same event and its registrations.
+    func update(_ tournament: Tournament, with settings: TournamentSettings) async throws -> Tournament {
+        try await Task.sleep(for: .milliseconds(300))
+        var updated = tournament
+        updated.apply(settings)
+        return updated
+    }
+
+    func cancel(_ tournament: Tournament, reason: CancelReason) async {}
 }

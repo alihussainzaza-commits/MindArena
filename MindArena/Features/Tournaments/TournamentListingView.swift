@@ -31,7 +31,7 @@ final class TournamentListViewModel {
     private let service: TournamentServiceProtocol
 
     init(service: TournamentServiceProtocol? = nil) {
-        self.service = service ?? MockTournamentService()
+        self.service = service ?? FirestoreTournamentService()
     }
 
     var visible: [Tournament] {

@@ -52,11 +52,79 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Rooms, quizzes, tournaments and the rest are added by each feature
-    // in later phases. Signed-in only until their rules are written.
+    function canHost() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+           in ['challengeHost', 'admin'];
+    }
+
+    function isRoomHost(roomId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid;
+    }
+
+    function isEventHost(eventId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/tournaments/$(eventId)).data.hostId == request.auth.uid;
+    }
+
+    // Game rooms. Hosts create their own rooms, the admin can seed demo rooms.
+    match /rooms/{roomId} {
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        || (canHost() && request.resource.data.hostId == request.auth.uid);
+      allow update, delete: if isAdmin() || resource.data.hostId == request.auth.uid;
+
+      // Players add themselves and change their own ready state. A removed
+      // player can't change their doc, so they can't rejoin.
+      match /players/{uid} {
+        allow read: if signedIn();
+        allow create: if isAdmin() || (isSelf(uid)
+          && request.resource.data.status == 'connected'
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'lobby');
+        allow update: if isAdmin() || isRoomHost(roomId)
+          || (isSelf(uid) && resource.data.status != 'removed'
+              && request.resource.data.status != 'removed');
+        allow delete: if isAdmin() || isRoomHost(roomId)
+          || (isSelf(uid) && resource.data.status != 'removed');
+      }
+
+      // Answers are written by the player who gave them.
+      match /answers/{answerId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+        allow update, delete: if isAdmin() || isRoomHost(roomId);
+      }
+    }
+
+    // Tournaments. Only the host (or admin) changes the event itself.
+    match /tournaments/{eventId} {
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        || (canHost() && request.resource.data.hostId == request.auth.uid);
+      allow update, delete: if isAdmin() || resource.data.hostId == request.auth.uid;
+
+      // A player registers or withdraws themselves. The host can check people in.
+      match /registrations/{uid} {
+        allow read: if signedIn();
+        allow create: if isAdmin() || (isSelf(uid)
+          && get(/databases/$(database)/documents/tournaments/$(eventId)).data.status
+             in ['registrationOpen', 'scheduled']);
+        allow update, delete: if isSelf(uid) || isEventHost(eventId) || isAdmin();
+      }
+
+      // Bracket matches are run by the host.
+      match /matches/{matchId} {
+        allow read: if signedIn();
+        allow write: if isEventHost(eventId) || isAdmin();
+      }
+    }
+
+    // Quizzes, reports and the rest are added by each feature in later
+    // phases. Signed-in only until their rules are written.
     match /{collection}/{doc=**} {
       allow read, write: if signedIn()
-        && !(collection in ['users', 'roleRequests', 'categories']);
+        && !(collection in ['users', 'roleRequests', 'categories', 'rooms', 'tournaments']);
     }
   }
 }

@@ -23,8 +23,8 @@ final class CreateTournamentViewModel {
          roomService: RoomServiceProtocol? = nil,
          service: TournamentServiceProtocol? = nil) {
         self.editing = editing
-        self.roomService = roomService ?? MockRoomService()
-        self.service = service ?? MockTournamentService()
+        self.roomService = roomService ?? FirestoreRoomService()
+        self.service = service ?? FirestoreTournamentService()
     }
 
     // Live rule summary, e.g. "32 players → 5 knockout rounds".
@@ -47,18 +47,11 @@ final class CreateTournamentViewModel {
         guard settings.isValid else { return nil }
         isPublishing = true
         defer { isPublishing = false }
-        guard var tournament = try? await service.publish(settings, hostName: hostName) else { return nil }
         // Editing keeps the same event and its registrations.
         if let editing {
-            tournament = Tournament(id: editing.id, name: tournament.name, hostName: editing.hostName,
-                                    quizTitle: tournament.quizTitle, category: tournament.category,
-                                    maxPlayers: tournament.maxPlayers, registeredCount: editing.registeredCount,
-                                    timerSeconds: tournament.timerSeconds, startAt: tournament.startAt,
-                                    visibility: tournament.visibility, status: editing.status,
-                                    shuffleAnswers: tournament.shuffleAnswers,
-                                    allowSpectators: tournament.allowSpectators)
+            return try? await service.update(editing, with: settings)
         }
-        return tournament
+        return try? await service.publish(settings, hostName: hostName)
     }
 }
 
