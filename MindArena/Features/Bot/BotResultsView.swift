@@ -40,7 +40,7 @@ struct BotResultsView: View {
             }
             .accessibilityElement(children: .combine)
 
-            InfoNote(text: "Adaptive insight: you finished on \(result.finalDifficulty.title). Fast, accurate answers raise the next difficulty. Two missed answers lower it. Practise at your own pace.",
+            InfoNote(text: "Adaptive insight: you finished on \(result.finalDifficulty.title). Fast, accurate answers raise the next difficulty. Two missed answers lower it. Practice at your own pace.",
                      icon: "lightbulb")
 
             VStack(spacing: MASpacing.sm) {
@@ -78,7 +78,7 @@ struct BotHistoryView: View {
 
             SecondaryButton("Start a new bot match", icon: "play.fill") { dismiss() }
         }
-        .task { entries = await MockProgressService.shared.history() }
+        .task { entries = await FirestoreProgressService().history() }
     }
 }
 

@@ -101,6 +101,14 @@ final class SessionStore {
         phase = .signedOut
     }
 
+    // Shows xp that was already saved in Firestore, without saving the profile again.
+    func addXP(_ xp: Int) {
+        guard var user = currentUser else { return }
+        user.totalXP += xp
+        user.level = LevelSystem.level(for: user.totalXP)
+        currentUser = user
+    }
+
     // Updates the current user, e.g. after editing the profile.
     func updateProfile(_ transform: (inout AppUser) -> Void) {
         guard var user = currentUser else { return }

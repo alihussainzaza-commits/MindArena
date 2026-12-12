@@ -37,7 +37,7 @@ final class ProgressViewModel {
     private let service: ProgressServiceProtocol
 
     init(service: ProgressServiceProtocol? = nil) {
-        self.service = service ?? MockProgressService.shared
+        self.service = service ?? FirestoreProgressService()
     }
 
     var earnedCount: Int { badges.filter(\.isEarned).count }

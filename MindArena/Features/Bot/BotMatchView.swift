@@ -17,6 +17,7 @@ enum BotFlowRoute: Hashable {
 // The bot match shown full screen: questions → results → review or history.
 struct BotFlowView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(SessionStore.self) private var session
     @State private var model: BotMatchViewModel
     @State private var path: [BotFlowRoute] = []
     @State private var review = MatchResultsViewModel(room: BotFlowView.practiceRoom)
@@ -52,7 +53,10 @@ struct BotFlowView: View {
                 }
         }
         .onChange(of: model.result) { _, result in
-            if result != nil { path = [.results] }
+            guard let result else { return }
+            // The service saved the xp, this moves the level card straight away.
+            session.addXP(result.xpEarned)
+            path = [.results]
         }
         .task { await review.load() }
     }
