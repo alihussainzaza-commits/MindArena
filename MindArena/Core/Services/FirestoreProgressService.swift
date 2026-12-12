@@ -92,6 +92,14 @@ struct FirestoreProgressService: ProgressServiceProtocol {
                           forDocument: badges.document(BadgeID.logicExpert.rawValue), merge: true)
         }
         try? await batch.commit()
+        await addXP(result.xpEarned, to: userRef)
+    }
+
+    // Practice xp goes into totalXP and the level, not weeklyXP, so the weekly rank doesn't change.
+    private func addXP(_ xp: Int, to userRef: DocumentReference) async {
+        let total = (try? await userRef.getDocument().data()?["totalXP"] as? Int) ?? 0
+        let newTotal = total + xp
+        try? await userRef.updateData(["totalXP": newTotal, "level": LevelSystem.level(for: newTotal)])
     }
 
     // MARK: Firestore mapping

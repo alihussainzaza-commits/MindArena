@@ -54,11 +54,8 @@ struct BotFlowView: View {
         }
         .onChange(of: model.result) { _, result in
             guard let result else { return }
-            // Practice XP goes on the profile so the level card moves too.
-            session.updateProfile { user in
-                user.totalXP += result.xpEarned
-                user.level = LevelSystem.level(for: user.totalXP)
-            }
+            // The service saved the xp, this moves the level card straight away.
+            session.addXP(result.xpEarned)
             path = [.results]
         }
         .task { await review.load() }
