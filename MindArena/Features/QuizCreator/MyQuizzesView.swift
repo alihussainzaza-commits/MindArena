@@ -12,7 +12,7 @@ struct MyQuizzesView: View {
     @State private var model = MyQuizzesViewModel()
     @State private var quizToDelete: CreatorQuiz?
 
-    private let service: QuizServiceProtocol = MockQuizService.shared
+    private let service: QuizServiceProtocol = FirestoreQuizService()
 
     var body: some View {
         RoomScreen(navigationTitle: "My quizzes") {

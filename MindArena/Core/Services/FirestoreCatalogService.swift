@@ -31,9 +31,7 @@ struct FirestoreCatalogService: CatalogServiceProtocol {
     }
 
     func quizzes(for category: CategoryToken) async -> [QuizSummary] {
-        // Quizzes move to Firestore with the quiz creator work, until then
-        // we keep showing the sample ones.
-        SeedData.quizzes(for: category)
+        await FirestoreQuizService().publishedQuizzes(in: category)
     }
 
     // MARK: Firestore mapping

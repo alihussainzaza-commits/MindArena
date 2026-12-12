@@ -108,9 +108,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
     // MARK: Host actions
 
     func publishedQuizzes() async -> [QuizSummary] {
-        // Quizzes move to Firestore with the quiz creator work. Until then
-        // the sample ones are all published.
-        await sample.publishedQuizzes()
+        await FirestoreQuizService().publishedQuizzes()
     }
 
     func createRoom(_ settings: RoomSettings, hostName: String) async throws -> GameRoom {
