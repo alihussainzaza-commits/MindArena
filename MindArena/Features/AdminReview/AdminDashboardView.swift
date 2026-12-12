@@ -16,7 +16,7 @@ final class AdminDashboardViewModel {
     private let service: ReviewServiceProtocol
 
     init(service: ReviewServiceProtocol? = nil) {
-        self.service = service ?? MockReviewService.shared
+        self.service = service ?? FirestoreReviewService()
     }
 
     func load() async {
@@ -152,7 +152,7 @@ struct AuditLogView: View {
                 }
             }
         }
-        .task { entries = await MockReviewService.shared.auditLog() }
+        .task { entries = await FirestoreReviewService().auditLog() }
     }
 }
 

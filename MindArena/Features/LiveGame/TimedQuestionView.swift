@@ -41,6 +41,9 @@ struct TimedQuestionView<FinishButton: View>: View {
                     Button("Simulate connection drop", systemImage: "wifi.slash") {
                         model.simulateConnectionDrop()
                     }
+                    Button("Simulate long outage", systemImage: "wifi.exclamationmark") {
+                        model.simulateConnectionDrop(long: true)
+                    }
                 } label: {
                     Label("Connection options", systemImage: "wifi")
                 }

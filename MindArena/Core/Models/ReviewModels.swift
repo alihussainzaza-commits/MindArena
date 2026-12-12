@@ -47,6 +47,9 @@ struct ReviewQuestion: Identifiable, Hashable {
     var explanation: String
     var status: ReviewStatus = .pending
     var feedback: String = ""
+    // Where the question lives in Firestore and who to notify about it.
+    var quizId: String = ""
+    var creatorId: String = ""
 
     var categoryName: String {
         SeedData.categories.first { $0.token == category }?.name ?? category.rawValue.capitalized

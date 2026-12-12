@@ -16,7 +16,7 @@ final class ReviewQueueViewModel {
     private let service: ReviewServiceProtocol
 
     init(service: ReviewServiceProtocol? = nil) {
-        self.service = service ?? MockReviewService.shared
+        self.service = service ?? FirestoreReviewService()
     }
 
     func count(_ status: ReviewStatus) -> Int {
