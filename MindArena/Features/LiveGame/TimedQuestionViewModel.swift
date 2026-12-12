@@ -27,6 +27,8 @@ final class TimedQuestionViewModel {
     private(set) var connection: ConnectionPhase = .online
     private(set) var reserveSecondsLeft = TimedQuestionViewModel.reserveSeconds
     private(set) var isReconnecting = false
+    // A long outage never comes back, so the 45-second seat runs out.
+    private var isLongOutage = false
 
     static let reserveSeconds = 45
     static let maxAttempts = 3
@@ -119,8 +121,9 @@ final class TimedQuestionViewModel {
 
     // MARK: Connection
 
-    func simulateConnectionDrop() {
+    func simulateConnectionDrop(long: Bool = false) {
         guard connection == .online else { return }
+        isLongOutage = long
         reserveSecondsLeft = Self.reserveSeconds
         connection = .reconnecting(attempt: 1)
     }
@@ -135,7 +138,7 @@ final class TimedQuestionViewModel {
         let back = await service.reconnect(to: room, attempt: attempt)
         isReconnecting = false
         guard case .reconnecting = connection else { return }
-        if back {
+        if back && !isLongOutage {
             connection = .rejoined
         } else {
             connection = .reconnecting(attempt: min(attempt, Self.maxAttempts))
