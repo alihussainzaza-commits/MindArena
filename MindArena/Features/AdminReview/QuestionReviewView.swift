@@ -24,7 +24,7 @@ final class QuestionReviewViewModel {
 
     init(question: ReviewQuestion, service: ReviewServiceProtocol? = nil) {
         self.question = question
-        self.service = service ?? MockReviewService.shared
+        self.service = service ?? FirestoreReviewService()
     }
 
     var isPending: Bool { question.status == .pending }
@@ -247,7 +247,7 @@ struct QuestionApprovedView: View {
             VStack(spacing: MASpacing.sm) {
                 PrimaryButton("Next question in queue", icon: "arrow.right") {
                     Task {
-                        if let next = await MockReviewService.shared.queue().first(where: { $0.status == .pending }) {
+                        if let next = await FirestoreReviewService().queue().first(where: { $0.status == .pending }) {
                             router.replaceTop(with: .question(next))
                         } else {
                             router.backToQueue()
