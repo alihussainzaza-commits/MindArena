@@ -34,6 +34,30 @@ service cloud.firestore {
       match /{sub=**} {
         allow read, write: if isSelf(uid) || isAdmin();
       }
+
+      // Anyone signed in can send a notification, only the owner reads it.
+      match /notifications/{id} {
+        allow create: if signedIn()
+          && request.resource.data.keys().hasAll(['title', 'body', 'read', 'createdAt'])
+          && request.resource.data.read == false;
+      }
+    }
+
+    // Every admin decision, kept for the activity screen. Entries can't be changed.
+    match /auditLog/{id} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Players report questions or rooms, admins handle them.
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.reporterId == request.auth.uid;
+      allow read, update: if isAdmin();
+    }
+
+    // The review queue reads the questions of every quiz at once.
+    match /{path=**}/questions/{questionId} {
+      allow read: if isAdmin();
     }
 
     // Creator and host requests, approved by an admin.
@@ -124,7 +148,8 @@ service cloud.firestore {
     // phases. Signed-in only until their rules are written.
     match /{collection}/{doc=**} {
       allow read, write: if signedIn()
-        && !(collection in ['users', 'roleRequests', 'categories', 'rooms', 'tournaments']);
+        && !(collection in ['users', 'roleRequests', 'categories', 'rooms', 'tournaments',
+                            'auditLog', 'reports']);
     }
   }
 }
