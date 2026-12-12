@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
 
 // Edits one quiz: its details and its questions, one question at a time.
 @MainActor
@@ -20,7 +22,7 @@ final class QuizEditorViewModel {
 
     init(quizID: String, service: QuizServiceProtocol? = nil) {
         self.quizID = quizID
-        self.service = service ?? MockQuizService.shared
+        self.service = service ?? FirestoreQuizService()
     }
 
     var question: QuizQuestion? {
@@ -271,22 +273,38 @@ struct QuizEditorView: View {
 // MARK: - Media
 
 // Picks an attachment type. Files aren't uploaded yet, so a sample is attached.
+// Picks a photo, video or audio file and uploads it to Cloudinary.
+// A text alternative is always required.
 struct QuestionMediaSheet: View {
     let onAttach: (QuestionMedia) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var kind: MediaKind = .image
     @State private var altText = ""
-    @State private var attached = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showAudioPicker = false
+    @State private var uploadedURL: String?
+    @State private var isUploading = false
+    @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
             RoomScreen(navigationTitle: "Media") {
-                if attached {
+                if let uploadedURL {
                     ScreenHeader(contextLabel: "Quiz Creator · Media", title: "Attachment ready")
-                    InfoNote(text: "Sample \(kind.title.lowercased()) attached. Text alternative saved. The attachment will be included in admin review.",
+                    if kind == .image, let url = URL(string: uploadedURL) {
+                        AsyncImage(url: url) { image in
+                            image.resizable().scaledToFit()
+                        } placeholder: {
+                            ProgressView()
+                        }
+                        .frame(maxHeight: 200)
+                        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+                        .accessibilityLabel(altText)
+                    }
+                    InfoNote(text: "\(kind.title) uploaded. Text alternative saved. The attachment will be included in admin review.",
                              icon: "checkmark.circle")
                     PrimaryButton("Back to question", icon: "chevron.left") {
-                        onAttach(QuestionMedia(kind: kind, altText: altText.trimmed))
+                        onAttach(QuestionMedia(kind: kind, altText: altText.trimmed, url: uploadedURL))
                         dismiss()
                     }
                 } else {
@@ -301,8 +319,27 @@ struct QuestionMediaSheet: View {
                     MATextField(title: "Text alternative / transcript", text: $altText,
                                 placeholder: "e.g. A sequence of four numbers, doubling each time.")
                     InfoNote(text: "One attachment per question. Media and transcripts are reviewed together.", icon: "info.circle")
-                    PrimaryButton("Attach sample \(kind.title.lowercased())", icon: "paperclip",
-                                  isEnabled: !altText.trimmed.isEmpty) { attached = true }
+
+                    if let errorMessage {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle")
+                            .font(MAFont.caption)
+                            .foregroundStyle(Color.ma.textError)
+                    }
+
+                    if isUploading {
+                        ProgressView("Uploading…")
+                            .frame(maxWidth: .infinity)
+                    } else if kind == .audio {
+                        PrimaryButton("Choose audio file", icon: "waveform",
+                                      isEnabled: !altText.trimmed.isEmpty) { showAudioPicker = true }
+                    } else {
+                        PhotosPicker(selection: $photoItem, matching: kind == .image ? .images : .videos) {
+                            ButtonLabel(title: "Choose \(kind.title.lowercased())", icon: "paperclip")
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(altText.trimmed.isEmpty)
+                        .opacity(altText.trimmed.isEmpty ? 0.5 : 1)
+                    }
                     if altText.trimmed.isEmpty {
                         Text("A text alternative is required.")
                             .font(MAFont.caption)
@@ -311,6 +348,50 @@ struct QuestionMediaSheet: View {
                     SecondaryButton("Cancel") { dismiss() }
                 }
             }
+        }
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task { await uploadPhoto(item) }
+        }
+        .fileImporter(isPresented: $showAudioPicker, allowedContentTypes: [.audio]) { result in
+            if case .success(let url) = result {
+                Task { await uploadAudio(at: url) }
+            }
+        }
+    }
+
+    private func uploadPhoto(_ item: PhotosPickerItem) async {
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self) else { return }
+            let type = item.supportedContentTypes.first
+            await upload(data, fileName: "question.\(type?.preferredFilenameExtension ?? "jpg")",
+                         mimeType: type?.preferredMIMEType ?? "image/jpeg")
+        } catch {
+            errorMessage = "We couldn't read that file. Try another one."
+        }
+    }
+
+    private func uploadAudio(at url: URL) async {
+        // Files from the Files app need permission to be read.
+        let allowed = url.startAccessingSecurityScopedResource()
+        defer { if allowed { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else {
+            errorMessage = "We couldn't read that file. Try another one."
+            return
+        }
+        let type = UTType(filenameExtension: url.pathExtension)
+        await upload(data, fileName: url.lastPathComponent, mimeType: type?.preferredMIMEType ?? "audio/mpeg")
+    }
+
+    private func upload(_ data: Data, fileName: String, mimeType: String) async {
+        isUploading = true
+        errorMessage = nil
+        defer { isUploading = false }
+        do {
+            uploadedURL = try await CloudinaryManager.upload(data, fileName: fileName, mimeType: mimeType,
+                                                             limitMB: kind.limitMB)
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 }
