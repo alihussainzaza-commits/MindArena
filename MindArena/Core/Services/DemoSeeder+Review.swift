@@ -14,7 +14,7 @@ extension DemoSeeder {
     static func seedReviewAndNotifications() async throws {
         let db = Firestore.firestore()
         let ninaID = try await userID(email: SeedData.quizCreator.email, in: db) ?? "demo-creator"
-        let batch = db.batch()
+        var batch = db.batch()
 
         // Nina's quizzes and the questions waiting for review.
         let byQuiz = Dictionary(grouping: SeedData.reviewQueue, by: \.quizTitle)
@@ -38,6 +38,9 @@ extension DemoSeeder {
             }
         }
 
+        try await commit(batch, part: "quizzes")
+        batch = db.batch()
+
         // Each demo account gets the notifications for its role.
         for persona in SeedData.allPersonas {
             guard let uid = try await userID(email: persona.email, in: db) else { continue }
@@ -53,7 +56,13 @@ extension DemoSeeder {
             }
         }
 
+        try await commit(batch, part: "notifications")
+        batch = db.batch()
+
+        // Audit entries can't be changed, so only add the ones that aren't there yet.
         for entry in SeedData.auditLog {
+            let entryRef = db.collection("auditLog").document("seed-\(entry.id)")
+            guard try await !entryRef.getDocument().exists else { continue }
             batch.setData([
                 "actorId": "",
                 "actorName": entry.actor,
@@ -62,9 +71,19 @@ extension DemoSeeder {
                 "targetRef": "",
                 "reason": entry.reason,
                 "createdAt": Timestamp(date: entry.date)
-            ], forDocument: db.collection("auditLog").document("seed-\(entry.id)"))
+            ], forDocument: entryRef)
         }
-        try await batch.commit()
+        try await commit(batch, part: "audit log")
+    }
+
+    // Says which part failed so seeding problems are easier to find.
+    private static func commit(_ batch: WriteBatch, part: String) async throws {
+        do {
+            try await batch.commit()
+        } catch {
+            throw NSError(domain: "DemoSeeder", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "\(part): \(error.localizedDescription)"])
+        }
     }
 
     // Published only when every question is approved, a rejection sends it back.

@@ -187,14 +187,19 @@ struct ProfileView: View {
 
     private func seedDemoData() async {
         seedMessage = "Seeding…"
+        // Step name goes in the error so we know which part failed.
+        var step = "categories"
         do {
             try await DemoSeeder.seedCategories()
+            step = "rooms"
             try await DemoSeeder.seedRoomsAndTournaments()
+            step = "review"
             try await DemoSeeder.seedReviewAndNotifications()
+            step = "quizzes"
             try await DemoSeeder.seedQuizzesAndLeaderboard()
             seedMessage = "Demo data saved to Firestore"
         } catch {
-            seedMessage = "Couldn't seed: \(error.localizedDescription)"
+            seedMessage = "Couldn't seed (\(step)): \(error.localizedDescription)"
         }
     }
 
