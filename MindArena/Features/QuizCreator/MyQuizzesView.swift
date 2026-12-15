@@ -53,7 +53,7 @@ struct MyQuizzesView: View {
                 }
             }
 
-            InfoNote(text: "Editing a published quiz creates a new draft. The approved version remains available until the revision is approved.",
+            InfoNote(text: "Drafts and returned quizzes can be edited. Quizzes in review or published are read-only so hosts always play the approved version.",
                      icon: "info.circle")
         }
         .onAppear { Task { await model.load() } }

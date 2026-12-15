@@ -93,8 +93,20 @@ struct QuizEditorView: View {
         .task { await model.load() }
     }
 
+    private var isLocked: Bool { !(model.quiz?.status.canEdit ?? true) }
+
     private var editor: some View {
         Form {
+            if let reason = model.quiz?.status.lockedReason {
+                Section {
+                    Label(reason, systemImage: "lock.fill")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textWarning)
+                }
+                .listRowBackground(Color.ma.bgSelected)
+            }
+
+            Group {
             Section("Quiz details") {
                 TextField("Quiz title", text: Binding(
                     get: { model.quiz?.title ?? "" },
@@ -177,20 +189,25 @@ struct QuizEditorView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
+            }
+            // Quizzes in review or already published can be read but not changed.
+            .disabled(isLocked)
         }
         .foregroundStyle(Color.ma.textPrimary)
         .scrollContentBackground(.hidden)
         .frame(maxWidth: MASpacing.readableWidth)
         .frame(maxWidth: .infinity)
         .maScreenBackground()
-        .navigationTitle(model.quiz?.status == .draft ? "Edit draft" : "Edit quiz")
+        .navigationTitle(isLocked ? "View quiz" : (model.quiz?.status == .draft ? "Edit draft" : "Edit quiz"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                if !isLocked {
                 Button {
                     router.push(.aiStudio(quizID))
                 } label: {
                     Label("Generate with AI", systemImage: "sparkles")
+                }
                 }
             }
         }
