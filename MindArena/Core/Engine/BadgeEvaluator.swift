@@ -92,8 +92,9 @@ enum BadgeEvaluator {
         let isQuiz = event.mode == .multiplayer || event.mode == .tournament || event.mode == .bot
         let isRanked = event.mode == .multiplayer || event.mode == .tournament
 
-        // Wins only count in multiplayer and tournaments.
-        if isRanked {
+        // Wins only count in multiplayer and tournaments. The champion reward has
+        // no placement, so it doesn't touch the streak.
+        if isRanked && event.placement != nil {
             if event.isWin {
                 add(.firstWin)
                 add(.tenWins)

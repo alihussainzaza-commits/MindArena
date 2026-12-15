@@ -20,8 +20,8 @@ struct BadgeEvaluatorTests {
     }
 
     // Runs a list of games one after another.
-    private func play(_ events: [GameEvent], from state: BadgeState = BadgeState()) -> BadgeState {
-        events.reduce(state) { BadgeEvaluator.apply($1, to: $0).state }
+    private func play(_ events: [GameEvent]) -> BadgeState {
+        events.reduce(BadgeState()) { BadgeEvaluator.apply($1, to: $0).state }
     }
 
     // MARK: Wins
@@ -94,6 +94,15 @@ struct BadgeEvaluatorTests {
         event.isChampion = true
         let result = BadgeEvaluator.apply(event, to: BadgeState())
         #expect(result.unlocked.contains(BadgeUnlock(badge: .campusChampion, tier: .bronze)))
+    }
+
+    @Test func championRewardKeepsTheStreak() {
+        var reward = GameEvent(mode: .tournament, category: .reasoning, correct: 0, total: 0)
+        reward.isChampion = true
+        let state = play([win(), win(), reward])
+        #expect(state.winStreak == 2)
+        #expect(state.count(.firstWin) == 2)
+        #expect(state.count(.campusChampion) == 1)
     }
 
     // MARK: Tiers

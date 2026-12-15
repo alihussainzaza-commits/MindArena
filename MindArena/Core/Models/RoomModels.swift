@@ -152,6 +152,8 @@ struct GameRoom: Identifiable, Hashable {
     var questionStartedAt: Date?
     // When the host paused. The timer is frozen until they resume.
     var pausedAt: Date?
+    // Set when the room is a tournament match, so it's saved as a tournament game.
+    var tournamentId: String = ""
 
     var isFull: Bool { players.count >= maxPlayers }
 

@@ -467,7 +467,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
             startMode: (data["startMode"] as? String).flatMap(StartMode.init) ?? .hostStarts,
             quizId: data["quizId"] as? String ?? "",
             questionStartedAt: (data["questionStartedAt"] as? Timestamp)?.dateValue(),
-            pausedAt: (data["pausedAt"] as? Timestamp)?.dateValue()
+            pausedAt: (data["pausedAt"] as? Timestamp)?.dateValue(),
+            tournamentId: data["tournamentId"] as? String ?? ""
         )
     }
 

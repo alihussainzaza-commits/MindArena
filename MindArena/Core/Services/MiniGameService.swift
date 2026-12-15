@@ -83,24 +83,10 @@ struct FirestoreMiniGameService: MiniGameServiceProtocol {
                                  correct: result.correct, total: result.total,
                                  xp: result.xp, date: .now)
 
-        let batch = db.batch()
-        batch.setData(FirestoreProgressService.encode(entry),
-                      forDocument: userRef.collection("history").document(entry.id))
-        let badges = userRef.collection("badges")
-        batch.setData(["current": FieldValue.increment(Int64(1))],
-                      forDocument: badges.document(BadgeID.curiousMind.rawValue), merge: true)
-        if result.kind == .memory && result.isPerfect {
-            batch.setData(["current": 1], forDocument: badges.document(BadgeID.memoryMaster.rawValue), merge: true)
-        }
-        if result.kind == .language && result.isPerfect {
-            batch.setData(["current": FieldValue.increment(Int64(1))],
-                          forDocument: badges.document(BadgeID.wordWizard.rawValue), merge: true)
-        }
-        try? await batch.commit()
-
+        // Badges are worked out by BadgeEvaluator, same as the other modes.
         // Practice xp only goes to totalXP, so the weekly rank doesn't change.
-        let total = (try? await userRef.getDocument().data()?["totalXP"] as? Int) ?? 0
-        let newTotal = total + result.xp
-        try? await userRef.updateData(["totalXP": newTotal, "level": LevelSystem.level(for: newTotal)])
+        let event = GameEvent(mode: result.kind.historyMode, category: result.kind.category,
+                              correct: result.correct, total: result.total, isPerfect: result.isPerfect)
+        await GameRecorder(userRef: userRef).record(entry, event: event, countsForWeek: false)
     }
 }

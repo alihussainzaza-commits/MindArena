@@ -48,10 +48,14 @@ final class ProgressViewModel {
             .max { Double($0.current) / Double($0.target) < Double($1.current) / Double($1.target) }
     }
 
-    func load() async {
+    // Returns any champion xp picked up, so the level card can move straight away.
+    @discardableResult
+    func load() async -> Int {
+        let championXP = await service.claimChampionRewards()
         badges = await service.badges()
         history = await service.history()
         week = await service.weekSummary()
+        return championXP
     }
 }
 
@@ -124,7 +128,9 @@ struct ProgressHomeView: View {
             }
             .buttonStyle(.plain)
         }
-        .onAppear { Task { await model.load() } }
+        .onAppear {
+            Task { session.addXP(await model.load()) }
+        }
     }
 }
 

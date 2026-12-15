@@ -14,16 +14,28 @@ final class MatchResultsViewModel {
     let room: GameRoom
     private(set) var result: MatchResult?
     private(set) var review: [AnswerReviewItem] = []
+    // XP saved by this load. 0 if the match was already saved before.
+    private(set) var xpSaved = 0
 
     private let service: RoomServiceProtocol
+    private let progress: ProgressServiceProtocol
 
-    init(room: GameRoom, service: RoomServiceProtocol? = nil) {
+    init(room: GameRoom, service: RoomServiceProtocol? = nil, progress: ProgressServiceProtocol? = nil) {
         self.room = room
         self.service = service ?? FirestoreRoomService()
+        self.progress = progress ?? FirestoreProgressService()
     }
 
     func load() async {
-        result = await service.result(for: room)
+        var loaded = await service.result(for: room)
+        // Saves the xp, history and badges, then shows the first badge it unlocked.
+        let unlocked = await progress.saveRoomMatch(loaded, room: room)
+        xpSaved = unlocked == nil ? 0 : loaded.xpEarned
+        if let first = unlocked?.first {
+            loaded.badgeTitle = first.badge.title
+            loaded.badgeDetail = first.badge.requirement
+        }
+        result = loaded
         review = await service.answerReview(for: room)
     }
 }
@@ -39,6 +51,8 @@ enum MatchRoute: Hashable {
 struct MatchFlowView: View {
     let room: GameRoom
     @Environment(\.dismiss) private var dismiss
+    // Optional so the previews work without a signed-in session.
+    @Environment(SessionStore.self) private var session: SessionStore?
     @State private var model: MatchResultsViewModel
     @State private var link: RoomMatchLink
 
@@ -61,7 +75,11 @@ struct MatchFlowView: View {
                     case .results:
                         // Loaded here so the scores include the last question.
                         MatchResultsView(model: model) { dismiss() }
-                            .task { await model.load() }
+                            .task {
+                                await model.load()
+                                // The service saved the xp, this moves the level card straight away.
+                                session?.addXP(model.xpSaved)
+                            }
                     case .answerReview:
                         AnswerReviewView(model: model)
                     }

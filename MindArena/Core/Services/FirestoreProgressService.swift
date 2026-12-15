@@ -22,13 +22,6 @@ struct FirestoreProgressService: ProgressServiceProtocol {
         return db.collection("users").document(uid)
     }
 
-    // How many of each badge you need. Same targets as the sample data.
-    static let targets: [BadgeID: Int] = [
-        .firstWin: 1, .quickThinker: 5, .curiousMind: 5, .tenWins: 10,
-        .perfectRound: 1, .onARoll: 3, .memoryMaster: 1, .wordWizard: 5,
-        .logicExpert: 10, .explorer: 5, .comeback: 1, .campusChampion: 1
-    ]
-
     // MARK: Reading
 
     func badges() async -> [BadgeProgress] {
@@ -40,7 +33,7 @@ struct FirestoreProgressService: ProgressServiceProtocol {
         }
         // Badges with no doc yet are just at 0.
         return BadgeID.allCases.map { badge in
-            BadgeProgress(badge: badge, current: saved[badge.rawValue] ?? 0, target: Self.targets[badge] ?? 1)
+            BadgeProgress(badge: badge, current: saved[badge.rawValue] ?? 0, target: BadgeEvaluator.target(for: badge))
         }
     }
 
@@ -77,29 +70,97 @@ struct FirestoreProgressService: ProgressServiceProtocol {
                                  category: category, placement: "Practice",
                                  points: result.playerScore, correct: result.correct,
                                  total: result.total, xp: result.xpEarned, date: .now)
-        let batch = db.batch()
-        batch.setData(Self.encode(entry), forDocument: userRef.collection("history").document(entry.id))
-
-        // Badges a practice match can move forward.
-        let badges = userRef.collection("badges")
-        batch.setData(["current": FieldValue.increment(Int64(1))],
-                      forDocument: badges.document(BadgeID.curiousMind.rawValue), merge: true)
-        if result.total > 0 && result.correct == result.total {
-            batch.setData(["current": 1], forDocument: badges.document(BadgeID.perfectRound.rawValue), merge: true)
-        }
-        if category == .reasoning && result.finalDifficulty == .hard {
-            batch.setData(["current": FieldValue.increment(Int64(1))],
-                          forDocument: badges.document(BadgeID.logicExpert.rawValue), merge: true)
-        }
-        try? await batch.commit()
-        await addXP(result.xpEarned, to: userRef)
+        let event = GameEvent(mode: .bot, category: category, correct: result.correct, total: result.total,
+                              finalDifficulty: result.finalDifficulty)
+        // Practice xp stays out of weeklyXP, so the weekly rank doesn't change.
+        await GameRecorder(userRef: userRef).record(entry, event: event, countsForWeek: false)
     }
 
-    // Practice xp goes into totalXP and the level, not weeklyXP, so the weekly rank doesn't change.
-    private func addXP(_ xp: Int, to userRef: DocumentReference) async {
-        let total = (try? await userRef.getDocument().data()?["totalXP"] as? Int) ?? 0
-        let newTotal = total + xp
-        try? await userRef.updateData(["totalXP": newTotal, "level": LevelSystem.level(for: newTotal)])
+    // Saves a multiplayer or tournament match once, using the room id, so coming
+    // back to the results screen doesn't save it again.
+    func saveRoomMatch(_ result: MatchResult, room: GameRoom) async -> [BadgeUnlock]? {
+        guard isFirebaseReady, let userRef, let me = result.standings.first(where: \.isCurrentUser) else { return nil }
+        let isTournament = !room.tournamentId.isEmpty
+        let entry = HistoryEntry(id: room.id, title: room.quizTitle,
+                                 mode: isTournament ? .tournament : .multiplayer, category: room.category,
+                                 placement: "\(Self.ordinal(me.place)) of \(result.standings.count)",
+                                 points: result.points, correct: result.correct, total: result.total,
+                                 xp: result.xpEarned, date: .now, standings: result.standings)
+        let answers = await roomAnswers(room)
+        var event = GameEvent(mode: entry.mode, category: room.category, correct: result.correct,
+                              total: result.total, placement: me.place)
+        event.quickCorrect = answers.filter { $0.uid == userRef.documentID && $0.isCorrect && $0.ms < 10_000 }.count
+        event.wasBehindAtHalf = Self.wasBehind(userRef.documentID, at: room.questionCount / 2, in: answers)
+        return await GameRecorder(userRef: userRef).record(entry, event: event, countsForWeek: true)
+    }
+
+    // The final is decided on the host's phone, so the champion's phone picks up
+    // the 500 xp and badge here. Returns the xp so the level card can update.
+    @discardableResult
+    func claimChampionRewards() async -> Int {
+        guard isFirebaseReady, let userRef else { return 0 }
+        let won = (try? await db.collection("tournaments")
+            .whereField("championId", isEqualTo: userRef.documentID).getDocuments())?.documents ?? []
+        var claimed = 0
+        for document in won {
+            let data = document.data()
+            let category = (data["category"] as? String).flatMap(CategoryToken.init) ?? .general
+            let entry = HistoryEntry(id: "champion-\(document.documentID)",
+                                     title: "Champion · \(data["name"] as? String ?? "Tournament")",
+                                     mode: .tournament, category: category, placement: "1st · Champion",
+                                     points: 0, correct: 0, total: 0, xp: XPEngine.championBonus, date: .now)
+            var event = GameEvent(mode: .tournament, category: category, correct: 0, total: 0)
+            event.isChampion = true
+            // nil means it was already claimed before.
+            if await GameRecorder(userRef: userRef).record(entry, event: event, countsForWeek: true) != nil {
+                claimed += XPEngine.championBonus
+            }
+        }
+        return claimed
+    }
+
+    // MARK: Room answers
+
+    private struct RoomAnswer {
+        let uid: String
+        let index: Int
+        let isCorrect: Bool
+        let points: Int
+        let ms: Int
+    }
+
+    private func roomAnswers(_ room: GameRoom) async -> [RoomAnswer] {
+        let snapshot = try? await db.collection("rooms").document(room.id).collection("answers").getDocuments()
+        return (snapshot?.documents ?? []).compactMap { document in
+            let data = document.data()
+            guard let uid = data["uid"] as? String, let index = data["questionIndex"] as? Int else { return nil }
+            return RoomAnswer(uid: uid, index: index, isCorrect: data["isCorrect"] as? Bool ?? false,
+                              points: data["points"] as? Int ?? 0, ms: data["timeTakenMs"] as? Int ?? .max)
+        }
+    }
+
+    // True if someone had more points than this player after the first half of the questions.
+    private static func wasBehind(_ uid: String, at half: Int, in answers: [RoomAnswer]) -> Bool {
+        guard half > 0 else { return false }
+        var scores: [String: Int] = [:]
+        for answer in answers where answer.index < half {
+            scores[answer.uid, default: 0] += answer.points
+        }
+        let mine = scores[uid] ?? 0
+        return scores.contains { $0.key != uid && $0.value > mine }
+    }
+
+    static func ordinal(_ place: Int) -> String {
+        switch place % 100 {
+        case 11, 12, 13: return "\(place)th"
+        default:
+            switch place % 10 {
+            case 1: return "\(place)st"
+            case 2: return "\(place)nd"
+            case 3: return "\(place)rd"
+            default: return "\(place)th"
+            }
+        }
     }
 
     // MARK: Firestore mapping
