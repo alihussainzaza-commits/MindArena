@@ -52,6 +52,18 @@ struct RoomPlayer: Identifiable, Hashable {
     var connection: PlayerConnection = .connected
     // Used during a live question so the host can see who has answered.
     var hasAnswered: Bool = false
+    // 0-based number of the last question they answered, -1 before any.
+    var answeredIndex: Int = -1
+}
+
+// One submitted answer, saved to rooms/{roomId}/answers/{uid_questionIndex}.
+struct RoomAnswer: Hashable {
+    let playerID: String
+    let questionIndex: Int
+    let choice: Int
+    let isCorrect: Bool
+    let points: Int
+    let secondsTaken: Double
 }
 
 // Who starts the match.
@@ -133,8 +145,27 @@ struct GameRoom: Identifiable, Hashable {
     var startMode: StartMode = .hostStarts
     // Players the host removed. They can't join this room again.
     var removedIDs: Set<String> = []
+    // Kept so their points still show in the final standings.
+    var removedPlayers: [RoomPlayer] = []
+    var quizId: String = ""
+    // Set by the host each time a question is shown, so everyone's timer matches.
+    var questionStartedAt: Date?
+    // When the host paused. The timer is frozen until they resume.
+    var pausedAt: Date?
 
     var isFull: Bool { players.count >= maxPlayers }
+
+    // 0-based index of the question being played.
+    var questionIndex: Int { currentQuestion - 1 }
+
+    // Seconds left on the current question, worked out from when it started.
+    // While paused it stays at the value it had when the host paused.
+    func timeLeft(at now: Date = .now) -> Int {
+        guard timerSeconds > 0, let started = questionStartedAt else { return timerSeconds }
+        let end = status == .paused ? (pausedAt ?? now) : now
+        let elapsed = end.timeIntervalSince(started)
+        return max(0, timerSeconds - Int(elapsed.rounded(.down)))
+    }
 
     // The category's display name, e.g. "Reasoning".
     var categoryName: String {

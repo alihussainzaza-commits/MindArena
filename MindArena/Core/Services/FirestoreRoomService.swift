@@ -61,6 +61,15 @@ struct FirestoreRoomService: RoomServiceProtocol {
         return room
     }
 
+    // Loads a room without the join checks, for the host going back to their own room.
+    func room(withID id: String) async -> GameRoom? {
+        guard isFirebaseReady,
+              let data = try? await rooms.document(id).getDocument().data(),
+              var room = Self.decodeRoom(data, id: id) else { return nil }
+        try? await loadPlayers(into: &room)
+        return room
+    }
+
     func join(_ room: GameRoom, as player: RoomPlayer) async throws -> GameRoom {
         guard isFirebaseReady else { return try await sample.join(room, as: player) }
         // Load it again so we check the latest status and player count.
@@ -117,7 +126,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
 
         // Making the reference first gives us the new room's id.
         let ref = rooms.document()
-        let room = GameRoom(id: ref.documentID, code: try await uniqueCode(),
+        var room = GameRoom(id: ref.documentID, code: try await uniqueCode(),
                             name: settings.name.trimmingCharacters(in: .whitespaces),
                             hostName: hostName, quizTitle: quiz.title, category: quiz.category,
                             questionCount: quiz.questionCount, timerSeconds: settings.timerSeconds,
@@ -125,6 +134,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
                             shuffleAnswers: settings.shuffleAnswers,
                             allowSpectators: settings.allowSpectators,
                             hostId: uid, startMode: settings.startMode)
+        room.quizId = quiz.id
         var data = Self.encode(room)
         data["quizId"] = quiz.id
         data["createdAt"] = FieldValue.serverTimestamp()
@@ -148,9 +158,92 @@ struct FirestoreRoomService: RoomServiceProtocol {
         ])
     }
 
+    // Ends the game for everyone. Scores stay so results can be shown.
     func close(_ room: GameRoom) async {
         guard isFirebaseReady else { return }
-        try? await rooms.document(room.id).updateData(["status": RoomStatus.ended.rawValue])
+        try? await rooms.document(room.id).updateData([
+            "status": RoomStatus.ended.rawValue,
+            "endedAt": FieldValue.serverTimestamp()
+        ])
+    }
+
+    // MARK: Live match
+
+    // The quiz's questions in order. Rooms made from sample quizzes use sample questions.
+    func questions(for room: GameRoom) async -> [LiveQuestion] {
+        guard isFirebaseReady, !room.quizId.isEmpty else { return await sample.questions(for: room) }
+        let snapshot = try? await db.collection("quizzes").document(room.quizId)
+            .collection("questions").order(by: "order").getDocuments()
+        let loaded: [LiveQuestion] = (snapshot?.documents ?? []).compactMap { document in
+            let data = document.data()
+            guard data["reviewStatus"] as? String != "rejected",
+                  let text = data["text"] as? String,
+                  let options = data["options"] as? [String], options.count == 4 else { return nil }
+            return LiveQuestion(id: document.documentID, text: text, options: options,
+                                correctIndex: data["correctIndex"] as? Int ?? 0,
+                                explanation: data["explanation"] as? String ?? "",
+                                category: room.category,
+                                difficulty: (data["difficulty"] as? String).flatMap(Difficulty.init) ?? .medium)
+        }
+        guard !loaded.isEmpty else { return await sample.questions(for: room) }
+        return room.shuffleAnswers ? loaded.map { Self.shuffled($0, seed: room.id) } : loaded
+    }
+
+    // Moves everyone to a question and restarts the timer.
+    func showQuestion(_ index: Int, in room: GameRoom) async {
+        guard isFirebaseReady else { return }
+        try? await rooms.document(room.id).updateData([
+            "status": RoomStatus.live.rawValue,
+            "currentQuestionIndex": index,
+            "questionStartedAt": FieldValue.serverTimestamp(),
+            "pausedAt": FieldValue.delete()
+        ])
+    }
+
+    // Freezes the timer. Answers already sent are kept.
+    func pause(_ room: GameRoom) async {
+        guard isFirebaseReady else { return }
+        try? await rooms.document(room.id).updateData([
+            "status": RoomStatus.paused.rawValue,
+            "pausedAt": FieldValue.serverTimestamp()
+        ])
+    }
+
+    // Moves the start time forward by the time spent paused, so the timer carries on where it stopped.
+    func resume(_ room: GameRoom) async {
+        guard isFirebaseReady else { return }
+        let ref = rooms.document(room.id)
+        guard let data = try? await ref.getDocument().data() else { return }
+        let started = (data["questionStartedAt"] as? Timestamp)?.dateValue() ?? .now
+        let paused = (data["pausedAt"] as? Timestamp)?.dateValue() ?? .now
+        let newStart = Date.now.addingTimeInterval(-paused.timeIntervalSince(started))
+        try? await ref.updateData([
+            "status": RoomStatus.live.rawValue,
+            "questionStartedAt": Timestamp(date: newStart),
+            "pausedAt": FieldValue.delete()
+        ])
+    }
+
+    // Saves the answer and adds the points to the player's score in one go.
+    func submit(_ answer: RoomAnswer, in room: GameRoom) async {
+        guard isFirebaseReady else { return }
+        let roomRef = rooms.document(room.id)
+        let batch = db.batch()
+        batch.setData([
+            "uid": answer.playerID,
+            "questionIndex": answer.questionIndex,
+            "choiceIndex": answer.choice,
+            "isCorrect": answer.isCorrect,
+            "points": answer.points,
+            "timeTakenMs": Int(answer.secondsTaken * 1000),
+            "answeredAt": FieldValue.serverTimestamp()
+        ], forDocument: roomRef.collection("answers").document("\(answer.playerID)_\(answer.questionIndex)"))
+        batch.updateData([
+            "score": FieldValue.increment(Int64(answer.points)),
+            "correctCount": FieldValue.increment(Int64(answer.isCorrect ? 1 : 0)),
+            "answeredIndex": answer.questionIndex
+        ], forDocument: roomRef.collection("players").document(answer.playerID))
+        try? await batch.commit()
     }
 
     func hostDashboard() async -> HostDashboard {
@@ -182,13 +275,47 @@ struct FirestoreRoomService: RoomServiceProtocol {
         }
     }
 
-    // Results and answer review are saved during the match (next phase).
+    // Standings from the scores saved during the match. Removed players keep their points.
     func result(for room: GameRoom) async -> MatchResult {
-        await sample.result(for: room)
+        guard isFirebaseReady, let uid else { return await sample.result(for: room) }
+        var latest = room
+        try? await loadPlayers(into: &latest)
+        let ranked = (latest.players + latest.removedPlayers).sorted { $0.score > $1.score }
+        let standings = ranked.enumerated().map { place, player in
+            MatchStanding(id: player.id, place: place + 1, name: player.nickname,
+                          points: player.score, isCurrentUser: player.id == uid)
+        }
+        let me = ranked.first { $0.id == uid }
+        let place = (ranked.firstIndex { $0.id == uid } ?? ranked.count) + 1
+        let correct = me?.correctCount ?? 0
+        let total = max(room.questionCount, 1)
+        let accuracy = Double(correct) / Double(total)
+        let tip = accuracy >= 0.8 ? "Your strength: \(room.categoryName). Try a harder quiz next time."
+            : accuracy >= 0.5 ? "Good effort. Review the answers you missed to lift your score."
+            : "Practise \(room.categoryName) against Atlas to build up speed and accuracy."
+        return MatchResult(quizTitle: room.quizTitle, points: me?.score ?? 0, correct: correct, total: total,
+                           xpEarned: XPEngine.multiplayer(correct: correct, placement: place),
+                           standings: standings, strengthTip: tip)
     }
 
+    // The player's own answers next to each question.
     func answerReview(for room: GameRoom) async -> [AnswerReviewItem] {
-        await sample.answerReview(for: room)
+        guard isFirebaseReady, let uid else { return await sample.answerReview(for: room) }
+        let questions = await questions(for: room)
+        let snapshot = try? await rooms.document(room.id).collection("answers")
+            .whereField("uid", isEqualTo: uid).getDocuments()
+        var chosen: [Int: Int] = [:]
+        for document in snapshot?.documents ?? [] {
+            let data = document.data()
+            if let index = data["questionIndex"] as? Int, let choice = data["choiceIndex"] as? Int {
+                chosen[index] = choice
+            }
+        }
+        return questions.enumerated().map { index, question in
+            AnswerReviewItem(id: question.id, number: index + 1, question: question.text,
+                             options: question.options, correctIndex: question.correctIndex,
+                             chosenIndex: chosen[index], explanation: question.explanation)
+        }
     }
 
     // MARK: Live updates
@@ -200,10 +327,17 @@ struct FirestoreRoomService: RoomServiceProtocol {
         let roomRef = rooms.document(room.id)
 
         let roomListener = roomRef.addSnapshotListener { snapshot, _ in
-            guard let snapshot, let data = snapshot.data(),
+            // Estimate fills in server times that are still being written.
+            guard let snapshot, let data = snapshot.data(with: .estimate),
                   var updated = Self.decodeRoom(data, id: snapshot.documentID) else { return }
-            updated.players = latest.room.players
+            // A new question means nobody has answered it yet.
+            updated.players = latest.room.players.map { player in
+                var player = player
+                player.hasAnswered = player.answeredIndex == updated.questionIndex
+                return player
+            }
             updated.removedIDs = latest.room.removedIDs
+            updated.removedPlayers = latest.room.removedPlayers
             latest.room = updated
             onChange(updated)
         }
@@ -256,29 +390,45 @@ struct FirestoreRoomService: RoomServiceProtocol {
 
     // MARK: Firestore mapping
 
+    // Shuffles the answers the same way on every phone, using the room id and
+    // question id as the seed, and keeps track of where the right answer went.
+    private static func shuffled(_ question: LiveQuestion, seed: String) -> LiveQuestion {
+        let offset = (seed + question.id).unicodeScalars.reduce(0) { $0 + Int($1.value) } % question.options.count
+        var moved = question
+        moved.options = Array(question.options[offset...] + question.options[..<offset])
+        moved.correctIndex = (question.correctIndex - offset + question.options.count) % question.options.count
+        return moved
+    }
+
     private static func apply(_ documents: [QueryDocumentSnapshot], to room: inout GameRoom) {
         var players: [RoomPlayer] = []
-        var removed: Set<String> = []
+        var removedPlayers: [RoomPlayer] = []
         for document in documents {
             let data = document.data()
             let status = (data["status"] as? String).flatMap(PlayerConnection.init) ?? .connected
-            if status == .removed {
-                removed.insert(document.documentID)
-                continue
-            }
             guard status != .left else { continue }
-            players.append(RoomPlayer(
+            let answeredIndex = data["answeredIndex"] as? Int ?? -1
+            let player = RoomPlayer(
                 id: document.documentID,
                 nickname: data["nickname"] as? String ?? "Player",
                 level: data["level"] as? Int ?? 1,
                 isReady: data["isReady"] as? Bool ?? false,
                 score: data["score"] as? Int ?? 0,
                 correctCount: data["correctCount"] as? Int ?? 0,
-                connection: status
-            ))
+                connection: status,
+                hasAnswered: answeredIndex == room.questionIndex,
+                answeredIndex: answeredIndex
+            )
+            // Removed players are kept apart so they don't take a seat.
+            if status == .removed {
+                removedPlayers.append(player)
+            } else {
+                players.append(player)
+            }
         }
         room.players = players
-        room.removedIDs = removed
+        room.removedPlayers = removedPlayers
+        room.removedIDs = Set(removedPlayers.map(\.id))
     }
 
     static func decodeRoom(_ data: [String: Any], id: String) -> GameRoom? {
@@ -299,7 +449,10 @@ struct FirestoreRoomService: RoomServiceProtocol {
             allowSpectators: data["allowSpectators"] as? Bool ?? false,
             currentQuestion: (data["currentQuestionIndex"] as? Int ?? 0) + 1,
             hostId: data["hostId"] as? String ?? "",
-            startMode: (data["startMode"] as? String).flatMap(StartMode.init) ?? .hostStarts
+            startMode: (data["startMode"] as? String).flatMap(StartMode.init) ?? .hostStarts,
+            quizId: data["quizId"] as? String ?? "",
+            questionStartedAt: (data["questionStartedAt"] as? Timestamp)?.dateValue(),
+            pausedAt: (data["pausedAt"] as? Timestamp)?.dateValue()
         )
     }
 

@@ -79,6 +79,10 @@ struct HostEventManagementView: View {
             }
 
             VStack(spacing: MASpacing.sm) {
+                if tournament.status != .cancelled {
+                    actionRow(tournament.status == .live ? "Run rounds" : "Start and run rounds",
+                              icon: "play.circle", route: .rounds(tournament))
+                }
                 actionRow("Edit schedule and rules", icon: "slider.horizontal.3", route: .editEvent(tournament))
                 actionRow("Review submitted quizzes", icon: "tray.full", route: .submissions(tournament))
                 actionRow("View registrations and bracket", icon: "person.3", route: .registrations(tournament))

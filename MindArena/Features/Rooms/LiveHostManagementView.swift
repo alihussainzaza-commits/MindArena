@@ -7,19 +7,25 @@
 
 import SwiftUI
 
-// Runs the host's side of a live match: the timer, who has answered, and the
-// pause / skip / remove / end controls.
+// Runs the host's side of a live match. The host's phone decides when the
+// next question starts and writes it to the room, and every player follows.
 @MainActor
 @Observable
 final class LiveHostViewModel {
     private(set) var room: GameRoom
+    private(set) var questions: [LiveQuestion] = []
     private(set) var timeLeft: Int
-    private(set) var isPaused = false
     private(set) var isFinished = false
     var playerToRemove: RoomPlayer?
     var showEndConfirmation = false
 
+    // How long the right answer shows before the next question.
+    static let revealSeconds = 3
+
     private let service: RoomServiceProtocol
+    private var listener: RoomListener?
+    // Stops two "next question" calls happening at once.
+    private var isMovingOn = false
 
     init(room: GameRoom, service: RoomServiceProtocol? = nil) {
         self.room = room
@@ -27,51 +33,91 @@ final class LiveHostViewModel {
         self.service = service ?? FirestoreRoomService()
     }
 
+    isolated deinit {
+        listener?.stop()
+    }
+
+    var isPaused: Bool { room.status == .paused }
+
     var answeredCount: Int { activePlayers.filter(\.hasAnswered).count }
 
-    // Removed players stay in the standings but aren't playing anymore.
     var activePlayers: [RoomPlayer] { room.players.filter { $0.connection != .removed } }
 
-    var currentQuestion: AnswerReviewItem {
-        let questions = SeedData.sampleReview
-        return questions[(room.currentQuestion - 1) % questions.count]
+    // Players still in the game, then removed ones (they keep their points).
+    var allPlayers: [RoomPlayer] {
+        activePlayers + room.players.filter { $0.connection == .removed } + room.removedPlayers.map { player in
+            var player = player
+            player.connection = .removed
+            return player
+        }
     }
 
-    var correctLetter: String {
-        ["A", "B", "C", "D"][currentQuestion.correctIndex]
+    var totalQuestions: Int { questions.isEmpty ? room.questionCount : questions.count }
+
+    var currentQuestion: LiveQuestion? {
+        questions.indices.contains(room.questionIndex) ? questions[room.questionIndex] : nil
     }
 
-    // Ticks once a second until the match ends. Pausing freezes the timer.
-    func run() async {
+    // Loads the questions, listens to the room, then runs the timer.
+    func start() async {
+        questions = await service.questions(for: room)
+        if service.syncsLive && listener == nil {
+            listener = service.listen(to: room) { [weak self] updated in
+                self?.apply(updated)
+            }
+        }
+        await run()
+    }
+
+    // Ticks once a second until the match ends.
+    private func run() async {
         var tick = 0
         while !isFinished && !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
-            guard !isPaused else { continue }
-            tick += 1
-            timeLeft = max(timeLeft - 1, 0)
-            // Sample players answer every few seconds.
-            if tick % 3 == 0, let index = room.players.firstIndex(where: { !$0.hasAnswered && $0.connection == .connected }) {
-                room.players[index].hasAnswered = true
-                room.players[index].score += Difficulty.medium.basePoints
+            guard !isPaused, !isMovingOn else { continue }
+            if service.syncsLive {
+                timeLeft = room.timeLeft()
+            } else {
+                tick += 1
+                timeLeft = max(timeLeft - 1, 0)
+                answerForSamplePlayers(tick: tick)
             }
-            if timeLeft == 0 || answeredCount == activePlayers.count {
-                try? await Task.sleep(for: .seconds(1))
-                nextQuestion()
+            let everyoneAnswered = !activePlayers.isEmpty && answeredCount == activePlayers.count
+            if timeLeft == 0 || everyoneAnswered {
+                isMovingOn = true
+                try? await Task.sleep(for: .seconds(Self.revealSeconds))
+                if !isPaused && !isFinished { await nextQuestion() }
+                isMovingOn = false
             }
         }
     }
 
     func togglePause() {
-        isPaused.toggle()
+        if isPaused {
+            // Push the start time on by the time spent paused.
+            if let started = room.questionStartedAt, let paused = room.pausedAt {
+                room.questionStartedAt = Date.now.addingTimeInterval(-paused.timeIntervalSince(started))
+            }
+            room.status = .live
+            room.pausedAt = nil
+            Task { await service.resume(room) }
+        } else {
+            room.status = .paused
+            room.pausedAt = .now
+            Task { await service.pause(room) }
+        }
     }
 
     func skipQuestion() {
-        nextQuestion()
+        guard !isMovingOn else { return }
+        Task { await nextQuestion() }
     }
 
     func remove(_ player: RoomPlayer) {
         guard let index = room.players.firstIndex(where: { $0.id == player.id }) else { return }
-        room.players[index].connection = .removed
+        let removed = room.players.remove(at: index)
+        room.removedPlayers.append(removed)
+        room.removedIDs.insert(removed.id)
         Task { await service.remove(playerID: player.id, from: room) }
     }
 
@@ -81,16 +127,34 @@ final class LiveHostViewModel {
         Task { await service.close(room) }
     }
 
-    private func nextQuestion() {
-        guard room.currentQuestion < room.questionCount else {
+    private func nextQuestion() async {
+        let next = room.questionIndex + 1
+        guard next < totalQuestions else {
             endGame()
             return
         }
-        room.currentQuestion += 1
+        // Updated here straight away, the listener confirms it a moment later.
+        room.currentQuestion = next + 1
+        room.questionStartedAt = .now
+        room.status = .live
         timeLeft = room.timerSeconds
         for index in room.players.indices {
             room.players[index].hasAnswered = false
         }
+        await service.showQuestion(next, in: room)
+    }
+
+    private func apply(_ updated: GameRoom) {
+        room = updated
+        if updated.status == .ended { isFinished = true }
+    }
+
+    // Sample data only: pretend players answer every few seconds.
+    private func answerForSamplePlayers(tick: Int) {
+        guard tick % 3 == 0,
+              let index = room.players.firstIndex(where: { !$0.hasAnswered && $0.connection == .connected }) else { return }
+        room.players[index].hasAnswered = true
+        room.players[index].score += Difficulty.medium.basePoints
     }
 }
 
@@ -110,7 +174,7 @@ struct LiveHostManagementView: View {
                          title: model.room.name)
 
             HStack(spacing: MASpacing.md) {
-                MetricTile(value: "\(model.room.currentQuestion)/\(model.room.questionCount)", label: "Question", icon: "number")
+                MetricTile(value: "\(model.room.currentQuestion)/\(model.totalQuestions)", label: "Question", icon: "number")
                 MetricTile(value: "\(model.timeLeft)s", label: "Time left", icon: "clock")
                 MetricTile(value: "\(model.answeredCount)/\(model.activePlayers.count)", label: "Answered", icon: "checkmark")
             }
@@ -139,7 +203,7 @@ struct LiveHostManagementView: View {
                     showShare = true
                 }
                 VStack(spacing: MASpacing.sm) {
-                    ForEach(model.room.players) { player in
+                    ForEach(model.allPlayers) { player in
                         LivePlayerRow(player: player) {
                             model.playerToRemove = player
                         }
@@ -163,7 +227,7 @@ struct LiveHostManagementView: View {
             .buttonStyle(.plain)
         }
         .navigationBarBackButtonHidden()
-        .task { await model.run() }
+        .task { await model.start() }
         .onChange(of: model.isFinished) { _, finished in
             if finished { router.replaceTop(with: .results(model.room)) }
         }
@@ -189,17 +253,22 @@ struct LiveHostManagementView: View {
                     .font(MAFont.contextLabel)
                     .textCase(.uppercase)
                     .foregroundStyle(Color.ma.textMuted)
-                Text(model.currentQuestion.question)
-                    .font(MAFont.rowTitle)
-                    .foregroundStyle(Color.ma.textPrimary)
-                Label("Correct answer: \(model.correctLetter) · \(model.currentQuestion.options[model.currentQuestion.correctIndex])",
-                      systemImage: "checkmark.circle.fill")
-                    .font(MAFont.caption.weight(.semibold))
-                    .foregroundStyle(Color.ma.correct)
-                Text("Only you can see the correct answer.")
-                    .font(MAFont.caption)
-                    .foregroundStyle(Color.ma.textMuted)
+                if let question = model.currentQuestion {
+                    Text(question.text)
+                        .font(MAFont.rowTitle)
+                        .foregroundStyle(Color.ma.textPrimary)
+                    Label("Correct answer: \(question.correctLetter) · \(question.options[question.correctIndex])",
+                          systemImage: "checkmark.circle.fill")
+                        .font(MAFont.caption.weight(.semibold))
+                        .foregroundStyle(Color.ma.correct)
+                    Text("Only you can see the correct answer.")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
+                } else {
+                    ProgressView("Loading questions…")
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
     }
@@ -217,7 +286,7 @@ struct LiveHostManagementView: View {
                 Text("The timer is frozen. Submitted answers are preserved; unanswered questions remain locked until you resume.")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
-                Text("Question \(model.room.currentQuestion) of \(model.room.questionCount) · \(model.answeredCount) of \(model.activePlayers.count) players answered")
+                Text("Question \(model.room.currentQuestion) of \(model.totalQuestions) · \(model.answeredCount) of \(model.activePlayers.count) players answered")
                     .font(MAFont.caption.weight(.semibold))
                     .foregroundStyle(Color.ma.textPrimary)
                 HStack(spacing: MASpacing.sm) {
@@ -320,7 +389,7 @@ struct HostMatchResultsView: View {
 
     // Highest score first. Removed players keep their points.
     private var standings: [MatchStanding] {
-        room.players
+        (room.players + room.removedPlayers)
             .sorted { $0.score > $1.score }
             .enumerated()
             .map { MatchStanding(id: $1.id, place: $0 + 1, name: $1.nickname, points: $1.score) }

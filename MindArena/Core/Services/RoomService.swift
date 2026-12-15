@@ -30,6 +30,13 @@ protocol RoomServiceProtocol: Sendable {
     func start(_ room: GameRoom) async
     func close(_ room: GameRoom) async
     func listen(to room: GameRoom, onChange: @escaping (GameRoom) -> Void) -> RoomListener
+
+    // Live match. The host's device moves everyone through the questions.
+    func questions(for room: GameRoom) async -> [LiveQuestion]
+    func showQuestion(_ index: Int, in room: GameRoom) async
+    func pause(_ room: GameRoom) async
+    func resume(_ room: GameRoom) async
+    func submit(_ answer: RoomAnswer, in room: GameRoom) async
 }
 
 // Returned by listen(to:). Call stop() when the screen is done with the room.
@@ -120,4 +127,13 @@ struct MockRoomService: RoomServiceProtocol {
     func listen(to room: GameRoom, onChange: @escaping (GameRoom) -> Void) -> RoomListener {
         RoomListener {}
     }
+
+    func questions(for room: GameRoom) async -> [LiveQuestion] {
+        await MockLiveGameService().questions(for: room)
+    }
+
+    func showQuestion(_ index: Int, in room: GameRoom) async {}
+    func pause(_ room: GameRoom) async {}
+    func resume(_ room: GameRoom) async {}
+    func submit(_ answer: RoomAnswer, in room: GameRoom) async {}
 }

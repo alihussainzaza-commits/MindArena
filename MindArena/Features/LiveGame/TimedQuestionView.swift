@@ -14,9 +14,9 @@ struct TimedQuestionView<FinishButton: View>: View {
     let onLeave: () -> Void
     @ViewBuilder let finishButton: () -> FinishButton
 
-    init(room: GameRoom, onLeave: @escaping () -> Void,
+    init(room: GameRoom, link: RoomMatchLink? = nil, onLeave: @escaping () -> Void,
          @ViewBuilder finishButton: @escaping () -> FinishButton) {
-        _model = State(initialValue: TimedQuestionViewModel(room: room))
+        _model = State(initialValue: TimedQuestionViewModel(room: room, link: link))
         self.onLeave = onLeave
         self.finishButton = finishButton
     }
@@ -65,6 +65,11 @@ struct TimedQuestionView<FinishButton: View>: View {
             }
 
             ProgressBarView(value: model.progress)
+
+            if model.isPaused {
+                InfoNote(text: "The host paused the game. The timer is frozen and your answers are kept.",
+                         icon: "pause.circle.fill", tint: Color.ma.textWarning)
+            }
 
             if let question = model.question {
                 QuestionCard(question: question)
@@ -146,7 +151,12 @@ struct TimedQuestionView<FinishButton: View>: View {
 
     @ViewBuilder
     private var nextButton: some View {
-        if model.isLastQuestion {
+        if model.isHostDriven && !model.isFinished {
+            // In a live room the host starts the next question for everyone.
+            Label("Waiting for the host to start the next question…", systemImage: "hourglass")
+                .font(MAFont.caption)
+                .foregroundStyle(Color.ma.textMuted)
+        } else if model.isLastQuestion || model.isFinished {
             finishButton()
         } else {
             PrimaryButton("Next question", icon: "arrow.right") { model.nextQuestion() }

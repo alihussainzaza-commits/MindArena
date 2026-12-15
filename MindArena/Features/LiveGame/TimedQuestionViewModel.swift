@@ -34,16 +34,22 @@ final class TimedQuestionViewModel {
     static let maxAttempts = 3
 
     private let service: LiveGameServiceProtocol
+    // Set in a live room, where the host moves everyone through the questions.
+    let link: RoomMatchLink?
 
     // Rooms without a timer still use 20 seconds for quiz questions.
     let timerSeconds: Int
 
-    init(room: GameRoom, service: LiveGameServiceProtocol? = nil) {
+    init(room: GameRoom, service: LiveGameServiceProtocol? = nil, link: RoomMatchLink? = nil) {
         self.room = room
         self.timerSeconds = room.timerSeconds > 0 ? room.timerSeconds : 20
         self.timeLeft = timerSeconds
         self.service = service ?? MockLiveGameService()
+        self.link = link
     }
+
+    var isHostDriven: Bool { link?.isLive == true }
+    var isPaused: Bool { link?.isPaused == true }
 
     var question: LiveQuestion? { questions.indices.contains(index) ? questions[index] : nil }
     var isLastQuestion: Bool { index >= questions.count - 1 }
@@ -62,14 +68,21 @@ final class TimedQuestionViewModel {
 
     func load() async {
         guard questions.isEmpty else { return }
-        questions = await service.questions(for: room)
+        if let link, isHostDriven {
+            link.start()
+            questions = await link.questions()
+        } else {
+            questions = await service.questions(for: room)
+        }
     }
 
     // Ticks once a second. The live game keeps going even while the player is offline.
     func run() async {
         while !isFinished && !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
-            if phase == .choosing {
+            if isHostDriven {
+                followHost()
+            } else if phase == .choosing {
                 timeLeft = max(timeLeft - 1, 0)
                 if timeLeft % 4 == 0, othersAnswered < otherPlayers {
                     othersAnswered += 1
@@ -91,20 +104,39 @@ final class TimedQuestionViewModel {
         }
     }
 
+    // Live room: jump to the host's question, use the room's timer and stop when the host ends.
+    private func followHost() {
+        guard let link else { return }
+        if link.questionIndex != index, questions.indices.contains(link.questionIndex) {
+            index = link.questionIndex
+            phase = .choosing
+            selected = nil
+        }
+        timeLeft = link.timeLeft
+        othersAnswered = link.othersAnswered
+        if phase == .choosing && (timeLeft == 0 || link.isEnded) {
+            phase = .timedOut
+            selected = nil
+        }
+        if link.isEnded { isFinished = true }
+    }
+
     func select(_ choice: Int) {
-        guard phase == .choosing else { return }
+        guard phase == .choosing, !isPaused else { return }
         selected = choice
     }
 
     func submit() {
-        guard phase == .choosing, let choice = selected, let question else { return }
+        guard phase == .choosing, !isPaused, let choice = selected, let question else { return }
         let isCorrect = choice == question.correctIndex
+        let secondsTaken = Double(timerSeconds - timeLeft)
         let points = ScoringEngine.points(difficulty: question.difficulty,
                                           isCorrect: isCorrect,
-                                          secondsTaken: Double(timerSeconds - timeLeft))
+                                          secondsTaken: secondsTaken)
         score += points
         if isCorrect { correctCount += 1 }
         phase = .locked(choice: choice, points: points)
+        link?.submit(choice: choice, isCorrect: isCorrect, points: points, secondsTaken: secondsTaken)
     }
 
     func nextQuestion() {
