@@ -26,26 +26,36 @@ final class LiveHostViewModel {
     private var listener: RoomListener?
     // Stops two "next question" calls happening at once.
     private var isMovingOn = false
+    // Who is still connected, from Realtime Database (Abdullah's presence).
+    private let presence: RoomPresenceWatcher
+    // Players already written as left, so it's only sent once.
+    private var markedLeft: Set<String> = []
 
     init(room: GameRoom, service: RoomServiceProtocol? = nil) {
         self.room = room
         self.timeLeft = room.timerSeconds
         self.service = service ?? FirestoreRoomService()
+        self.presence = RoomPresenceWatcher(roomId: room.id)
     }
 
     isolated deinit {
         listener?.stop()
+        presence.stop()
     }
 
     var isPaused: Bool { room.status == .paused }
 
     var answeredCount: Int { activePlayers.filter(\.hasAnswered).count }
 
-    var activePlayers: [RoomPlayer] { room.players.filter { $0.connection != .removed } }
+    // Players who left (45 s ran out) or were removed aren't waited for.
+    var activePlayers: [RoomPlayer] {
+        room.players.filter { $0.connection != .removed && $0.connection != .left }
+    }
 
-    // Players still in the game, then removed ones (they keep their points).
+    // Players still in the game, then ones who left or were removed (they keep their points).
     var allPlayers: [RoomPlayer] {
-        activePlayers + room.players.filter { $0.connection == .removed } + room.removedPlayers.map { player in
+        activePlayers + room.players.filter { $0.connection == .left }
+            + room.players.filter { $0.connection == .removed } + room.removedPlayers.map { player in
             var player = player
             player.connection = .removed
             return player
@@ -65,8 +75,30 @@ final class LiveHostViewModel {
             listener = service.listen(to: room) { [weak self] updated in
                 self?.apply(updated)
             }
+            presence.start()
         }
         await run()
+    }
+
+    // Shows who dropped. After 45 s away a player is marked as left and keeps their points.
+    private func checkConnections() {
+        for index in room.players.indices {
+            let player = room.players[index]
+            guard player.connection != .removed, player.connection != .left else { continue }
+            switch presence.connection(of: player.id) {
+            case .left:
+                room.players[index].connection = .left
+                if !markedLeft.contains(player.id) {
+                    markedLeft.insert(player.id)
+                    let room = room
+                    Task { await service.markLeft(playerID: player.id, in: room) }
+                }
+            case .disconnected:
+                room.players[index].connection = .disconnected
+            default:
+                room.players[index].connection = .connected
+            }
+        }
     }
 
     // Ticks once a second until the match ends.
@@ -74,6 +106,7 @@ final class LiveHostViewModel {
         var tick = 0
         while !isFinished && !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
+            if service.syncsLive { checkConnections() }
             guard !isPaused, !isMovingOn else { continue }
             if service.syncsLive {
                 timeLeft = room.timeLeft()
@@ -96,14 +129,14 @@ final class LiveHostViewModel {
         if isPaused {
             // Push the start time on by the time spent paused.
             if let started = room.questionStartedAt, let paused = room.pausedAt {
-                room.questionStartedAt = Date.now.addingTimeInterval(-paused.timeIntervalSince(started))
+                room.questionStartedAt = ServerClock.now.addingTimeInterval(-paused.timeIntervalSince(started))
             }
             room.status = .live
             room.pausedAt = nil
             Task { await service.resume(room) }
         } else {
             room.status = .paused
-            room.pausedAt = .now
+            room.pausedAt = ServerClock.now
             Task { await service.pause(room) }
         }
     }
@@ -135,7 +168,7 @@ final class LiveHostViewModel {
         }
         // Updated here straight away, the listener confirms it a moment later.
         room.currentQuestion = next + 1
-        room.questionStartedAt = .now
+        room.questionStartedAt = ServerClock.now
         room.status = .live
         timeLeft = room.timerSeconds
         for index in room.players.indices {
@@ -146,6 +179,8 @@ final class LiveHostViewModel {
 
     private func apply(_ updated: GameRoom) {
         room = updated
+        // Firestore doesn't know who is offline, so put that back straight away.
+        checkConnections()
         if updated.status == .ended { isFinished = true }
     }
 
@@ -303,7 +338,8 @@ private struct LivePlayerRow: View {
     let player: RoomPlayer
     let onRemove: () -> Void
 
-    private var isRemoved: Bool { player.connection == .removed }
+    // Removed or left players are greyed out and can't be removed again.
+    private var isRemoved: Bool { player.connection == .removed || player.connection == .left }
 
     var body: some View {
         HStack(spacing: MASpacing.md) {
@@ -340,8 +376,12 @@ private struct LivePlayerRow: View {
     }
 
     private var statusText: String {
-        if isRemoved { return "Removed · \(player.score.formatted()) pts kept" }
-        return "Connected · \(player.hasAnswered ? "Answered" : "Answering")"
+        switch player.connection {
+        case .removed: return "Removed · \(player.score.formatted()) pts kept"
+        case .left: return "Left after 45 s · \(player.score.formatted()) pts kept"
+        case .disconnected: return "Reconnecting · seat held for 45 s"
+        case .connected: return "Connected · \(player.hasAnswered ? "Answered" : "Answering")"
+        }
     }
 }
 

@@ -88,6 +88,15 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid;
     }
 
+    // The room is live, on this question, and its timer hasn't run out.
+    function questionOpen(roomId, index) {
+      let room = get(/databases/$(database)/documents/rooms/$(roomId)).data;
+      return room.status == 'live'
+        && room.currentQuestionIndex == index
+        && (room.timerSeconds == 0
+            || request.time < room.questionStartedAt + duration.value(room.timerSeconds + 2, 's'));
+    }
+
     function isEventHost(eventId) {
       return signedIn()
         && get(/databases/$(database)/documents/tournaments/$(eventId)).data.hostId == request.auth.uid;
@@ -114,10 +123,15 @@ service cloud.firestore {
           || (isSelf(uid) && resource.data.status != 'removed');
       }
 
-      // Answers are written by the player who gave them.
+      // Answers are written by the player who gave them. The id is uid_questionIndex,
+      // so each player gets one answer per question (a second try would be an update,
+      // which players can't do). It only works while that question is open, plus
+      // 2 seconds for slow networks, so late answers are locked out by the server too.
       match /answers/{answerId} {
         allow read: if signedIn();
-        allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+          && answerId == request.auth.uid + '_' + string(request.resource.data.questionIndex)
+          && questionOpen(roomId, request.resource.data.questionIndex);
         allow update, delete: if isAdmin() || isRoomHost(roomId);
       }
     }

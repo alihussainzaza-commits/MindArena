@@ -22,6 +22,8 @@ final class TimedQuestionViewModel {
     private(set) var correctCount = 0
     private(set) var othersAnswered = 0
     private(set) var isFinished = false
+    // True when the server refused the answer because time had run out.
+    private(set) var answerWasLate = false
 
     // Connection
     private(set) var connection: ConnectionPhase = .online
@@ -29,6 +31,10 @@ final class TimedQuestionViewModel {
     private(set) var isReconnecting = false
     // A long outage never comes back, so the 45-second seat runs out.
     private var isLongOutage = false
+    // When the connection dropped. The seat countdown is worked out from this.
+    private var lostAt: Date?
+    // Real connection tracking in a live room (sample matches simulate it instead).
+    private var presence: PresenceService?
 
     static let reserveSeconds = 45
     static let maxAttempts = 3
@@ -54,7 +60,11 @@ final class TimedQuestionViewModel {
     var question: LiveQuestion? { questions.indices.contains(index) ? questions[index] : nil }
     var isLastQuestion: Bool { index >= questions.count - 1 }
     // Everyone in the room including this player. Tournament rounds have no roster, so use the limit.
-    var totalPlayers: Int { room.players.isEmpty ? max(room.maxPlayers, 2) : max(room.players.count, 2) }
+    // Players who left or were removed don't count.
+    var totalPlayers: Int {
+        let players = (link?.room.players ?? room.players).filter { $0.connection != .left && $0.connection != .removed }
+        return players.isEmpty ? max(room.maxPlayers, 2) : max(players.count, 2)
+    }
     var otherPlayers: Int { totalPlayers - 1 }
 
     var answeredCount: Int {
@@ -70,6 +80,10 @@ final class TimedQuestionViewModel {
         guard questions.isEmpty else { return }
         if let link, isHostDriven {
             link.start()
+            // Tell the room we're here, and notice straight away if we drop.
+            let presence = PresenceService(roomId: room.id, uid: link.playerID)
+            presence.start()
+            self.presence = presence
             questions = await link.questions()
         } else {
             questions = await service.questions(for: room)
@@ -77,11 +91,14 @@ final class TimedQuestionViewModel {
     }
 
     // Ticks once a second. The live game keeps going even while the player is offline.
+    // In a live room it checks 4 times a second, so the number flips at the same
+    // moment as on the other phones (the time itself comes from the server clock).
     func run() async {
         while !isFinished && !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: isHostDriven ? .milliseconds(250) : .seconds(1))
             if isHostDriven {
                 followHost()
+                watchConnection()
             } else if phase == .choosing {
                 timeLeft = max(timeLeft - 1, 0)
                 if timeLeft % 4 == 0, othersAnswered < otherPlayers {
@@ -92,11 +109,12 @@ final class TimedQuestionViewModel {
                     selected = nil
                 }
             }
-            if case .reconnecting(let attempt) = connection {
-                reserveSecondsLeft -= 1
+            if case .reconnecting(let attempt) = connection, let lostAt {
+                let before = reserveSecondsLeft
+                reserveSecondsLeft = max(Self.reserveSeconds - Int(Date.now.timeIntervalSince(lostAt)), 0)
                 if reserveSecondsLeft <= 0 {
-                    connection = .expired
-                } else if reserveSecondsLeft % 10 == 0 && !isReconnecting {
+                    expire()
+                } else if reserveSecondsLeft != before && reserveSecondsLeft % 10 == 0 && !isReconnecting {
                     // Try again automatically every 10 seconds.
                     await tryReconnect(attempt: attempt + 1)
                 }
@@ -111,6 +129,7 @@ final class TimedQuestionViewModel {
             index = link.questionIndex
             phase = .choosing
             selected = nil
+            answerWasLate = false
         }
         timeLeft = link.timeLeft
         othersAnswered = link.othersAnswered
@@ -128,15 +147,36 @@ final class TimedQuestionViewModel {
 
     func submit() {
         guard phase == .choosing, !isPaused, let choice = selected, let question else { return }
+        // Once the timer hits 0 the answers are locked, even if the screen hasn't caught up yet.
+        if isHostDriven, let link, link.timeLeft == 0 {
+            phase = .timedOut
+            selected = nil
+            return
+        }
         let isCorrect = choice == question.correctIndex
-        let secondsTaken = Double(timerSeconds - timeLeft)
+        // Live rooms measure from the server's start time, so it's fair on every phone.
+        let secondsTaken = isHostDriven ? (link?.secondsSinceStart ?? 0) : Double(timerSeconds - timeLeft)
         let points = ScoringEngine.points(difficulty: question.difficulty,
                                           isCorrect: isCorrect,
                                           secondsTaken: secondsTaken)
         score += points
         if isCorrect { correctCount += 1 }
+        // Locked straight away, so the player can't change or send it twice.
         phase = .locked(choice: choice, points: points)
-        link?.submit(choice: choice, isCorrect: isCorrect, points: points, secondsTaken: secondsTaken)
+        guard let link else { return }
+        let lockedIndex = index
+        Task {
+            let accepted = await link.submit(choice: choice, isCorrect: isCorrect,
+                                             points: points, secondsTaken: secondsTaken)
+            guard !accepted else { return }
+            // The server said it was too late, so take the points back.
+            score -= points
+            if isCorrect { correctCount -= 1 }
+            if index == lockedIndex {
+                answerWasLate = true
+                phase = .timedOut
+            }
+        }
     }
 
     func nextQuestion() {
@@ -153,11 +193,38 @@ final class TimedQuestionViewModel {
 
     // MARK: Connection
 
+    // Sample matches only: lets every connection screen be shown without a real outage.
     func simulateConnectionDrop(long: Bool = false) {
         guard connection == .online else { return }
         isLongOutage = long
+        dropped()
+    }
+
+    // Live room: follows the real connection from Realtime Database and the network monitor.
+    private func watchConnection() {
+        guard let presence else { return }
+        switch connection {
+        case .online:
+            if !presence.isOnline { dropped() }
+        case .reconnecting:
+            // Came back by itself inside the 45 s.
+            if presence.isOnline && !isReconnecting { connection = .rejoined }
+        case .rejoined, .expired:
+            break
+        }
+    }
+
+    private func dropped() {
+        lostAt = .now
         reserveSecondsLeft = Self.reserveSeconds
         connection = .reconnecting(attempt: 1)
+    }
+
+    // The seat ran out. The player is marked as left and keeps their points.
+    private func expire() {
+        connection = .expired
+        link?.markLeft()
+        presence?.stop()
     }
 
     func tryReconnectNow() async {
@@ -167,7 +234,15 @@ final class TimedQuestionViewModel {
 
     private func tryReconnect(attempt: Int) async {
         isReconnecting = true
-        let back = await service.reconnect(to: room, attempt: attempt)
+        let back: Bool
+        if let presence {
+            // Ask Firebase to reconnect now, then give it a moment.
+            presence.reconnectNow()
+            try? await Task.sleep(for: .seconds(2))
+            back = presence.isOnline
+        } else {
+            back = await service.reconnect(to: room, attempt: attempt)
+        }
         isReconnecting = false
         guard case .reconnecting = connection else { return }
         if back && !isLongOutage {
@@ -180,5 +255,18 @@ final class TimedQuestionViewModel {
     // Back to the current question. Anything missed while away already counts as 0.
     func continueAfterRejoin() {
         connection = .online
+    }
+
+    // Leaving on purpose. Mid-game this marks the player as left so nobody waits for them.
+    func leave() {
+        if isHostDriven && !isFinished && connection != .expired {
+            link?.markLeft()
+        }
+        presence?.stop()
+    }
+
+    // The screen closed (for example the match summary opened), so stop sending presence.
+    func stopPresence() {
+        presence?.stop()
     }
 }

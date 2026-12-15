@@ -149,6 +149,13 @@ struct FirestoreRoomService: RoomServiceProtocol {
             .updateData(["status": PlayerConnection.removed.rawValue, "isReady": false])
     }
 
+    // Away for more than 45 s. The doc and its points stay for the standings.
+    func markLeft(playerID: String, in room: GameRoom) async {
+        guard isFirebaseReady else { return }
+        try? await rooms.document(room.id).collection("players").document(playerID)
+            .updateData(["status": PlayerConnection.left.rawValue])
+    }
+
     func start(_ room: GameRoom) async {
         guard isFirebaseReady else { return }
         try? await rooms.document(room.id).updateData([
@@ -214,9 +221,9 @@ struct FirestoreRoomService: RoomServiceProtocol {
         guard isFirebaseReady else { return }
         let ref = rooms.document(room.id)
         guard let data = try? await ref.getDocument().data() else { return }
-        let started = (data["questionStartedAt"] as? Timestamp)?.dateValue() ?? .now
-        let paused = (data["pausedAt"] as? Timestamp)?.dateValue() ?? .now
-        let newStart = Date.now.addingTimeInterval(-paused.timeIntervalSince(started))
+        let started = (data["questionStartedAt"] as? Timestamp)?.dateValue() ?? ServerClock.now
+        let paused = (data["pausedAt"] as? Timestamp)?.dateValue() ?? ServerClock.now
+        let newStart = ServerClock.now.addingTimeInterval(-paused.timeIntervalSince(started))
         try? await ref.updateData([
             "status": RoomStatus.live.rawValue,
             "questionStartedAt": Timestamp(date: newStart),
@@ -225,8 +232,9 @@ struct FirestoreRoomService: RoomServiceProtocol {
     }
 
     // Saves the answer and adds the points to the player's score in one go.
-    func submit(_ answer: RoomAnswer, in room: GameRoom) async {
-        guard isFirebaseReady else { return }
+    // The rules refuse late or second answers, and then the score isn't added either.
+    func submit(_ answer: RoomAnswer, in room: GameRoom) async -> Bool {
+        guard isFirebaseReady else { return true }
         let roomRef = rooms.document(room.id)
         let batch = db.batch()
         batch.setData([
@@ -243,7 +251,12 @@ struct FirestoreRoomService: RoomServiceProtocol {
             "correctCount": FieldValue.increment(Int64(answer.isCorrect ? 1 : 0)),
             "answeredIndex": answer.questionIndex
         ], forDocument: roomRef.collection("players").document(answer.playerID))
-        try? await batch.commit()
+        do {
+            try await batch.commit()
+            return true
+        } catch {
+            return false
+        }
     }
 
     func hostDashboard() async -> HostDashboard {
@@ -323,6 +336,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
     // Listens to the room and its players together and sends back the merged room.
     func listen(to room: GameRoom, onChange: @escaping (GameRoom) -> Void) -> RoomListener {
         guard isFirebaseReady else { return RoomListener {} }
+        ServerClock.start()
         let latest = LatestRoom(room)
         let roomRef = rooms.document(room.id)
 
@@ -360,7 +374,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
     private func check(_ room: GameRoom) throws {
         let me = uid ?? ""
         if room.removedIDs.contains(me) { throw RoomJoinError.removed }
-        let alreadyIn = room.players.contains { $0.id == me }
+        // Someone whose 45 s seat ran out can't come back into the same match.
+        let alreadyIn = room.players.contains { $0.id == me && $0.connection != .left }
         switch room.status {
         case .ended:
             throw RoomJoinError.closed
@@ -406,7 +421,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
         for document in documents {
             let data = document.data()
             let status = (data["status"] as? String).flatMap(PlayerConnection.init) ?? .connected
-            guard status != .left else { continue }
+            // Players who left mid-game stay in the list, so their points still count in the standings.
             let answeredIndex = data["answeredIndex"] as? Int ?? -1
             let player = RoomPlayer(
                 id: document.documentID,

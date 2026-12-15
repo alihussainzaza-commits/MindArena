@@ -160,7 +160,8 @@ struct GameRoom: Identifiable, Hashable {
 
     // Seconds left on the current question, worked out from when it started.
     // While paused it stays at the value it had when the host paused.
-    func timeLeft(at now: Date = .now) -> Int {
+    // Uses the server's clock so every phone shows the same countdown.
+    func timeLeft(at now: Date = ServerClock.now) -> Int {
         guard timerSeconds > 0, let started = questionStartedAt else { return timerSeconds }
         let end = status == .paused ? (pausedAt ?? now) : now
         let elapsed = end.timeIntervalSince(started)
