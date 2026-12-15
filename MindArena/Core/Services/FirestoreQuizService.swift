@@ -77,9 +77,10 @@ struct FirestoreQuizService: QuizServiceProtocol {
         try? await batch.commit()
     }
 
-    // AI questions come with Firebase AI Logic in the next phase.
+    // Real AI drafts from Gemini. Previews use the sample drafts.
     func generate(_ request: AIRequest) async throws -> [QuizQuestion] {
-        try await MockQuizService.shared.generate(request)
+        guard isFirebaseReady else { return try await MockQuizService.shared.generate(request) }
+        return try await AIQuestionService().generate(request, category: request.category, avoiding: request.avoid)
     }
 
     // MARK: Published quizzes

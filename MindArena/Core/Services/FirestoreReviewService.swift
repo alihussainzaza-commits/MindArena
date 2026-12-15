@@ -184,6 +184,12 @@ struct FirestoreReviewService: ReviewServiceProtocol {
               let options = data["options"] as? [String], options.count == 4,
               let correctIndex = data["correctIndex"] as? Int else { return nil }
         let category = (quiz["category"] as? String).flatMap(CategoryToken.init) ?? .general
+        var media: QuestionMedia?
+        if let saved = data["media"] as? [String: Any],
+           let kind = (saved["type"] as? String).flatMap(MediaKind.init) {
+            media = QuestionMedia(kind: kind, altText: saved["altText"] as? String ?? "",
+                                  url: saved["url"] as? String ?? "")
+        }
         return ReviewQuestion(
             id: id,
             quizTitle: quiz["title"] as? String ?? "Quiz",
@@ -198,7 +204,8 @@ struct FirestoreReviewService: ReviewServiceProtocol {
             status: (data["reviewStatus"] as? String).flatMap(ReviewStatus.init) ?? .pending,
             feedback: data["reviewFeedback"] as? String ?? "",
             quizId: quizId,
-            creatorId: quiz["creatorId"] as? String ?? ""
+            creatorId: quiz["creatorId"] as? String ?? "",
+            media: media
         )
     }
 

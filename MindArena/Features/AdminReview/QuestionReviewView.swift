@@ -107,6 +107,12 @@ struct QuestionReviewView: View {
             }
             .accessibilityElement(children: .combine)
 
+            if let media = question.media {
+                CardView(fill: Color.ma.bgSurface) {
+                    QuestionMediaView(media: media)
+                }
+            }
+
             if model.isPending {
                 checklist
                 feedbackField

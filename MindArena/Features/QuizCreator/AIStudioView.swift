@@ -36,6 +36,10 @@ final class AIStudioViewModel {
         failed = false
         defer { isGenerating = false }
         do {
+            // The quiz's category and questions guide the AI and stop repeats.
+            let quiz = await service.quizzes().first { $0.id == quizID }
+            request.category = quiz?.category
+            request.avoid = (quiz?.questions ?? []).map(\.text).filter { !$0.trimmed.isEmpty }
             drafts = try await service.generate(request)
             index = 0
         } catch {
@@ -84,11 +88,14 @@ final class AIStudioViewModel {
         discard()
     }
 
+    // Asks the AI for one new question that isn't already in the drafts.
     private func replacementDraft(for draft: QuizQuestion) async -> QuizQuestion? {
-        let pool = SeedData.aiDrafts.filter { candidate in !drafts.contains { $0.text == candidate.text } }
-        guard var replacement = pool.randomElement() else { return nil }
-        replacement.isAIGenerated = true
-        return replacement
+        var single = request
+        single.count = 1
+        single.avoid = request.avoid + drafts.map(\.text)
+        isGenerating = true
+        defer { isGenerating = false }
+        return try? await service.generate(single).first { new in !drafts.contains { $0.text == new.text } }
     }
 }
 

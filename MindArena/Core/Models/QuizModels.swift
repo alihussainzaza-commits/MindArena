@@ -28,6 +28,19 @@ enum QuizStatus: String, Codable, CaseIterable {
         case .returned: "arrow.uturn.backward"
         }
     }
+
+    // draft → inReview → published, or back to the creator as returned.
+    // Only drafts and returned quizzes can be changed.
+    var canEdit: Bool { self == .draft || self == .returned }
+
+    // Why the editor is read-only, shown at the top of the form.
+    var lockedReason: String? {
+        switch self {
+        case .inReview: "This quiz is waiting for admin review. You can edit it again once the admin decides."
+        case .published: "This quiz is live. Hosts are using the approved version, so it can't be changed here."
+        case .draft, .returned: nil
+        }
+    }
 }
 
 enum MediaKind: String, Codable, CaseIterable, Identifiable {
@@ -116,6 +129,10 @@ struct AIRequest: Hashable {
     var topic = ""
     var difficulty: Difficulty = .medium
     var count = 5
+    // Taken from the quiz, so the questions match its category.
+    var category: CategoryToken?
+    // Questions the AI shouldn't repeat, used when regenerating.
+    var avoid: [String] = []
 
     static let counts = [3, 5, 8, 10]
 
