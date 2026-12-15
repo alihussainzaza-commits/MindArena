@@ -96,14 +96,14 @@ final class LiveHostViewModel {
         if isPaused {
             // Push the start time on by the time spent paused.
             if let started = room.questionStartedAt, let paused = room.pausedAt {
-                room.questionStartedAt = Date.now.addingTimeInterval(-paused.timeIntervalSince(started))
+                room.questionStartedAt = ServerClock.now.addingTimeInterval(-paused.timeIntervalSince(started))
             }
             room.status = .live
             room.pausedAt = nil
             Task { await service.resume(room) }
         } else {
             room.status = .paused
-            room.pausedAt = .now
+            room.pausedAt = ServerClock.now
             Task { await service.pause(room) }
         }
     }
@@ -135,7 +135,7 @@ final class LiveHostViewModel {
         }
         // Updated here straight away, the listener confirms it a moment later.
         room.currentQuestion = next + 1
-        room.questionStartedAt = .now
+        room.questionStartedAt = ServerClock.now
         room.status = .live
         timeLeft = room.timerSeconds
         for index in room.players.indices {

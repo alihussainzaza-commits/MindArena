@@ -29,6 +29,8 @@ final class TimedQuestionViewModel {
     private(set) var isReconnecting = false
     // A long outage never comes back, so the 45-second seat runs out.
     private var isLongOutage = false
+    // When the connection dropped. The seat countdown is worked out from this.
+    private var lostAt: Date?
 
     static let reserveSeconds = 45
     static let maxAttempts = 3
@@ -77,9 +79,11 @@ final class TimedQuestionViewModel {
     }
 
     // Ticks once a second. The live game keeps going even while the player is offline.
+    // In a live room it checks 4 times a second, so the number flips at the same
+    // moment as on the other phones (the time itself comes from the server clock).
     func run() async {
         while !isFinished && !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: isHostDriven ? .milliseconds(250) : .seconds(1))
             if isHostDriven {
                 followHost()
             } else if phase == .choosing {
@@ -92,11 +96,12 @@ final class TimedQuestionViewModel {
                     selected = nil
                 }
             }
-            if case .reconnecting(let attempt) = connection {
-                reserveSecondsLeft -= 1
+            if case .reconnecting(let attempt) = connection, let lostAt {
+                let before = reserveSecondsLeft
+                reserveSecondsLeft = max(Self.reserveSeconds - Int(Date.now.timeIntervalSince(lostAt)), 0)
                 if reserveSecondsLeft <= 0 {
                     connection = .expired
-                } else if reserveSecondsLeft % 10 == 0 && !isReconnecting {
+                } else if reserveSecondsLeft != before && reserveSecondsLeft % 10 == 0 && !isReconnecting {
                     // Try again automatically every 10 seconds.
                     await tryReconnect(attempt: attempt + 1)
                 }
@@ -156,6 +161,7 @@ final class TimedQuestionViewModel {
     func simulateConnectionDrop(long: Bool = false) {
         guard connection == .online else { return }
         isLongOutage = long
+        lostAt = .now
         reserveSecondsLeft = Self.reserveSeconds
         connection = .reconnecting(attempt: 1)
     }

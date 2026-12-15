@@ -214,9 +214,9 @@ struct FirestoreRoomService: RoomServiceProtocol {
         guard isFirebaseReady else { return }
         let ref = rooms.document(room.id)
         guard let data = try? await ref.getDocument().data() else { return }
-        let started = (data["questionStartedAt"] as? Timestamp)?.dateValue() ?? .now
-        let paused = (data["pausedAt"] as? Timestamp)?.dateValue() ?? .now
-        let newStart = Date.now.addingTimeInterval(-paused.timeIntervalSince(started))
+        let started = (data["questionStartedAt"] as? Timestamp)?.dateValue() ?? ServerClock.now
+        let paused = (data["pausedAt"] as? Timestamp)?.dateValue() ?? ServerClock.now
+        let newStart = ServerClock.now.addingTimeInterval(-paused.timeIntervalSince(started))
         try? await ref.updateData([
             "status": RoomStatus.live.rawValue,
             "questionStartedAt": Timestamp(date: newStart),
@@ -323,6 +323,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
     // Listens to the room and its players together and sends back the merged room.
     func listen(to room: GameRoom, onChange: @escaping (GameRoom) -> Void) -> RoomListener {
         guard isFirebaseReady else { return RoomListener {} }
+        ServerClock.start()
         let latest = LatestRoom(room)
         let roomRef = rooms.document(room.id)
 
