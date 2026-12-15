@@ -82,6 +82,7 @@ struct ChallengeDifficultyView: View {
     private func subtitle(for difficulty: Difficulty) -> String {
         switch miniGame {
         case .memory: "\(difficulty.blurb) · \(MemoryBoard.pairs(for: difficulty)) pairs"
+        case .language: "\(difficulty.blurb) · \(LanguageSentences.rounds(for: difficulty)) sentences"
         default: "\(difficulty.blurb) · \(difficulty.basePoints) base points"
         }
     }

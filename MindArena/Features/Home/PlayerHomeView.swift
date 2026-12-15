@@ -193,6 +193,7 @@ struct PlayerHomeView: View {
         case .miniGame(let kind, let difficulty):
             switch kind {
             case .memory: MemoryGameView(difficulty: difficulty)
+            case .language: LanguageGameView(difficulty: difficulty)
             default: SectionPlaceholder(role: .player, title: kind.title)
             }
         case .placeholder(let title):
