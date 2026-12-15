@@ -99,7 +99,7 @@ struct BotMatchView: View {
 
             if let question = model.question {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
-                    Text("Question \(model.index + 1) of \(model.questions.count) · \(categoryName)")
+                    Text("Question \(model.index + 1) of \(model.totalQuestions) · \(categoryName)")
                         .font(MAFont.contextLabel)
                         .textCase(.uppercase)
                         .foregroundStyle(Color.ma.textMuted)
@@ -156,17 +156,32 @@ struct BotMatchView: View {
                     Text("Why this is right: \(question.explanation)")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textPrimary)
+                    atlasPick
                 }
             }
             .accessibilityElement(children: .combine)
             nextButton
         case .timedOut:
             CardView(fill: Color.ma.bgSurface) {
-                Label("Time's up · Correct answer: \(question.correctLetter)", systemImage: "clock.badge.xmark")
-                    .font(MAFont.section)
-                    .foregroundStyle(Color.ma.textWarning)
+                VStack(alignment: .leading, spacing: MASpacing.xs) {
+                    Label("Time's up · Correct answer: \(question.correctLetter)", systemImage: "clock.badge.xmark")
+                        .font(MAFont.section)
+                        .foregroundStyle(Color.ma.textWarning)
+                    atlasPick
+                }
             }
+            .accessibilityElement(children: .combine)
             nextButton
+        }
+    }
+
+    // Shows what Atlas chose once the question is over.
+    @ViewBuilder
+    private var atlasPick: some View {
+        if let plan = model.atlasPlan, model.atlasAnswered {
+            Text("Atlas picked \(LiveQuestion.letters[plan.choice]) in \(Int(plan.seconds.rounded()))s · \(plan.isCorrect ? "correct" : "wrong")")
+                .font(MAFont.caption.weight(.semibold))
+                .foregroundStyle(Color.ma.textMuted)
         }
     }
 
