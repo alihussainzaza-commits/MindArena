@@ -40,15 +40,17 @@ struct MatchFlowView: View {
     let room: GameRoom
     @Environment(\.dismiss) private var dismiss
     @State private var model: MatchResultsViewModel
+    @State private var link: RoomMatchLink
 
-    init(room: GameRoom) {
+    init(room: GameRoom, playerID: String = "") {
         self.room = room
         _model = State(initialValue: MatchResultsViewModel(room: room))
+        _link = State(initialValue: RoomMatchLink(room: room, playerID: playerID))
     }
 
     var body: some View {
         NavigationStack {
-            LiveMatchView(room: room)
+            LiveMatchView(room: room, link: link)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Leave game") { dismiss() }
@@ -57,23 +59,25 @@ struct MatchFlowView: View {
                 .navigationDestination(for: MatchRoute.self) { route in
                     switch route {
                     case .results:
+                        // Loaded here so the scores include the last question.
                         MatchResultsView(model: model) { dismiss() }
+                            .task { await model.load() }
                     case .answerReview:
                         AnswerReviewView(model: model)
                     }
                 }
         }
-        .task { await model.load() }
     }
 }
 
 // The questions of the match, then on to the results.
 struct LiveMatchView: View {
     let room: GameRoom
+    var link: RoomMatchLink?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        TimedQuestionView(room: room, onLeave: { dismiss() }) {
+        TimedQuestionView(room: room, link: link, onLeave: { dismiss() }) {
             NavigationLink(value: MatchRoute.results) {
                 ButtonLabel(title: "Continue to match summary", icon: "flag.checkered")
             }

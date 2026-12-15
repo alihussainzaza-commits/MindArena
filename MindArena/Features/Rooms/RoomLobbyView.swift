@@ -213,7 +213,7 @@ struct RoomLobbyView: View {
         .task(id: model.everyoneReady) { await model.runCountdown() }
         .onChange(of: scenePhase) { _, phase in model.appMoved(to: phase) }
         .fullScreenCover(isPresented: $model.isMatchPresented, onDismiss: model.resetAfterMatch) {
-            MatchFlowView(room: model.room)
+            MatchFlowView(room: model.room, playerID: model.currentUserID)
         }
         .alert("Room update", isPresented: Binding(
             get: { model.exitMessage != nil },

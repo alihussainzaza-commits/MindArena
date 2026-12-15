@@ -266,13 +266,47 @@ struct FirestoreRoomService: RoomServiceProtocol {
         }
     }
 
-    // Results and answer review are saved during the match (next phase).
+    // Standings from the scores saved during the match. Removed players keep their points.
     func result(for room: GameRoom) async -> MatchResult {
-        await sample.result(for: room)
+        guard isFirebaseReady, let uid else { return await sample.result(for: room) }
+        var latest = room
+        try? await loadPlayers(into: &latest)
+        let ranked = (latest.players + latest.removedPlayers).sorted { $0.score > $1.score }
+        let standings = ranked.enumerated().map { place, player in
+            MatchStanding(id: player.id, place: place + 1, name: player.nickname,
+                          points: player.score, isCurrentUser: player.id == uid)
+        }
+        let me = ranked.first { $0.id == uid }
+        let place = (ranked.firstIndex { $0.id == uid } ?? ranked.count) + 1
+        let correct = me?.correctCount ?? 0
+        let total = max(room.questionCount, 1)
+        let accuracy = Double(correct) / Double(total)
+        let tip = accuracy >= 0.8 ? "Your strength: \(room.categoryName). Try a harder quiz next time."
+            : accuracy >= 0.5 ? "Good effort. Review the answers you missed to lift your score."
+            : "Practise \(room.categoryName) against Atlas to build up speed and accuracy."
+        return MatchResult(quizTitle: room.quizTitle, points: me?.score ?? 0, correct: correct, total: total,
+                           xpEarned: XPEngine.multiplayer(correct: correct, placement: place),
+                           standings: standings, strengthTip: tip)
     }
 
+    // The player's own answers next to each question.
     func answerReview(for room: GameRoom) async -> [AnswerReviewItem] {
-        await sample.answerReview(for: room)
+        guard isFirebaseReady, let uid else { return await sample.answerReview(for: room) }
+        let questions = await questions(for: room)
+        let snapshot = try? await rooms.document(room.id).collection("answers")
+            .whereField("uid", isEqualTo: uid).getDocuments()
+        var chosen: [Int: Int] = [:]
+        for document in snapshot?.documents ?? [] {
+            let data = document.data()
+            if let index = data["questionIndex"] as? Int, let choice = data["choiceIndex"] as? Int {
+                chosen[index] = choice
+            }
+        }
+        return questions.enumerated().map { index, question in
+            AnswerReviewItem(id: question.id, number: index + 1, question: question.text,
+                             options: question.options, correctIndex: question.correctIndex,
+                             chosenIndex: chosen[index], explanation: question.explanation)
+        }
     }
 
     // MARK: Live updates
