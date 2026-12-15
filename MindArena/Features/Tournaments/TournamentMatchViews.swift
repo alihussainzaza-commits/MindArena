@@ -11,13 +11,82 @@ import SwiftUI
 struct TournamentMatchLobbyView: View {
     let tournament: Tournament
     @State private var showRound = false
+    // Live version: the player's own match and its room.
+    @State private var match: BracketMatch?
+    @State private var matchRoom: GameRoom?
+    @State private var isLoading = true
+    @State private var errorText: String?
 
     private let me = RoomPlayer(id: "alex", nickname: "Alex Morgan", level: 7, isReady: true)
     private let opponent = RoomPlayer(id: "jo", nickname: "Jo Chen", level: 6, isReady: true)
 
     private var roundName: String { BracketBuilder.roundName(2, of: tournament.rounds) }
+    private var isLive: Bool { FirestoreRoomService().syncsLive }
 
     var body: some View {
+        Group {
+            if isLive {
+                liveLobby
+            } else {
+                sampleLobby
+            }
+        }
+        .navigationDestination(item: $matchRoom) { room in
+            RoomLobbyView(room: room)
+        }
+    }
+
+    // With Firestore: shows the player's match once the host opens its room.
+    private var liveLobby: some View {
+        RoomScreen(navigationTitle: "Match lobby") {
+            ScreenHeader(contextLabel: "Player · \(tournament.name)",
+                         title: match.map { "\($0.playerA ?? "") vs. \($0.playerB ?? "")" } ?? "Your next match",
+                         subtitle: "\(tournament.questionsPerRound) questions · \(tournament.timerSeconds) sec each")
+            if isLoading {
+                ProgressView().frame(maxWidth: .infinity)
+            } else if let match {
+                InfoNote(text: "\(BracketBuilder.roundName(match.round, of: tournament.rounds)) · room \(match.roomCode ?? ""). Tap ready in the room; the host starts the match.",
+                         icon: "person.2")
+                PrimaryButton("Join match room", icon: "play.fill") {
+                    Task { await joinRoom(code: match.roomCode) }
+                }
+            } else {
+                EmptyStateView(icon: "hourglass", title: "No match room yet",
+                               message: "The host opens your room when your match is ready. Pull to refresh.")
+            }
+            if let errorText {
+                Text(errorText)
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textError)
+            }
+            NavigationLink(value: TournamentRoute.bracket(tournament)) {
+                ButtonLabel(title: "View bracket", icon: "square.grid.3x3", style: .secondary)
+            }
+            .buttonStyle(.plain)
+        }
+        .task { await loadMatch() }
+        .refreshable { await loadMatch() }
+    }
+
+    private func loadMatch() async {
+        match = await FirestoreTournamentService().myMatch(in: tournament)
+        isLoading = false
+    }
+
+    private func joinRoom(code: String?) async {
+        guard let code else { return }
+        do {
+            matchRoom = try await FirestoreRoomService().room(withCode: code)
+            errorText = nil
+        } catch let error as RoomJoinError {
+            errorText = "\(error.errorDescription ?? "") \(error.advice)"
+        } catch {
+            errorText = "We couldn't open the match room. Try again."
+        }
+    }
+
+    // Sample data: the fixed lobby from the prototype.
+    private var sampleLobby: some View {
         RoomScreen(navigationTitle: "Match lobby") {
             ScreenHeader(contextLabel: "Player · \(tournament.name) · \(roundName)",
                          title: "Alex vs. Jo",

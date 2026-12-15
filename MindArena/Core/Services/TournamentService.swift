@@ -22,6 +22,14 @@ protocol TournamentServiceProtocol: Sendable {
     func hostedTournaments() async -> [Tournament]
     func update(_ tournament: Tournament, with settings: TournamentSettings) async throws -> Tournament
     func cancel(_ tournament: Tournament, reason: CancelReason) async
+
+    // Running the rounds. The host opens a room for each match and finishes it
+    // once the players are done, then winners move on.
+    func start(_ tournament: Tournament) async -> [BracketMatch]
+    func openRoom(for match: BracketMatch, in tournament: Tournament) async throws -> GameRoom
+    func finish(_ match: BracketMatch, in tournament: Tournament) async -> [BracketMatch]
+    // The signed-in player's next match that has a room open.
+    func myMatch(in tournament: Tournament) async -> BracketMatch?
 }
 
 // MARK: - Test version
@@ -91,4 +99,26 @@ struct MockTournamentService: TournamentServiceProtocol {
     }
 
     func cancel(_ tournament: Tournament, reason: CancelReason) async {}
+
+    // Sample version: round 1 from the sample registrations, and player A wins.
+    func start(_ tournament: Tournament) async -> [BracketMatch] {
+        BracketBuilder.firstRound(SeedData.sampleRegistrations.map { .init(id: $0.id, name: $0.name) })
+    }
+
+    func openRoom(for match: BracketMatch, in tournament: Tournament) async throws -> GameRoom {
+        var room = SeedData.rooms[0]
+        room.name = "\(tournament.name) · \(match.playerA ?? "") vs \(match.playerB ?? "")"
+        room.maxPlayers = 2
+        return room
+    }
+
+    func finish(_ match: BracketMatch, in tournament: Tournament) async -> [BracketMatch] {
+        var matches = await start(tournament)
+        if let index = matches.firstIndex(where: { $0.id == match.id }) {
+            matches[index].winner = match.playerA
+        }
+        return BracketBuilder.advance(matches)
+    }
+
+    func myMatch(in tournament: Tournament) async -> BracketMatch? { nil }
 }

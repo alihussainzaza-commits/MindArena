@@ -61,6 +61,15 @@ struct FirestoreRoomService: RoomServiceProtocol {
         return room
     }
 
+    // Loads a room without the join checks, for the host going back to their own room.
+    func room(withID id: String) async -> GameRoom? {
+        guard isFirebaseReady,
+              let data = try? await rooms.document(id).getDocument().data(),
+              var room = Self.decodeRoom(data, id: id) else { return nil }
+        try? await loadPlayers(into: &room)
+        return room
+    }
+
     func join(_ room: GameRoom, as player: RoomPlayer) async throws -> GameRoom {
         guard isFirebaseReady else { return try await sample.join(room, as: player) }
         // Load it again so we check the latest status and player count.

@@ -19,6 +19,7 @@ enum HostRoute: Hashable {
     case submissions(Tournament)
     case editEvent(Tournament)
     case eventCancelled(Tournament, CancelReason)
+    case rounds(Tournament)
 }
 
 // Holds the host's navigation path so screens deep in the flow can jump back
@@ -68,6 +69,8 @@ extension View {
                 CreateTournamentView(editing: tournament)
             case .eventCancelled(let tournament, let reason):
                 EventCancelledView(tournament: tournament, reason: reason)
+            case .rounds(let tournament):
+                HostRoundsView(tournament: tournament)
             }
         }
     }

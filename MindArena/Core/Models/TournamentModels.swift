@@ -42,6 +42,7 @@ struct Tournament: Identifiable, Hashable {
     // Whether the signed-in player has a place.
     var isRegistered: Bool = false
     var hostId: String = ""
+    var quizId: String = ""
 
     var rounds: Int { BracketBuilder.rounds(for: maxPlayers) }
 
@@ -90,6 +91,17 @@ struct BracketMatch: Identifiable, Hashable {
     var playerB: String?
     var winner: String?
     var isBye: Bool = false
+    // Player uids, so a player can find their own match.
+    var playerAId: String?
+    var playerBId: String?
+    // The room the two players meet in, once the host opens it.
+    var roomId: String?
+    var roomCode: String?
+
+    // Position in its round, from 1. Ids look like "r2-3".
+    var slot: Int { Int(id.split(separator: "-").last ?? "") ?? 1 }
+    var isDecided: Bool { winner != nil }
+    var isReady: Bool { playerA != nil && playerB != nil && !isBye }
 
     func involves(_ name: String) -> Bool { playerA == name || playerB == name }
 }
