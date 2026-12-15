@@ -13,8 +13,9 @@ import FirebaseAILogic
 // in Firebase, so nothing secret is in the app or the repo.
 // Every question comes back as a draft and still needs the creator and the admin.
 struct AIQuestionService {
-    // Change here when Firebase moves to a newer model.
-    static let modelName = "gemini-3.8-flash"
+    // Change here when Firebase moves to a newer model. The free tier is sometimes
+    // busy, so if the main model fails we try the lighter one before giving up.
+    static let modelNames = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
 
     // The JSON shape we ask Gemini for, so we never have to parse free text.
     private static let schema = Schema.array(items: .object(properties: [
@@ -33,16 +34,33 @@ struct AIQuestionService {
 
     func generate(_ request: AIRequest, category: CategoryToken?, avoiding existing: [String] = []) async throws -> [QuizQuestion] {
         guard FirebaseApp.app() != nil else { throw AIError.unavailable }
+        let prompt = Self.prompt(for: request, category: category, avoiding: existing)
+        var lastError: Error = AIError.unavailable
+        for name in Self.modelNames {
+            do {
+                return try await ask(name, prompt: prompt, count: request.count)
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError
+    }
+
+    private func ask(_ modelName: String, prompt: String, count: Int) async throws -> [QuizQuestion] {
         let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
-            modelName: Self.modelName,
-            generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: Self.schema)
+            modelName: modelName,
+            // Low thinking keeps it quick, quiz questions don't need deep reasoning.
+            generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: Self.schema,
+                                               thinkingConfig: ThinkingConfig(thinkingLevel: .low)),
+            // Give up after 45s instead of the default 3 minutes so the creator isn't stuck waiting.
+            requestOptions: RequestOptions(timeout: 45)
         )
-        let response = try await model.generateContent(Self.prompt(for: request, category: category, avoiding: existing))
+        let response = try await model.generateContent(prompt)
         guard let data = response.text?.data(using: .utf8) else { throw AIError.unavailable }
         let drafts = try JSONDecoder().decode([Draft].self, from: data)
         let questions = Self.validQuestions(from: drafts)
         guard !questions.isEmpty else { throw AIError.unavailable }
-        return Array(questions.prefix(request.count))
+        return Array(questions.prefix(count))
     }
 
     static func prompt(for request: AIRequest, category: CategoryToken?, avoiding existing: [String]) -> String {
