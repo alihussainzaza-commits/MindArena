@@ -149,6 +149,13 @@ struct FirestoreRoomService: RoomServiceProtocol {
             .updateData(["status": PlayerConnection.removed.rawValue, "isReady": false])
     }
 
+    // Away for more than 45 s. The doc and its points stay for the standings.
+    func markLeft(playerID: String, in room: GameRoom) async {
+        guard isFirebaseReady else { return }
+        try? await rooms.document(room.id).collection("players").document(playerID)
+            .updateData(["status": PlayerConnection.left.rawValue])
+    }
+
     func start(_ room: GameRoom) async {
         guard isFirebaseReady else { return }
         try? await rooms.document(room.id).updateData([
@@ -367,7 +374,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
     private func check(_ room: GameRoom) throws {
         let me = uid ?? ""
         if room.removedIDs.contains(me) { throw RoomJoinError.removed }
-        let alreadyIn = room.players.contains { $0.id == me }
+        // Someone whose 45 s seat ran out can't come back into the same match.
+        let alreadyIn = room.players.contains { $0.id == me && $0.connection != .left }
         switch room.status {
         case .ended:
             throw RoomJoinError.closed
@@ -413,7 +421,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
         for document in documents {
             let data = document.data()
             let status = (data["status"] as? String).flatMap(PlayerConnection.init) ?? .connected
-            guard status != .left else { continue }
+            // Players who left mid-game stay in the list, so their points still count in the standings.
             let answeredIndex = data["answeredIndex"] as? Int ?? -1
             let player = RoomPlayer(
                 id: document.documentID,

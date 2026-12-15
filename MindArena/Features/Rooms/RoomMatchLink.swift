@@ -57,6 +57,14 @@ final class RoomMatchLink {
         return max(ServerClock.now.timeIntervalSince(started), 0)
     }
 
+    // The player left mid-game or their 45 s ran out. If offline, Firestore sends it once back online.
+    func markLeft() {
+        guard isLive else { return }
+        let room = room
+        let playerID = playerID
+        Task { await service.markLeft(playerID: playerID, in: room) }
+    }
+
     // Returns false if the server locked the answer out.
     func submit(choice: Int, isCorrect: Bool, points: Int, secondsTaken: Double) async -> Bool {
         let answer = RoomAnswer(playerID: playerID, questionIndex: room.questionIndex, choice: choice,

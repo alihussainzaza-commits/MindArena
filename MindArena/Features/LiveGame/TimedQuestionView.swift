@@ -27,31 +27,40 @@ struct TimedQuestionView<FinishButton: View>: View {
             case .online:
                 questionScreen
             case .reconnecting(let attempt):
-                ConnectionLostView(model: model, attempt: attempt, onLeave: onLeave)
+                ConnectionLostView(model: model, attempt: attempt, onLeave: leave)
             case .rejoined:
                 RejoinedView(model: model)
             case .expired:
-                ReconnectTimeoutView(score: model.score, onLeave: onLeave)
+                ReconnectTimeoutView(score: model.score, onLeave: leave)
             }
         }
         .navigationBarBackButtonHidden()
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("Simulate connection drop", systemImage: "wifi.slash") {
-                        model.simulateConnectionDrop()
+            // Live rooms use the real connection, so the test menu is only for sample matches.
+            if !model.isHostDriven {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Simulate connection drop", systemImage: "wifi.slash") {
+                            model.simulateConnectionDrop()
+                        }
+                        Button("Simulate long outage", systemImage: "wifi.exclamationmark") {
+                            model.simulateConnectionDrop(long: true)
+                        }
+                    } label: {
+                        Label("Connection options", systemImage: "wifi")
                     }
-                    Button("Simulate long outage", systemImage: "wifi.exclamationmark") {
-                        model.simulateConnectionDrop(long: true)
-                    }
-                } label: {
-                    Label("Connection options", systemImage: "wifi")
+                    .disabled(model.connection != .online)
                 }
-                .disabled(model.connection != .online)
             }
         }
         .task { await model.load() }
         .task { await model.run() }
+        .onDisappear { model.stopPresence() }
+    }
+
+    private func leave() {
+        model.leave()
+        onLeave()
     }
 
     private var questionScreen: some View {

@@ -27,6 +27,8 @@ protocol RoomServiceProtocol: Sendable {
     func setReady(_ isReady: Bool, playerID: String, in room: GameRoom) async
     func leave(_ room: GameRoom, playerID: String) async
     func remove(playerID: String, from room: GameRoom) async
+    // The player was away for more than 45 s. Their points stay in the standings.
+    func markLeft(playerID: String, in room: GameRoom) async
     func start(_ room: GameRoom) async
     func close(_ room: GameRoom) async
     func listen(to room: GameRoom, onChange: @escaping (GameRoom) -> Void) -> RoomListener
@@ -122,6 +124,7 @@ struct MockRoomService: RoomServiceProtocol {
     func setReady(_ isReady: Bool, playerID: String, in room: GameRoom) async {}
     func leave(_ room: GameRoom, playerID: String) async {}
     func remove(playerID: String, from room: GameRoom) async {}
+    func markLeft(playerID: String, in room: GameRoom) async {}
     func start(_ room: GameRoom) async {}
     func close(_ room: GameRoom) async {}
 
