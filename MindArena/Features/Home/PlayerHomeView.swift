@@ -13,6 +13,7 @@ enum HomeRoute: Hashable {
     case category(Category)
     case difficulty(Category)
     case levelsInfo
+    case miniGame(MiniGameKind, Difficulty)
     case placeholder(title: String)
 }
 
@@ -189,6 +190,12 @@ struct PlayerHomeView: View {
             ChallengeDifficultyView(category: category)
         case .levelsInfo:
             LevelsInfoView()
+        case .miniGame(let kind, let difficulty):
+            switch kind {
+            case .memory: MemoryGameView(difficulty: difficulty)
+            case .language: LanguageGameView(difficulty: difficulty)
+            case .creativity: CreativityGameView(difficulty: difficulty)
+            }
         case .placeholder(let title):
             SectionPlaceholder(role: .player, title: title)
         }

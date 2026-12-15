@@ -30,7 +30,8 @@ struct ChallengeDifficultyView: View {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
                 ScreenHeader(contextLabel: "Category · \(category.name)",
                              title: "Choose a difficulty",
-                             subtitle: "A quiz is 10 questions at 20s each by default.")
+                             subtitle: miniGame == nil ? "A quiz is 10 questions at 20s each by default."
+                                                       : "Practice mini-game · \(XPEngine.miniGameComplete)–\(XPEngine.miniGamePerfect) XP")
 
                 VStack(spacing: MASpacing.sm) {
                     ForEach(Difficulty.allCases) { difficulty in
@@ -48,7 +49,7 @@ struct ChallengeDifficultyView: View {
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
 
-                NavigationLink(value: HomeRoute.placeholder(title: "\(category.name) · \(selected.title)")) {
+                NavigationLink(value: startRoute) {
                     Text("Start challenge")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
@@ -69,8 +70,27 @@ struct ChallengeDifficultyView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    // Memory, Language and Creativity open their mini-game instead of a quiz.
+    private var miniGame: MiniGameKind? { MiniGameKind(category: category.token) }
+
+    private var startRoute: HomeRoute {
+        if let miniGame { return .miniGame(miniGame, selected) }
+        return .placeholder(title: "\(category.name) · \(selected.title)")
+    }
+
+    // Shows what the difficulty changes in this game.
     private func subtitle(for difficulty: Difficulty) -> String {
-        "\(difficulty.blurb) · \(difficulty.basePoints) base points"
+        switch miniGame {
+        case .memory: "\(difficulty.blurb) · \(MemoryBoard.pairs(for: difficulty)) pairs"
+        case .language: "\(difficulty.blurb) · \(LanguageSentences.rounds(for: difficulty)) sentences"
+        case .creativity:
+            if let limit = CreativityGameViewModel.timeLimit(for: difficulty) {
+                "\(difficulty.blurb) · \(limit)s for 3 ideas"
+            } else {
+                "\(difficulty.blurb) · no timer"
+            }
+        default: "\(difficulty.blurb) · \(difficulty.basePoints) base points"
+        }
     }
 
     private func icon(for difficulty: Difficulty) -> String {
@@ -111,10 +131,10 @@ struct LevelsInfoView: View {
                 }
 
                 groupCard("How you earn XP") {
-                    bullet("Multiplayer match", "15 XP per correct answer plus a placement bonus (1st 80 · 2nd 60 · 3rd 40 · 4th+ 20).")
-                    bullet("Bot practice", "5 XP per correct answer plus 20. Practice XP is kept separate from rankings.")
-                    bullet("Mini-games", "40 XP for finishing, or 60 for a perfect run.")
-                    bullet("Tournament champion", "A 500 XP bonus and the Campus Champion badge.")
+                    bullet("Multiplayer match", "\(XPEngine.perCorrectMultiplayer) XP per correct answer plus a placement bonus (\(placementText)).")
+                    bullet("Bot practice", "\(XPEngine.perCorrectPractice) XP per correct answer plus \(XPEngine.practiceBase). Practice XP is kept separate from rankings.")
+                    bullet("Mini-games", "\(XPEngine.miniGameComplete) XP for finishing, or \(XPEngine.miniGamePerfect) for a perfect run.")
+                    bullet("Tournament champion", "A \(XPEngine.championBonus) XP bonus and the Campus Champion badge.")
                 }
 
                 groupCard("Levels") {
@@ -141,6 +161,13 @@ struct LevelsInfoView: View {
         .maScreenBackground()
         .navigationTitle("Levels & XP")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    // e.g. "1st 80 · 2nd 60 · 3rd 40 · 4th+ 20"
+    private var placementText: String {
+        let places = ["1st", "2nd", "3rd"]
+        let top = zip(places, XPEngine.placementBonuses).map { "\($0) \($1)" }
+        return (top + ["4th+ \(XPEngine.otherPlacementBonus)"]).joined(separator: " · ")
     }
 
     // A titled card with a list of points inside.
