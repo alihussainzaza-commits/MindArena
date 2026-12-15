@@ -69,6 +69,8 @@ struct LoginView: View {
         }
         .maScreenBackground()
         .navigationTitle("Login")
+        // An error from another screen shouldn't show up here.
+        .onAppear { session.authErrorMessage = nil }
         .navigationBarTitleDisplayMode(.inline)
     }
 
