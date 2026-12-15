@@ -294,6 +294,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
                 return player
             }
             updated.removedIDs = latest.room.removedIDs
+            updated.removedPlayers = latest.room.removedPlayers
             latest.room = updated
             onChange(updated)
         }
@@ -358,17 +359,13 @@ struct FirestoreRoomService: RoomServiceProtocol {
 
     private static func apply(_ documents: [QueryDocumentSnapshot], to room: inout GameRoom) {
         var players: [RoomPlayer] = []
-        var removed: Set<String> = []
+        var removedPlayers: [RoomPlayer] = []
         for document in documents {
             let data = document.data()
             let status = (data["status"] as? String).flatMap(PlayerConnection.init) ?? .connected
-            if status == .removed {
-                removed.insert(document.documentID)
-                continue
-            }
             guard status != .left else { continue }
             let answeredIndex = data["answeredIndex"] as? Int ?? -1
-            players.append(RoomPlayer(
+            let player = RoomPlayer(
                 id: document.documentID,
                 nickname: data["nickname"] as? String ?? "Player",
                 level: data["level"] as? Int ?? 1,
@@ -378,10 +375,17 @@ struct FirestoreRoomService: RoomServiceProtocol {
                 connection: status,
                 hasAnswered: answeredIndex == room.questionIndex,
                 answeredIndex: answeredIndex
-            ))
+            )
+            // Removed players are kept apart so they don't take a seat.
+            if status == .removed {
+                removedPlayers.append(player)
+            } else {
+                players.append(player)
+            }
         }
         room.players = players
-        room.removedIDs = removed
+        room.removedPlayers = removedPlayers
+        room.removedIDs = Set(removedPlayers.map(\.id))
     }
 
     static func decodeRoom(_ data: [String: Any], id: String) -> GameRoom? {

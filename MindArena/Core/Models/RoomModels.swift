@@ -145,6 +145,8 @@ struct GameRoom: Identifiable, Hashable {
     var startMode: StartMode = .hostStarts
     // Players the host removed. They can't join this room again.
     var removedIDs: Set<String> = []
+    // Kept so their points still show in the final standings.
+    var removedPlayers: [RoomPlayer] = []
     var quizId: String = ""
     // Set by the host each time a question is shown, so everyone's timer matches.
     var questionStartedAt: Date?
