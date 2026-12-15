@@ -111,10 +111,10 @@ struct LevelsInfoView: View {
                 }
 
                 groupCard("How you earn XP") {
-                    bullet("Multiplayer match", "15 XP per correct answer plus a placement bonus (1st 80 · 2nd 60 · 3rd 40 · 4th+ 20).")
-                    bullet("Bot practice", "5 XP per correct answer plus 20. Practice XP is kept separate from rankings.")
-                    bullet("Mini-games", "40 XP for finishing, or 60 for a perfect run.")
-                    bullet("Tournament champion", "A 500 XP bonus and the Campus Champion badge.")
+                    bullet("Multiplayer match", "\(XPEngine.perCorrectMultiplayer) XP per correct answer plus a placement bonus (\(placementText)).")
+                    bullet("Bot practice", "\(XPEngine.perCorrectPractice) XP per correct answer plus \(XPEngine.practiceBase). Practice XP is kept separate from rankings.")
+                    bullet("Mini-games", "\(XPEngine.miniGameComplete) XP for finishing, or \(XPEngine.miniGamePerfect) for a perfect run.")
+                    bullet("Tournament champion", "A \(XPEngine.championBonus) XP bonus and the Campus Champion badge.")
                 }
 
                 groupCard("Levels") {
@@ -141,6 +141,13 @@ struct LevelsInfoView: View {
         .maScreenBackground()
         .navigationTitle("Levels & XP")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    // e.g. "1st 80 · 2nd 60 · 3rd 40 · 4th+ 20"
+    private var placementText: String {
+        let places = ["1st", "2nd", "3rd"]
+        let top = zip(places, XPEngine.placementBonuses).map { "\($0) \($1)" }
+        return (top + ["4th+ \(XPEngine.otherPlacementBonus)"]).joined(separator: " · ")
     }
 
     // A titled card with a list of points inside.
