@@ -36,7 +36,8 @@ protocol RoomServiceProtocol: Sendable {
     func showQuestion(_ index: Int, in room: GameRoom) async
     func pause(_ room: GameRoom) async
     func resume(_ room: GameRoom) async
-    func submit(_ answer: RoomAnswer, in room: GameRoom) async
+    // False when the server refused it: too late, or already answered.
+    func submit(_ answer: RoomAnswer, in room: GameRoom) async -> Bool
 }
 
 // Returned by listen(to:). Call stop() when the screen is done with the room.
@@ -135,5 +136,5 @@ struct MockRoomService: RoomServiceProtocol {
     func showQuestion(_ index: Int, in room: GameRoom) async {}
     func pause(_ room: GameRoom) async {}
     func resume(_ room: GameRoom) async {}
-    func submit(_ answer: RoomAnswer, in room: GameRoom) async {}
+    func submit(_ answer: RoomAnswer, in room: GameRoom) async -> Bool { true }
 }

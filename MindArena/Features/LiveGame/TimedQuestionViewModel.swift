@@ -22,6 +22,8 @@ final class TimedQuestionViewModel {
     private(set) var correctCount = 0
     private(set) var othersAnswered = 0
     private(set) var isFinished = false
+    // True when the server refused the answer because time had run out.
+    private(set) var answerWasLate = false
 
     // Connection
     private(set) var connection: ConnectionPhase = .online
@@ -116,6 +118,7 @@ final class TimedQuestionViewModel {
             index = link.questionIndex
             phase = .choosing
             selected = nil
+            answerWasLate = false
         }
         timeLeft = link.timeLeft
         othersAnswered = link.othersAnswered
@@ -133,15 +136,36 @@ final class TimedQuestionViewModel {
 
     func submit() {
         guard phase == .choosing, !isPaused, let choice = selected, let question else { return }
+        // Once the timer hits 0 the answers are locked, even if the screen hasn't caught up yet.
+        if isHostDriven, let link, link.timeLeft == 0 {
+            phase = .timedOut
+            selected = nil
+            return
+        }
         let isCorrect = choice == question.correctIndex
-        let secondsTaken = Double(timerSeconds - timeLeft)
+        // Live rooms measure from the server's start time, so it's fair on every phone.
+        let secondsTaken = isHostDriven ? (link?.secondsSinceStart ?? 0) : Double(timerSeconds - timeLeft)
         let points = ScoringEngine.points(difficulty: question.difficulty,
                                           isCorrect: isCorrect,
                                           secondsTaken: secondsTaken)
         score += points
         if isCorrect { correctCount += 1 }
+        // Locked straight away, so the player can't change or send it twice.
         phase = .locked(choice: choice, points: points)
-        link?.submit(choice: choice, isCorrect: isCorrect, points: points, secondsTaken: secondsTaken)
+        guard let link else { return }
+        let lockedIndex = index
+        Task {
+            let accepted = await link.submit(choice: choice, isCorrect: isCorrect,
+                                             points: points, secondsTaken: secondsTaken)
+            guard !accepted else { return }
+            // The server said it was too late, so take the points back.
+            score -= points
+            if isCorrect { correctCount -= 1 }
+            if index == lockedIndex {
+                answerWasLate = true
+                phase = .timedOut
+            }
+        }
     }
 
     func nextQuestion() {

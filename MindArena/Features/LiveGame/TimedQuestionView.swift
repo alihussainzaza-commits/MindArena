@@ -117,7 +117,9 @@ struct TimedQuestionView<FinishButton: View>: View {
                     Label("Time's up", systemImage: "clock.badge.xmark")
                         .font(MAFont.section)
                         .foregroundStyle(Color.ma.textWarning)
-                    Text("No answer was submitted, so this question scores 0. Correct answer: \(question.correctLetter).")
+                    Text(model.answerWasLate
+                         ? "Your answer reached the server after time ran out, so it was locked out and scores 0. Correct answer: \(question.correctLetter)."
+                         : "No answer was submitted, so this question scores 0. Correct answer: \(question.correctLetter).")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 }

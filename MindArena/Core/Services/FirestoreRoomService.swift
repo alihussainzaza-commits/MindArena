@@ -225,8 +225,9 @@ struct FirestoreRoomService: RoomServiceProtocol {
     }
 
     // Saves the answer and adds the points to the player's score in one go.
-    func submit(_ answer: RoomAnswer, in room: GameRoom) async {
-        guard isFirebaseReady else { return }
+    // The rules refuse late or second answers, and then the score isn't added either.
+    func submit(_ answer: RoomAnswer, in room: GameRoom) async -> Bool {
+        guard isFirebaseReady else { return true }
         let roomRef = rooms.document(room.id)
         let batch = db.batch()
         batch.setData([
@@ -243,7 +244,12 @@ struct FirestoreRoomService: RoomServiceProtocol {
             "correctCount": FieldValue.increment(Int64(answer.isCorrect ? 1 : 0)),
             "answeredIndex": answer.questionIndex
         ], forDocument: roomRef.collection("players").document(answer.playerID))
-        try? await batch.commit()
+        do {
+            try await batch.commit()
+            return true
+        } catch {
+            return false
+        }
     }
 
     func hostDashboard() async -> HostDashboard {

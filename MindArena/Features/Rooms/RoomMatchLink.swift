@@ -51,10 +51,16 @@ final class RoomMatchLink {
         await service.questions(for: room)
     }
 
-    func submit(choice: Int, isCorrect: Bool, points: Int, secondsTaken: Double) {
+    // Seconds since the current question started, on the server's clock.
+    var secondsSinceStart: Double {
+        guard let started = room.questionStartedAt else { return 0 }
+        return max(ServerClock.now.timeIntervalSince(started), 0)
+    }
+
+    // Returns false if the server locked the answer out.
+    func submit(choice: Int, isCorrect: Bool, points: Int, secondsTaken: Double) async -> Bool {
         let answer = RoomAnswer(playerID: playerID, questionIndex: room.questionIndex, choice: choice,
                                 isCorrect: isCorrect, points: points, secondsTaken: secondsTaken)
-        let room = room
-        Task { await service.submit(answer, in: room) }
+        return await service.submit(answer, in: room)
     }
 }
