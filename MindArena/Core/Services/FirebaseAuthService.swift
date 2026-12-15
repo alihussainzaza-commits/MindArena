@@ -18,18 +18,26 @@ final class FirebaseAuthService: AuthServiceProtocol {
     // MARK: Sign in / sign up
 
     func signIn(email: String, password: String) async throws -> AppUser {
+        let email = Self.cleanEmail(email)
+        let uid: String
         do {
-            let result = try await Auth.auth().signIn(withEmail: email, password: password)
-            return try await loadProfile(uid: result.user.uid, fallbackEmail: email)
-        } catch let error as AuthError {
-            throw error
+            uid = try await Auth.auth().signIn(withEmail: email, password: password).user.uid
         } catch {
             throw Self.map(error)
+        }
+        // The login worked, so a problem here is with the profile, not the password.
+        do {
+            return try await loadProfile(uid: uid, fallbackEmail: email)
+        } catch {
+            print("Profile load failed for \(uid): \(error)")
+            try? Auth.auth().signOut()
+            throw AuthError.other("You're signed in but your profile couldn't load: \(error.localizedDescription)")
         }
     }
 
     func signUp(displayName: String, email: String, password: String, role: UserRole) async throws -> AppUser {
         let name = displayName.trimmingCharacters(in: .whitespaces)
+        let email = Self.cleanEmail(email)
         guard (2...30).contains(name.count) else { throw AuthError.invalidDisplayName }
         guard password.count >= 8 else { throw AuthError.weakPassword }
 
@@ -90,7 +98,7 @@ final class FirebaseAuthService: AuthServiceProtocol {
 
     func sendPasswordReset(email: String) async throws {
         // Errors are ignored so the screen looks the same for unknown emails.
-        try? await Auth.auth().sendPasswordReset(withEmail: email)
+        try? await Auth.auth().sendPasswordReset(withEmail: Self.cleanEmail(email))
     }
 
     func requestRole(_ role: UserRole, for user: AppUser) async throws -> AppUser {
@@ -159,14 +167,14 @@ final class FirebaseAuthService: AuthServiceProtocol {
             throw AuthError.invalidCredentials
         }
         do {
-            let credential = EmailAuthProvider.credential(withEmail: email, password: password)
+            let credential = EmailAuthProvider.credential(withEmail: Self.cleanEmail(email), password: password)
             try await current.link(with: credential)
         } catch {
             throw Self.map(error)
         }
         try await db.collection("users").document(current.uid).updateData([
             "displayName": name,
-            "email": email,
+            "email": Self.cleanEmail(email),
             "role": UserRole.player.rawValue,
             "isGuest": false
         ])
@@ -225,13 +233,27 @@ final class FirebaseAuthService: AuthServiceProtocol {
         return user
     }
 
+    // The Arabic keyboard adds a hidden direction mark to the email, so the
+    // same email could be saved two different ways. Remove those and spaces.
+    static func cleanEmail(_ email: String) -> String {
+        let scalars = email.unicodeScalars.filter { $0.properties.generalCategory != .format }
+        return String(String.UnicodeScalarView(scalars))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+    }
+
     // Turns Firebase errors into the messages our screens already use.
     private static func map(_ error: Error) -> AuthError {
-        let code = AuthErrorCode(rawValue: (error as NSError).code)
-        switch code {
+        let nsError = error as NSError
+        print("Firebase auth error \(nsError.code): \(nsError.localizedDescription)")
+        switch AuthErrorCode(rawValue: nsError.code) {
         case .emailAlreadyInUse: return .duplicateEmail
         case .weakPassword: return .weakPassword
-        default: return .invalidCredentials
+        case .wrongPassword, .invalidCredential, .userNotFound, .invalidEmail: return .invalidCredentials
+        case .networkError: return .other("No connection to the server. Check your internet and try again.")
+        case .tooManyRequests: return .other("Too many tries. Wait a minute and try again.")
+        case .userDisabled: return .other("This account has been disabled.")
+        default: return .other(nsError.localizedDescription)
         }
     }
 

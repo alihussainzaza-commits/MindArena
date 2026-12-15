@@ -18,6 +18,8 @@ enum AuthError: LocalizedError {
     case roomStarted
     case roomClosed
     case wrongPassword
+    // Anything else Firebase sends back, shown as it is so we can see what went wrong.
+    case other(String)
 
     var errorDescription: String? {
         switch self {
@@ -30,6 +32,7 @@ enum AuthError: LocalizedError {
         case .roomStarted: "That game has already started."
         case .roomClosed: "That room is closed. Ask the host for a new code."
         case .wrongPassword: "That password isn't right. Try again."
+        case .other(let message): message
         }
     }
 }

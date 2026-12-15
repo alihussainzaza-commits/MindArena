@@ -65,6 +65,7 @@ struct MATextField: View {
         .keyboardType(keyboard)
         .textContentType(textContentType)
         .autocorrectionDisabled(isSecure || keyboard == .emailAddress)
-        .textInputAutocapitalization(keyboard == .emailAddress ? .never : .sentences)
+        // Passwords must stay exactly as typed, even when shown, or the first letter gets capitalised.
+        .textInputAutocapitalization(isSecure || keyboard == .emailAddress ? .never : .sentences)
     }
 }
