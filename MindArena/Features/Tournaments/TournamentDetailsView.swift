@@ -61,10 +61,21 @@ struct TournamentRegistrationView: View {
         _model = State(initialValue: TournamentDetailViewModel(tournament: tournament))
     }
 
+    // After registering, the details replace this screen in place. Pushing them with
+    // navigationDestination(item:) put the match lobby underneath, so "Join next match
+    // lobby" looked like it did nothing.
     var body: some View {
+        if let registered {
+            TournamentDetailsView(tournament: registered)
+        } else {
+            registrationScreen
+        }
+    }
+
+    private var registrationScreen: some View {
         @Bindable var model = model
         let tournament = model.tournament
-        RoomScreen(navigationTitle: tournament.name) {
+        return RoomScreen(navigationTitle: tournament.name) {
             ScreenHeader(contextLabel: "Player · \(tournament.name)",
                          title: "Your next big challenge",
                          subtitle: "\(tournament.categoryName) · Hosted by \(tournament.hostName)")
@@ -105,9 +116,6 @@ struct TournamentRegistrationView: View {
                 }
                 SecondaryButton("Back to tournaments", icon: "chevron.left") { dismiss() }
             }
-        }
-        .navigationDestination(item: $registered) { tournament in
-            TournamentDetailsView(tournament: tournament)
         }
         .alert("Couldn't register", isPresented: Binding(
             get: { model.errorMessage != nil },
