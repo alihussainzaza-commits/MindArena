@@ -30,7 +30,8 @@ struct ChallengeDifficultyView: View {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
                 ScreenHeader(contextLabel: "Category · \(category.name)",
                              title: "Choose a difficulty",
-                             subtitle: "A quiz is 10 questions at 20s each by default.")
+                             subtitle: miniGame == nil ? "A quiz is 10 questions at 20s each by default."
+                                                       : "Practice mini-game · \(XPEngine.miniGameComplete)–\(XPEngine.miniGamePerfect) XP")
 
                 VStack(spacing: MASpacing.sm) {
                     ForEach(Difficulty.allCases) { difficulty in
@@ -48,7 +49,7 @@ struct ChallengeDifficultyView: View {
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
 
-                NavigationLink(value: HomeRoute.placeholder(title: "\(category.name) · \(selected.title)")) {
+                NavigationLink(value: startRoute) {
                     Text("Start challenge")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
@@ -69,8 +70,20 @@ struct ChallengeDifficultyView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    // Memory, Language and Creativity open their mini-game instead of a quiz.
+    private var miniGame: MiniGameKind? { MiniGameKind(category: category.token) }
+
+    private var startRoute: HomeRoute {
+        if let miniGame { return .miniGame(miniGame, selected) }
+        return .placeholder(title: "\(category.name) · \(selected.title)")
+    }
+
+    // Shows what the difficulty changes in this game.
     private func subtitle(for difficulty: Difficulty) -> String {
-        "\(difficulty.blurb) · \(difficulty.basePoints) base points"
+        switch miniGame {
+        case .memory: "\(difficulty.blurb) · \(MemoryBoard.pairs(for: difficulty)) pairs"
+        default: "\(difficulty.blurb) · \(difficulty.basePoints) base points"
+        }
     }
 
     private func icon(for difficulty: Difficulty) -> String {
