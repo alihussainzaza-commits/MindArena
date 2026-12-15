@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		540EB34230D1545300FB0CA1 /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = 540EB34130D1545300FB0CA1 /* FirebaseAILogic */; };
 		D49791E630C17BE600DC0059 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = D49791E530C17BE600DC0059 /* FirebaseAnalytics */; };
 		D49791E830C17BE600DC0059 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = D49791E730C17BE600DC0059 /* FirebaseAuth */; };
 		D49791EA30C17BE600DC0059 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = D49791E930C17BE600DC0059 /* FirebaseCore */; };
@@ -46,6 +47,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				540EB34230D1545300FB0CA1 /* FirebaseAILogic in Frameworks */,
 				D49791EE30C17BE600DC0059 /* FirebaseDatabase in Frameworks */,
 				D49791E630C17BE600DC0059 /* FirebaseAnalytics in Frameworks */,
 				D49791F230C17BE600DC0059 /* FirebaseMessaging in Frameworks */,
@@ -59,10 +61,18 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		540EB34030D1545300FB0CA1 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		D49791C030C16EA500DC0059 = {
 			isa = PBXGroup;
 			children = (
 				D49791CB30C16EA500DC0059 /* MindArena */,
+				540EB34030D1545300FB0CA1 /* Frameworks */,
 				D49791CA30C16EA500DC0059 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -102,6 +112,7 @@
 				D49791ED30C17BE600DC0059 /* FirebaseDatabase */,
 				D49791EF30C17BE600DC0059 /* FirebaseFirestore */,
 				D49791F130C17BE600DC0059 /* FirebaseMessaging */,
+				540EB34130D1545300FB0CA1 /* FirebaseAILogic */,
 			);
 			productName = MindArena;
 			productReference = D49791C930C16EA500DC0059 /* MindArena.app */;
@@ -381,6 +392,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		540EB34130D1545300FB0CA1 /* FirebaseAILogic */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D49791E430C17BE600DC0059 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAILogic;
+		};
 		D49791E530C17BE600DC0059 /* FirebaseAnalytics */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D49791E430C17BE600DC0059 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;

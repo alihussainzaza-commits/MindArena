@@ -116,6 +116,10 @@ struct AIRequest: Hashable {
     var topic = ""
     var difficulty: Difficulty = .medium
     var count = 5
+    // Taken from the quiz, so the questions match its category.
+    var category: CategoryToken?
+    // Questions the AI shouldn't repeat, used when regenerating.
+    var avoid: [String] = []
 
     static let counts = [3, 5, 8, 10]
 
