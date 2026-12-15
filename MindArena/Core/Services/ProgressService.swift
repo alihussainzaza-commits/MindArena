@@ -14,6 +14,13 @@ protocol ProgressServiceProtocol: Sendable {
     func weekSummary() async -> WeekSummary
     // Saves a finished bot match so it shows in the practice history.
     func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async
+    // Saves a finished multiplayer or tournament match for the player.
+    // Returns the badges it unlocked so the results screen can show them,
+    // or nil if it wasn't saved (e.g. already saved before).
+    func saveRoomMatch(_ result: MatchResult, room: GameRoom) async -> [BadgeUnlock]?
+    // Gives the champion reward for any tournament the player won. Returns the xp added.
+    @discardableResult
+    func claimChampionRewards() async -> Int
 }
 
 // MARK: - Test version
@@ -39,4 +46,8 @@ final class MockProgressService: ProgressServiceProtocol {
                                     points: result.playerScore, correct: result.correct,
                                     total: result.total, xp: result.xpEarned, date: .now))
     }
+
+    func saveRoomMatch(_ result: MatchResult, room: GameRoom) async -> [BadgeUnlock]? { nil }
+
+    func claimChampionRewards() async -> Int { 0 }
 }

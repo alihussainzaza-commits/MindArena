@@ -199,7 +199,10 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         settings.visibility = .private
         settings.timerSeconds = tournament.timerSeconds
         settings.shuffleAnswers = tournament.shuffleAnswers
-        let room = try await FirestoreRoomService().createRoom(settings, hostName: tournament.hostName)
+        var room = try await FirestoreRoomService().createRoom(settings, hostName: tournament.hostName)
+        // Lets the players' phones save this match as a tournament game.
+        try await db.collection("rooms").document(room.id).updateData(["tournamentId": tournament.id])
+        room.tournamentId = tournament.id
         try await matchesRef(tournament.id).document(match.id)
             .updateData(["roomId": room.id, "roomCode": room.code])
         return room
@@ -234,10 +237,17 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         try? await roomRef.updateData(["status": RoomStatus.ended.rawValue])
 
         if let champion = BracketBuilder.champion(matches) {
+            // The champion's own phone picks up the reward using championId.
+            let final = matches.filter { $0.round == matches.map(\.round).max() }.first
+            let championId = final?.winner == final?.playerA ? final?.playerAId : final?.playerBId
             try? await events.document(tournament.id).updateData([
                 "status": TournamentStatus.completed.rawValue,
-                "champion": champion
+                "champion": champion,
+                "championId": championId ?? ""
             ])
+            await NotificationSender.send(to: championId ?? "", icon: "crown.fill",
+                                          title: "You won \(tournament.name)!",
+                                          body: "Open Progress to collect your \(XPEngine.championBonus) XP and Campus Champion badge.")
         }
         return matches
     }

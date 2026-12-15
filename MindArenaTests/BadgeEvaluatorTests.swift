@@ -1,0 +1,157 @@
+//
+//  BadgeEvaluatorTests.swift
+//  MindArenaTests
+//
+//  Created by Mohamed Naeem on 15/12/2026.
+//
+
+import Foundation
+import Testing
+@testable import MindArena
+
+@MainActor
+struct BadgeEvaluatorTests {
+    private func win(_ category: CategoryToken = .reasoning) -> GameEvent {
+        GameEvent(mode: .multiplayer, category: category, correct: 7, total: 10, placement: 1)
+    }
+
+    private func loss() -> GameEvent {
+        GameEvent(mode: .multiplayer, category: .reasoning, correct: 3, total: 10, placement: 3)
+    }
+
+    // Runs a list of games one after another.
+    private func play(_ events: [GameEvent]) -> BadgeState {
+        events.reduce(BadgeState()) { BadgeEvaluator.apply($1, to: $0).state }
+    }
+
+    // MARK: Wins
+
+    @Test func firstWinUnlocksOnce() {
+        let first = BadgeEvaluator.apply(win(), to: BadgeState())
+        #expect(first.unlocked.contains(BadgeUnlock(badge: .firstWin, tier: .bronze)))
+        let second = BadgeEvaluator.apply(win(), to: first.state)
+        #expect(!second.unlocked.contains { $0.badge == .firstWin })
+    }
+
+    @Test func practiceWinsDoNotCountAsWins() {
+        let bot = GameEvent(mode: .bot, category: .reasoning, correct: 8, total: 10, placement: 1)
+        let state = BadgeEvaluator.apply(bot, to: BadgeState()).state
+        #expect(state.count(.firstWin) == 0)
+        #expect(state.count(.curiousMind) == 1)
+    }
+
+    @Test func onARollKeepsTheBestStreak() {
+        let state = play([win(), win(), win(), loss(), win()])
+        #expect(state.winStreak == 1)
+        #expect(state.count(.onARoll) == 3)
+        #expect(BadgeEvaluator.tier(for: .onARoll, count: state.count(.onARoll)) == .bronze)
+    }
+
+    @Test func comebackNeedsAWinFromBehind() {
+        var behind = loss()
+        behind.wasBehindAtHalf = true
+        #expect(BadgeEvaluator.apply(behind, to: BadgeState()).state.count(.comeback) == 0)
+        var turned = win()
+        turned.wasBehindAtHalf = true
+        #expect(BadgeEvaluator.apply(turned, to: BadgeState()).state.count(.comeback) == 1)
+    }
+
+    // MARK: Other badges
+
+    @Test func perfectRoundOnlyForQuizGames() {
+        let perfect = GameEvent(mode: .bot, category: .reasoning, correct: 10, total: 10)
+        #expect(BadgeEvaluator.apply(perfect, to: BadgeState()).state.count(.perfectRound) == 1)
+        let memory = GameEvent(mode: .memory, category: .memory, correct: 6, total: 6, isPerfect: true)
+        let state = BadgeEvaluator.apply(memory, to: BadgeState()).state
+        #expect(state.count(.perfectRound) == 0)
+        #expect(state.count(.memoryMaster) == 1)
+    }
+
+    @Test func logicExpertNeedsHardReasoning() {
+        var event = GameEvent(mode: .bot, category: .reasoning, correct: 6, total: 10)
+        event.finalDifficulty = .medium
+        #expect(BadgeEvaluator.apply(event, to: BadgeState()).state.count(.logicExpert) == 0)
+        event.finalDifficulty = .hard
+        #expect(BadgeEvaluator.apply(event, to: BadgeState()).state.count(.logicExpert) == 1)
+    }
+
+    @Test func quickAnswersAddUp() {
+        var event = win()
+        event.quickCorrect = 3
+        let state = play([event, event])
+        #expect(state.count(.quickThinker) == 6)
+    }
+
+    @Test func explorerCountsDifferentCategories() {
+        let state = play([win(.reasoning), win(.reasoning), win(.language), win(.memory)])
+        #expect(state.count(.explorer) == 3)
+        let all = play([.reasoning, .memory, .creativity, .language, .general].map { win($0) })
+        #expect(all.count(.explorer) == 5)
+    }
+
+    @Test func championGetsCampusChampion() {
+        var event = GameEvent(mode: .tournament, category: .reasoning, correct: 9, total: 10, placement: 1)
+        event.isChampion = true
+        let result = BadgeEvaluator.apply(event, to: BadgeState())
+        #expect(result.unlocked.contains(BadgeUnlock(badge: .campusChampion, tier: .bronze)))
+    }
+
+    @Test func championRewardKeepsTheStreak() {
+        var reward = GameEvent(mode: .tournament, category: .reasoning, correct: 0, total: 0)
+        reward.isChampion = true
+        let state = play([win(), win(), reward])
+        #expect(state.winStreak == 2)
+        #expect(state.count(.firstWin) == 2)
+        #expect(state.count(.campusChampion) == 1)
+    }
+
+    // MARK: Tiers
+
+    @Test func tiersNeedThreeAndFiveTimesTheTarget() {
+        #expect(BadgeEvaluator.tier(for: .tenWins, count: 9) == nil)
+        #expect(BadgeEvaluator.tier(for: .tenWins, count: 10) == .bronze)
+        #expect(BadgeEvaluator.tier(for: .tenWins, count: 30) == .silver)
+        #expect(BadgeEvaluator.tier(for: .tenWins, count: 55) == .gold)
+        #expect(BadgeEvaluator.tier(for: .explorer, count: 5) == .bronze)
+    }
+
+    @Test func reachingSilverIsReportedAsNew() {
+        let start = BadgeState(counts: [.firstWin: 2])
+        let result = BadgeEvaluator.apply(win(), to: start)
+        #expect(result.unlocked.contains(BadgeUnlock(badge: .firstWin, tier: .silver)))
+    }
+
+    // MARK: Weekly challenge and prestige
+
+    private func entry(_ category: CategoryToken, correct: Int, date: Date = .now) -> HistoryEntry {
+        HistoryEntry(id: UUID().uuidString, title: "Game", mode: .bot, category: category,
+                     placement: "Practice", points: 0, correct: correct, total: 10, xp: 0, date: date)
+    }
+
+    @Test func weeklyChallengeIsTheSameForTheWholeWeek() {
+        let week = Date.now.weekID
+        let a = BadgeEvaluator.weeklyChallenge(weekID: week, history: [])
+        let b = BadgeEvaluator.weeklyChallenge(weekID: week, history: [])
+        #expect(a.title == b.title)
+        #expect(a.progress == 0)
+    }
+
+    @Test func weeklyChallengeOnlyCountsThisWeek() {
+        let week = Date.now.weekID
+        let old = Date.now.addingTimeInterval(-14 * 24 * 3600)
+        let history = (0..<5).map { _ in entry(.reasoning, correct: 10) }
+            + [entry(.language, correct: 10, date: old)]
+        let challenge = BadgeEvaluator.weeklyChallenge(weekID: week, history: history)
+        #expect(challenge.progress <= challenge.target)
+        // Five games and 50 correct this week, but only one category.
+        #expect(challenge.isComplete == !challenge.title.contains("categories"))
+    }
+
+    @Test func prestigeStartsAfterTheTopLevel() {
+        let top = LevelSystem.thresholds.last ?? 0
+        #expect(BadgeEvaluator.prestige(totalXP: top) == 0)
+        #expect(BadgeEvaluator.prestige(totalXP: top + 4999) == 0)
+        #expect(BadgeEvaluator.prestige(totalXP: top + 5000) == 1)
+        #expect(BadgeEvaluator.prestige(totalXP: top + 12000) == 2)
+    }
+}

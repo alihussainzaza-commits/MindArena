@@ -40,7 +40,9 @@ struct BotResultsView: View {
             }
             .accessibilityElement(children: .combine)
 
-            InfoNote(text: "Adaptive insight: you finished on \(result.finalDifficulty.title). Fast, accurate answers raise the next difficulty. Two missed answers lower it. Practice at your own pace.",
+            InfoNote(text: result.insight.isEmpty
+                     ? "Adaptive insight: you finished on \(result.finalDifficulty.title). Fast, accurate answers raise the next difficulty. Two missed answers lower it. Practice at your own pace."
+                     : "Adaptive insight: \(result.insight)",
                      icon: "lightbulb")
 
             VStack(spacing: MASpacing.sm) {

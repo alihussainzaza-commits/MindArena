@@ -42,16 +42,25 @@ final class ProgressViewModel {
 
     var earnedCount: Int { badges.filter(\.isEarned).count }
 
+    // This week's challenge, worked out from the saved history.
+    var challenge: BadgeEvaluator.WeeklyChallenge {
+        BadgeEvaluator.weeklyChallenge(weekID: Date.now.weekID, history: history)
+    }
+
     // The unearned badge the player is closest to.
     var nextBadge: BadgeProgress? {
         badges.filter { !$0.isEarned }
             .max { Double($0.current) / Double($0.target) < Double($1.current) / Double($1.target) }
     }
 
-    func load() async {
+    // Returns any champion xp picked up, so the level card can move straight away.
+    @discardableResult
+    func load() async -> Int {
+        let championXP = await service.claimChampionRewards()
         badges = await service.badges()
         history = await service.history()
         week = await service.weekSummary()
+        return championXP
     }
 }
 
@@ -71,12 +80,19 @@ struct ProgressHomeView: View {
                         .font(MAFont.section)
                         .foregroundStyle(Color.ma.textPrimary)
                     ProgressBarView(value: LevelSystem.progressInLevel(fromTotalXP: user.totalXP))
-                    Text("\(user.totalXP.formatted()) XP · \(LevelSystem.xpToNextLevel(fromTotalXP: user.totalXP).formatted()) XP to Level \(user.level + 1)")
+                    Text(xpText)
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
+                    if prestige > 0 {
+                        Label("Prestige \(prestige)", systemImage: "star.circle.fill")
+                            .font(MAFont.caption.weight(.semibold))
+                            .foregroundStyle(Color.ma.general)
+                    }
                 }
             }
             .accessibilityElement(children: .combine)
+
+            challengeCard
 
             VStack(alignment: .leading, spacing: MASpacing.md) {
                 RoomSectionHeader(title: "Achievement badges")
@@ -124,7 +140,43 @@ struct ProgressHomeView: View {
             }
             .buttonStyle(.plain)
         }
-        .onAppear { Task { await model.load() } }
+        .onAppear {
+            Task { session.addXP(await model.load()) }
+        }
+    }
+
+    private var prestige: Int { BadgeEvaluator.prestige(totalXP: user.totalXP) }
+    private var isTopLevel: Bool { user.level >= LevelSystem.thresholds.count }
+
+    // At the top level the xp goes towards the next prestige star instead.
+    private var xpText: String {
+        guard isTopLevel else {
+            return "\(user.totalXP.formatted()) XP · \(LevelSystem.xpToNextLevel(fromTotalXP: user.totalXP).formatted()) XP to Level \(user.level + 1)"
+        }
+        let top = LevelSystem.thresholds.last ?? 0
+        let next = top + (prestige + 1) * BadgeEvaluator.xpPerPrestige
+        return "\(user.totalXP.formatted()) XP · \((next - user.totalXP).formatted()) XP to Prestige \(prestige + 1)"
+    }
+
+    private var challengeCard: some View {
+        let challenge = model.challenge
+        return VStack(alignment: .leading, spacing: MASpacing.md) {
+            RoomSectionHeader(title: "Weekly challenge")
+            CardView(fill: challenge.isComplete ? Color.ma.bgSelected : Color.ma.bgSurface) {
+                VStack(alignment: .leading, spacing: MASpacing.sm) {
+                    Label(challenge.title, systemImage: challenge.isComplete ? "checkmark.seal.fill" : "flag.checkered")
+                        .font(MAFont.rowTitle)
+                        .foregroundStyle(Color.ma.textPrimary)
+                    ProgressBarView(value: Double(challenge.progress) / Double(challenge.target))
+                    Text(challenge.isComplete
+                         ? "Done! +\(BadgeEvaluator.WeeklyChallenge.rewardXP) XP added. A new challenge starts Monday."
+                         : "\(challenge.progress)/\(challenge.target) · Reward +\(BadgeEvaluator.WeeklyChallenge.rewardXP) XP")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 

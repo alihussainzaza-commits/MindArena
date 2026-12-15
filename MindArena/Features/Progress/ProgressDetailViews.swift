@@ -27,6 +27,9 @@ struct BadgesView: View {
                 ForEach(model.badges) { BadgeCard(progress: $0) }
             }
 
+            InfoNote(text: "Keep going after a badge: 3 times the goal makes it Silver and 5 times makes it Gold.",
+                     icon: "medal")
+
             InfoNote(text: "Badges celebrate progress; they do not unlock competitive advantages. Practice can earn Quick Thinker, Curious Mind, Perfect Round, Memory Master, Logic Expert and Explorer. Win badges require multiplayer.",
                      icon: "info.circle")
         }
@@ -42,7 +45,7 @@ private struct BadgeCard: View {
             HStack {
                 BadgeIcon(progress: progress, size: 44)
                 Spacer()
-                Text(progress.isEarned ? "Earned" : "Locked")
+                Text(statusText)
                     .font(MAFont.contextLabel)
                     .textCase(.uppercase)
                     .foregroundStyle(progress.isEarned ? Color.ma.correct : Color.ma.textMuted)
@@ -54,9 +57,10 @@ private struct BadgeCard: View {
                 .font(MAFont.caption)
                 .foregroundStyle(Color.ma.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
-            if progress.showsProgress {
-                ProgressBarView(value: Double(progress.current) / Double(progress.target))
-                Text("\(progress.current)/\(progress.target)")
+            // Before bronze it counts to the badge, after that to the next tier.
+            if let goal = nextGoal, goal > 1 {
+                ProgressBarView(value: Double(progress.current) / Double(goal))
+                Text("\(progress.current)/\(goal)\(progress.isEarned ? " to \(nextTierName)" : "")")
                     .font(MAFont.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(Color.ma.textMuted)
             }
@@ -70,6 +74,19 @@ private struct BadgeCard: View {
                 .stroke(Color.ma.borderInk, lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
+    }
+
+    private var tier: BadgeTier? { BadgeEvaluator.tier(for: progress.badge, count: progress.current) }
+    private var nextGoal: Int? { BadgeEvaluator.nextTierTarget(for: progress.badge, count: progress.current) }
+
+    // Badges with tiers show Bronze, Silver or Gold once earned.
+    private var statusText: String {
+        guard let tier else { return "Locked" }
+        return BadgeEvaluator.hasTiers(progress.badge) ? tier.title : "Earned"
+    }
+
+    private var nextTierName: String {
+        tier == .bronze ? BadgeTier.silver.title : BadgeTier.gold.title
     }
 }
 
