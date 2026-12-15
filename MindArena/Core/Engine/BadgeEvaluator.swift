@@ -163,6 +163,12 @@ enum BadgeEvaluator {
         return WeeklyChallenge(weekID: weekID, title: title, target: target, progress: min(progress, target))
     }
 
+    // The count needed for the next tier, or nil once the top tier is reached.
+    static func nextTierTarget(for badge: BadgeID, count: Int) -> Int? {
+        let tiers = hasTiers(badge) ? BadgeTier.allCases : [.bronze]
+        return tiers.map { target(for: badge) * $0.rawValue }.first { count < $0 }
+    }
+
     // MARK: Prestige
 
     // XP for one prestige star after the top level.
