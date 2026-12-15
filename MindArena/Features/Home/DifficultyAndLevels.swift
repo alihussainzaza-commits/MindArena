@@ -83,6 +83,12 @@ struct ChallengeDifficultyView: View {
         switch miniGame {
         case .memory: "\(difficulty.blurb) · \(MemoryBoard.pairs(for: difficulty)) pairs"
         case .language: "\(difficulty.blurb) · \(LanguageSentences.rounds(for: difficulty)) sentences"
+        case .creativity:
+            if let limit = CreativityGameViewModel.timeLimit(for: difficulty) {
+                "\(difficulty.blurb) · \(limit)s for 3 ideas"
+            } else {
+                "\(difficulty.blurb) · no timer"
+            }
         default: "\(difficulty.blurb) · \(difficulty.basePoints) base points"
         }
     }

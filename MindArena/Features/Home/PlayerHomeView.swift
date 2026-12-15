@@ -194,7 +194,7 @@ struct PlayerHomeView: View {
             switch kind {
             case .memory: MemoryGameView(difficulty: difficulty)
             case .language: LanguageGameView(difficulty: difficulty)
-            default: SectionPlaceholder(role: .player, title: kind.title)
+            case .creativity: CreativityGameView(difficulty: difficulty)
             }
         case .placeholder(let title):
             SectionPlaceholder(role: .player, title: title)
