@@ -81,10 +81,16 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
             "registeredAt": FieldValue.serverTimestamp(),
             "checkedIn": false
         ])
+        // Two players can take the last place at the same moment. The later one gives it back.
+        let places = try await registrationsRef(tournament.id).order(by: "registeredAt").getDocuments().documents
+        if let place = places.firstIndex(where: { $0.documentID == uid }), place >= tournament.maxPlayers {
+            try await registrationsRef(tournament.id).document(uid).delete()
+            throw RoomJoinError.full
+        }
         var updated = tournament
         updated.isRegistered = true
         updated.isCheckedIn = false
-        updated.registeredCount = count + 1
+        updated.registeredCount = places.count
         return updated
     }
 
@@ -137,10 +143,21 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
 
     func update(_ tournament: Tournament, with settings: TournamentSettings) async throws -> Tournament {
         guard isFirebaseReady else { return try await sample.update(tournament, with: settings) }
-        var updated = tournament
+        // The screen can be older than the event, so check it hasn't started since.
+        guard let latest = try await load(try await events.document(tournament.id).getDocument()) else {
+            throw TournamentError.notFound
+        }
+        guard latest.canEdit else { throw TournamentError.alreadyStarted }
+        guard settings.playerLimit >= latest.registeredCount else { throw TournamentError.tooManyPlayers }
+        var updated = latest
         updated.apply(settings)
         var data = Self.encode(updated)
-        if let quiz = settings.quiz { data["quizId"] = quiz.id }
+        // Saving the form never changes where the event is up to.
+        data["status"] = nil
+        if let quiz = settings.quiz {
+            updated.quizId = quiz.id
+            data["quizId"] = quiz.id
+        }
         try await events.document(tournament.id).setData(data, merge: true)
         return updated
     }
@@ -173,12 +190,11 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         let matches = await loadMatches(tournament.id)
         let total = max(matches.map(\.round).max() ?? BracketBuilder.rounds(for: tournament.maxPlayers), 1)
         let mine = matches.filter { $0.playerAId == uid || $0.playerBId == uid }
-        let myName = mine.first.flatMap { $0.playerAId == uid ? $0.playerA : $0.playerB }
         return (1...total).map { round in
             let name = BracketBuilder.roundName(round, of: total)
             if let match = mine.first(where: { $0.round == round }) {
-                if let winner = match.winner {
-                    let won = winner == myName
+                if match.isDecided {
+                    let won = match.winnerId == uid
                     return TournamentRoundStep(id: round, name: name, stage: .complete,
                                                detail: match.isBye ? "Bye · you advance" : (won ? "Won" : "Knocked out"))
                 }
@@ -259,8 +275,10 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         // A player who never joined gets the slowest possible time.
         func time(_ id: String?) -> Double {
             guard players.contains(where: { $0.documentID == id }) else { return .infinity }
-            return answers.filter { $0.data()["uid"] as? String == id }
-                .reduce(0) { $0 + Double($1.data()["timeTakenMs"] as? Int ?? 0) }
+            let times = answers.filter { $0.data()["uid"] as? String == id }
+                .map { Double($0.data()["timeTakenMs"] as? Int ?? 0) / 1000 }
+            return BracketBuilder.totalTime(answers: times, questions: tournament.questionsPerRound,
+                                            timer: tournament.timerSeconds)
         }
         let current = matches[index]
         // Someone who left or didn't reconnect in 45 s loses, even with more points.
@@ -271,11 +289,10 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         let aIsGone = isGone(current.playerAId)
         let bIsGone = isGone(current.playerBId)
         if aIsGone != bIsGone {
-            matches[index].winner = BracketBuilder.walkover(current, aIsHere: !aIsGone, bIsHere: !bIsGone)
+            matches[index].decide(aIsGone ? .b : .a)
         } else {
-            matches[index].winner = BracketBuilder.winner(of: current,
-                                                      scoreA: score(current.playerAId), scoreB: score(current.playerBId),
-                                                      timeA: time(current.playerAId), timeB: time(current.playerBId))
+            matches[index].decide(BracketBuilder.winner(scoreA: score(current.playerAId), scoreB: score(current.playerBId),
+                                                        timeA: time(current.playerAId), timeB: time(current.playerBId)))
         }
         matches = await saveResult(matches, in: tournament)
         try? await roomRef.updateData(["status": RoomStatus.ended.rawValue])
@@ -291,10 +308,9 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
               let snapshot = try? await registrationsRef(tournament.id).getDocuments() else { return matches }
         let here = Set(snapshot.documents.filter { $0.data()["checkedIn"] as? Bool == true }.map(\.documentID))
         let current = matches[index]
-        guard let winner = BracketBuilder.walkover(current,
-                                                   aIsHere: here.contains(current.playerAId ?? ""),
+        guard let winner = BracketBuilder.walkover(aIsHere: here.contains(current.playerAId ?? ""),
                                                    bIsHere: here.contains(current.playerBId ?? "")) else { return matches }
-        matches[index].winner = winner
+        matches[index].decide(winner)
         let missing = [current.playerAId, current.playerBId].compactMap { $0 }.filter { !here.contains($0) }
         await NotificationSender.send(toAll: missing, icon: "person.slash", title: "No-show in \(tournament.name)",
                                       body: "You didn't check in for your match, so you're out of the tournament.")
@@ -361,6 +377,7 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
                                 playerA: data["playerA"] as? String, playerB: data["playerB"] as? String,
                                 winner: data["winner"] as? String, isBye: data["isBye"] as? Bool ?? false,
                                 playerAId: data["playerAId"] as? String, playerBId: data["playerBId"] as? String,
+                                savedSide: (data["winnerSide"] as? String).flatMap(MatchSide.init),
                                 roomId: data["roomId"] as? String, roomCode: data["roomCode"] as? String)
         }
         .sorted { ($0.round, $0.slot) < ($1.round, $1.slot) }
@@ -373,6 +390,7 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
             var data: [String: Any] = ["round": match.round, "slot": match.slot, "isBye": match.isBye]
             let optional: [String: String?] = [
                 "playerA": match.playerA, "playerB": match.playerB, "winner": match.winner,
+                "winnerSide": match.savedSide?.rawValue,
                 "playerAId": match.playerAId, "playerBId": match.playerBId,
                 "roomId": match.roomId, "roomCode": match.roomCode
             ]

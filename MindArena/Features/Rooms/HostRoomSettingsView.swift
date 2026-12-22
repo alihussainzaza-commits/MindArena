@@ -96,8 +96,6 @@ struct HostRoomSettingsView: View {
                 }
                 Toggle("Shuffle answers", isOn: $model.settings.shuffleAnswers)
                     .tint(Color.ma.primary)
-                Toggle("Allow spectators", isOn: $model.settings.allowSpectators)
-                    .tint(Color.ma.primary)
             }
             .listRowBackground(Color.ma.bgSurface)
 
