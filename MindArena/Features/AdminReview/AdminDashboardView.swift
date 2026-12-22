@@ -40,7 +40,7 @@ struct AdminDashboardView: View {
                          subtitle: "Protect content quality, review submissions, and keep the community safe.")
 
             if let overview = model.overview {
-                HStack(spacing: MASpacing.md) {
+                AdaptiveStack {
                     MetricTile(value: "\(overview.toReview)", label: "To review", icon: "tray.full")
                     MetricTile(value: "\(overview.reports)", label: "Reports", icon: "flag")
                     MetricTile(value: "\(overview.onlineNow)", label: "Online now", icon: "person.2")

@@ -67,8 +67,11 @@ struct QuestionReviewView: View {
     @Environment(AdminRouter.self) private var router
     @State private var model: QuestionReviewViewModel
     @State private var showRejectSheet = false
+    // On iPad the queue stays next to the question, so it decides what comes next.
+    private let onDecision: ((ReviewQuestion) -> Void)?
 
-    init(question: ReviewQuestion) {
+    init(question: ReviewQuestion, onDecision: ((ReviewQuestion) -> Void)? = nil) {
+        self.onDecision = onDecision
         _model = State(initialValue: QuestionReviewViewModel(question: question))
     }
 
@@ -126,7 +129,7 @@ struct QuestionReviewView: View {
             RejectionFeedbackSheet(model: model) {
                 Task {
                     if let rejected = await model.reject(by: adminName) {
-                        router.replaceTop(with: .rejected(rejected))
+                        if let onDecision { onDecision(rejected) } else { router.replaceTop(with: .rejected(rejected)) }
                     }
                 }
             }
@@ -175,12 +178,12 @@ struct QuestionReviewView: View {
 
     private var actions: some View {
         VStack(spacing: MASpacing.sm) {
-            HStack(spacing: MASpacing.sm) {
+            AdaptiveStack(spacing: MASpacing.sm) {
                 SecondaryButton("Reject", icon: "xmark") { showRejectSheet = true }
                 PrimaryButton("Approve", icon: "checkmark", isEnabled: model.canApprove) {
                     Task {
                         if let approved = await model.approve(by: adminName) {
-                            router.replaceTop(with: .approved(approved))
+                            if let onDecision { onDecision(approved) } else { router.replaceTop(with: .approved(approved)) }
                         }
                     }
                 }
