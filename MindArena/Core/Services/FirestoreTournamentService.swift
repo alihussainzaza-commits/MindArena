@@ -83,6 +83,7 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         ])
         var updated = tournament
         updated.isRegistered = true
+        updated.isCheckedIn = false
         updated.registeredCount = count + 1
         return updated
     }
@@ -96,6 +97,23 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         updated.isRegistered = false
         updated.registeredCount = try await registrationCount(tournament.id)
         return updated
+    }
+
+    // Tells the host this player is here. Without it they get a no-show loss.
+    func checkIn(to tournament: Tournament) async throws -> Tournament {
+        guard isFirebaseReady else { return try await sample.checkIn(to: tournament) }
+        guard let uid else { throw RoomJoinError.notFound }
+        try await registrationsRef(tournament.id).document(uid).updateData(["checkedIn": true])
+        var updated = tournament
+        updated.isCheckedIn = true
+        return updated
+    }
+
+    func refresh(_ tournament: Tournament) async -> Tournament {
+        guard isFirebaseReady else { return await sample.refresh(tournament) }
+        guard let document = try? await events.document(tournament.id).getDocument(),
+              let latest = try? await load(document) else { return tournament }
+        return latest
     }
 
     // MARK: Host actions
@@ -220,6 +238,12 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         let players = (try? await roomRef.collection("players").getDocuments())?.documents ?? []
         let answers = (try? await roomRef.collection("answers").getDocuments())?.documents ?? []
 
+        // If the match never started, only a player who came to the room can win it.
+        let hasPlayed = (try? await roomRef.getDocument())?.data()?["status"] as? String != RoomStatus.lobby.rawValue
+        let aIsHere = players.contains { $0.documentID == matches[index].playerAId }
+        let bIsHere = players.contains { $0.documentID == matches[index].playerBId }
+        if !hasPlayed && aIsHere == bIsHere { return matches }
+
         func score(_ id: String?) -> Int {
             players.first { $0.documentID == id }?.data()["score"] as? Int ?? 0
         }
@@ -233,14 +257,37 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         matches[index].winner = BracketBuilder.winner(of: current,
                                                       scoreA: score(current.playerAId), scoreB: score(current.playerBId),
                                                       timeA: time(current.playerAId), timeB: time(current.playerBId))
-        matches = BracketBuilder.advance(matches)
-        await save(matches, in: tournament.id)
+        matches = await saveResult(matches, in: tournament)
         try? await roomRef.updateData(["status": RoomStatus.ended.rawValue])
+        return matches
+    }
+
+    // Uses the newest check-ins, in case the player arrived a moment ago.
+    func giveNoShow(_ match: BracketMatch, in tournament: Tournament) async -> [BracketMatch] {
+        guard isFirebaseReady else { return await sample.giveNoShow(match, in: tournament) }
+        var matches = await loadMatches(tournament.id)
+        guard let index = matches.firstIndex(where: { $0.id == match.id }),
+              matches[index].isReady, !matches[index].isDecided,
+              let snapshot = try? await registrationsRef(tournament.id).getDocuments() else { return matches }
+        let here = Set(snapshot.documents.filter { $0.data()["checkedIn"] as? Bool == true }.map(\.documentID))
+        let current = matches[index]
+        guard let winner = BracketBuilder.walkover(current,
+                                                   aIsHere: here.contains(current.playerAId ?? ""),
+                                                   bIsHere: here.contains(current.playerBId ?? "")) else { return matches }
+        matches[index].winner = winner
+        return await saveResult(matches, in: tournament)
+    }
+
+    // Moves the winners on and saves the bracket. The final crowns the champion.
+    private func saveResult(_ decided: [BracketMatch], in tournament: Tournament) async -> [BracketMatch] {
+        let matches = BracketBuilder.advance(decided)
+        await save(matches, in: tournament.id)
+        guard BracketBuilder.isOver(matches) else { return matches }
 
         if let champion = BracketBuilder.champion(matches) {
             // The champion's own phone picks up the reward using championId.
-            let final = matches.filter { $0.round == matches.map(\.round).max() }.first
-            let championId = final?.winner == final?.playerA ? final?.playerAId : final?.playerBId
+            let lastRound = matches.map(\.round).max()
+            let championId = matches.first { $0.round == lastRound }?.winnerId
             try? await events.document(tournament.id).updateData([
                 "status": TournamentStatus.completed.rawValue,
                 "champion": champion,
@@ -249,6 +296,9 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
             await NotificationSender.send(to: championId ?? "", icon: "crown.fill",
                                           title: "You won \(tournament.name)!",
                                           body: "Open Progress to collect your \(XPEngine.championBonus) XP and Campus Champion badge.")
+        } else {
+            // Nobody turned up for the final.
+            try? await events.document(tournament.id).updateData(["status": TournamentStatus.completed.rawValue])
         }
         return matches
     }
@@ -317,12 +367,13 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
     }
 
     // Adds the live count and whether the signed-in user has a place.
-    private func load(_ document: QueryDocumentSnapshot) async throws -> Tournament? {
-        guard var tournament = Self.decode(document.data(), id: document.documentID) else { return nil }
+    private func load(_ document: DocumentSnapshot) async throws -> Tournament? {
+        guard let data = document.data(), var tournament = Self.decode(data, id: document.documentID) else { return nil }
         tournament.registeredCount = try await registrationCount(document.documentID)
         if let uid {
-            tournament.isRegistered = try await registrationsRef(document.documentID)
-                .document(uid).getDocument().exists
+            let place = try await registrationsRef(document.documentID).document(uid).getDocument()
+            tournament.isRegistered = place.exists
+            tournament.isCheckedIn = place.data()?["checkedIn"] as? Bool ?? false
         }
         return tournament
     }

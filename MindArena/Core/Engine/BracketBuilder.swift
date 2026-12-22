@@ -73,21 +73,53 @@ enum BracketBuilder {
 
     // Moves every winner into the next round. Matches 1 and 2 feed match 1,
     // 3 and 4 feed match 2, and so on, so neighbouring winners meet.
+    // Goes round by round because an empty place can decide the next match too.
     static func advance(_ matches: [BracketMatch]) -> [BracketMatch] {
         var result = matches
-        for match in matches where match.isDecided {
-            let nextSlot = (match.slot + 1) / 2
-            guard let next = result.firstIndex(where: { $0.round == match.round + 1 && $0.slot == nextSlot }) else { continue }
-            let winnerId = match.winner == match.playerA ? match.playerAId : match.playerBId
-            if match.slot % 2 == 1 {
-                result[next].playerA = match.winner
-                result[next].playerAId = winnerId
-            } else {
-                result[next].playerB = match.winner
-                result[next].playerBId = winnerId
+        for round in Set(matches.map(\.round)).sorted() {
+            for match in result where match.round == round && match.isDecided {
+                let nextSlot = (match.slot + 1) / 2
+                guard let next = result.firstIndex(where: { $0.round == round + 1 && $0.slot == nextSlot }) else { continue }
+                if match.slot % 2 == 1 {
+                    result[next].playerA = match.winner
+                    result[next].playerAId = match.winnerId
+                } else {
+                    result[next].playerB = match.winner
+                    result[next].playerBId = match.winnerId
+                }
+                fillEmptyPlace(&result[next])
             }
         }
         return result
+    }
+
+    // MARK: No-shows
+
+    // Takes the winner's place when neither player turned up.
+    static let noShow = "No-show"
+
+    // Who goes through when someone is missing. Nil means both are here, so they play.
+    static func walkover(_ match: BracketMatch, aIsHere: Bool, bIsHere: Bool) -> String? {
+        switch (aIsHere, bIsHere) {
+        case (true, true): nil
+        case (true, false): match.playerA
+        case (false, true): match.playerB
+        case (false, false): noShow
+        }
+    }
+
+    // A player whose opponent's match had no winner goes through like a bye.
+    private static func fillEmptyPlace(_ match: inout BracketMatch) {
+        guard !match.isDecided, let a = match.playerA, let b = match.playerB,
+              a == noShow || b == noShow else { return }
+        match.isBye = true
+        match.winner = a == noShow ? b : a
+    }
+
+    // True once the final is decided, even if nobody turned up for it.
+    static func isOver(_ matches: [BracketMatch]) -> Bool {
+        guard let last = matches.map(\.round).max() else { return false }
+        return matches.contains { $0.round == last && $0.isDecided }
     }
 
     // Higher score wins. A tie goes to whoever answered faster in total.
@@ -105,6 +137,7 @@ enum BracketBuilder {
     // The winner of the final, once it has been played.
     static func champion(_ matches: [BracketMatch]) -> String? {
         guard let last = matches.map(\.round).max() else { return nil }
-        return matches.first { $0.round == last }?.winner
+        let winner = matches.first { $0.round == last }?.winner
+        return winner == noShow ? nil : winner
     }
 }

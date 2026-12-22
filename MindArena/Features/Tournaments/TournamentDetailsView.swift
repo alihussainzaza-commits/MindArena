@@ -26,6 +26,7 @@ final class TournamentDetailViewModel {
     var isFull: Bool { tournament.registeredCount >= tournament.maxPlayers }
 
     func loadProgress() async {
+        tournament = await service.refresh(tournament)
         rounds = await service.progression(for: tournament)
     }
 
@@ -38,6 +39,16 @@ final class TournamentDetailViewModel {
         } catch {
             errorMessage = "This tournament is full."
             return false
+        }
+    }
+
+    func checkIn() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            tournament = try await service.checkIn(to: tournament)
+        } catch {
+            errorMessage = "You couldn't be checked in. Check your connection and try again."
         }
     }
 
@@ -166,23 +177,19 @@ struct TournamentDetailsView: View {
                      icon: "crown")
 
             VStack(spacing: MASpacing.sm) {
-                if tournament.isRegistered {
-                    NavigationLink(value: TournamentRoute.matchLobby(tournament)) {
-                        ButtonLabel(title: "Join next match lobby", icon: "play.fill")
-                    }
-                    .buttonStyle(.plain)
-                }
+                if tournament.isRegistered { checkInOrJoin }
                 NavigationLink(value: TournamentRoute.bracket(tournament)) {
                     ButtonLabel(title: "View full bracket", icon: "square.grid.3x3", style: .secondary)
                 }
                 .buttonStyle(.plain)
-                if tournament.isRegistered {
+                if tournament.canWithdraw {
                     TextLink("Withdraw from tournament") { showWithdraw = true }
                         .frame(maxWidth: .infinity, minHeight: MASize.hitTarget)
                 }
             }
         }
         .task { await model.loadProgress() }
+        .refreshable { await model.loadProgress() }
         .sheet(isPresented: $showWithdraw) {
             WithdrawSheet(tournament: tournament) {
                 Task {
@@ -190,6 +197,36 @@ struct TournamentDetailsView: View {
                     dismiss()
                 }
             }
+        }
+        .alert("Couldn't check in", isPresented: Binding(
+            get: { model.errorMessage != nil },
+            set: { if !$0 { model.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+    }
+
+    // Players check in first, then they can join their match.
+    @ViewBuilder private var checkInOrJoin: some View {
+        if model.tournament.isCheckedIn {
+            Label("You're checked in", systemImage: "checkmark.circle.fill")
+                .font(MAFont.caption.weight(.semibold))
+                .foregroundStyle(Color.ma.correct)
+                .frame(maxWidth: .infinity)
+            NavigationLink(value: TournamentRoute.matchLobby(model.tournament)) {
+                ButtonLabel(title: "Join next match lobby", icon: "play.fill")
+            }
+            .buttonStyle(.plain)
+        } else if model.tournament.isCheckInOpen {
+            PrimaryButton(model.isWorking ? "Checking in…" : "Check in", icon: "checkmark.circle",
+                          isEnabled: !model.isWorking) {
+                Task { await model.checkIn() }
+            }
+        } else if model.tournament.status != .completed && model.tournament.status != .cancelled {
+            InfoNote(text: "Check-in opens 1 hour before the start, or when the host starts the tournament. Pull to refresh.",
+                     icon: "clock")
         }
     }
 }
