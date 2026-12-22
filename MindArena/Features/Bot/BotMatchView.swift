@@ -72,9 +72,18 @@ struct BotMatchView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            matchContent
+                .modifier(AnswerMoments(phase: model.phase, selected: model.selected,
+                                        correctIndex: model.question?.correctIndex, scroll: proxy))
+        }
+    }
+
+    private var matchContent: some View {
         RoomScreen(navigationTitle: "Atlas") {
             ScreenHeader(contextLabel: "Player · \(model.setup.setTitle) practice",
                          title: "\(playerName) vs. Atlas")
+                .id(AnswerMoments.topID)
 
             HStack(spacing: MASpacing.sm) {
                 MetricTile(value: model.playerScore.formatted(), label: "Your score", icon: "person")
@@ -118,7 +127,8 @@ struct BotMatchView: View {
                     }
                 }
 
-                feedback(for: question)
+                VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(for: question) }
+                    .id(AnswerMoments.feedbackID)
             }
 
             Label("Practice mode · No impact on multiplayer rank", systemImage: "info.circle")
@@ -146,31 +156,12 @@ struct BotMatchView: View {
                 }
             }
         case .locked(let choice, let points):
-            let isCorrect = choice == question.correctIndex
-            CardView(fill: Color.ma.bgSurface) {
-                VStack(alignment: .leading, spacing: MASpacing.xs) {
-                    Label(isCorrect ? "Correct! +\(points) points" : "Not quite · Correct answer: \(question.correctLetter)",
-                          systemImage: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .font(MAFont.section)
-                        .foregroundStyle(isCorrect ? Color.ma.correct : Color.ma.wrong)
-                    Text("Why this is right: \(question.explanation)")
-                        .font(MAFont.caption)
-                        .foregroundStyle(Color.ma.textPrimary)
-                    atlasPick
-                }
-            }
-            .accessibilityElement(children: .combine)
+            AnswerFeedbackCard(outcome: choice == question.correctIndex ? .correct(points: points) : .wrong,
+                               question: question) { atlasPick }
             nextButton
         case .timedOut:
-            CardView(fill: Color.ma.bgSurface) {
-                VStack(alignment: .leading, spacing: MASpacing.xs) {
-                    Label("Time's up · Correct answer: \(question.correctLetter)", systemImage: "clock.badge.xmark")
-                        .font(MAFont.section)
-                        .foregroundStyle(Color.ma.textWarning)
-                    atlasPick
-                }
-            }
-            .accessibilityElement(children: .combine)
+            AnswerFeedbackCard(outcome: .timedOut(message: "No answer was sent, so this one scores 0."),
+                               question: question) { atlasPick }
             nextButton
         }
     }
@@ -182,6 +173,7 @@ struct BotMatchView: View {
             Text("Atlas picked \(LiveQuestion.letters[plan.choice]) in \(Int(plan.seconds.rounded()))s · \(plan.isCorrect ? "correct" : "wrong")")
                 .font(MAFont.caption.weight(.semibold))
                 .foregroundStyle(Color.ma.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
