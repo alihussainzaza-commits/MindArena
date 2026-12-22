@@ -14,9 +14,9 @@ struct BracketBuilderTests {
     }
 
     // Decides one match and moves the winner on.
-    private func decide(_ id: String, winner: String, in matches: [BracketMatch]) -> [BracketMatch] {
+    private func decide(_ id: String, winner: MatchSide, in matches: [BracketMatch]) -> [BracketMatch] {
         var matches = matches
-        if let index = matches.firstIndex(where: { $0.id == id }) { matches[index].winner = winner }
+        if let index = matches.firstIndex(where: { $0.id == id }) { matches[index].decide(winner) }
         return BracketBuilder.advance(matches)
     }
 
@@ -46,7 +46,7 @@ struct BracketBuilderTests {
         var matches = BracketBuilder.firstRound(players(count))
         var played = 0
         while let next = BracketBuilder.playable(matches).first {
-            matches = decide(next.id, winner: next.playerB ?? "", in: matches)
+            matches = decide(next.id, winner: .b, in: matches)
             played += 1
         }
         // In a knockout every match puts out one player.
@@ -55,24 +55,52 @@ struct BracketBuilderTests {
     }
 
     @Test func tieGoesToTheFasterPlayer() {
-        let match = BracketMatch(id: "r1-1", round: 1, playerA: "P1", playerB: "P2")
-        #expect(BracketBuilder.winner(of: match, scoreA: 100, scoreB: 100, timeA: 9, timeB: 5) == "P2")
-        #expect(BracketBuilder.winner(of: match, scoreA: 200, scoreB: 100, timeA: 9, timeB: 5) == "P1")
+        #expect(BracketBuilder.winner(scoreA: 100, scoreB: 100, timeA: 9, timeB: 5) == .b)
+        #expect(BracketBuilder.winner(scoreA: 200, scoreB: 100, timeA: 9, timeB: 5) == .a)
+    }
+
+    @Test func neverAnsweringDoesNotWinATie() {
+        let silent = BracketBuilder.totalTime(answers: [], questions: 5, timer: 20)
+        let tried = BracketBuilder.totalTime(answers: [12, 15], questions: 5, timer: 20)
+        #expect(silent == 100)
+        #expect(tried == 87)
+        #expect(BracketBuilder.winner(scoreA: 0, scoreB: 0, timeA: silent, timeB: tried) == .b)
+    }
+
+    @Test func rightPlayerAdvancesWhenNamesAreTheSame() throws {
+        var matches = BracketBuilder.firstRound([.init(id: "id1", name: "Sam"), .init(id: "id2", name: "Sam"),
+                                                 .init(id: "id3", name: "Sam"), .init(id: "id4", name: "Sam")])
+        // The first match is id1 against id4.
+        matches = decide("r1-1", winner: .b, in: matches)
+        let final = try #require(matches.first { $0.round == 2 })
+        #expect(final.playerAId == "id4")
+    }
+
+    @Test func oldMatchesWithOnlyANameStillWork() {
+        let match = BracketMatch(id: "r1-1", round: 1, playerA: "P1", playerB: "P2", winner: "P2",
+                                 playerAId: "id1", playerBId: "id2")
+        #expect(match.winnerId == "id2")
+    }
+
+    @Test func startedTournamentCannotBeEdited() {
+        var event = SeedData.tournaments[0]
+        #expect(event.canEdit)
+        event.status = .live
+        #expect(!event.canEdit)
     }
 
     @Test func missingPlayerLoses() {
-        let match = BracketMatch(id: "r1-1", round: 1, playerA: "P1", playerB: "P2")
-        #expect(BracketBuilder.walkover(match, aIsHere: true, bIsHere: true) == nil)
-        #expect(BracketBuilder.walkover(match, aIsHere: true, bIsHere: false) == "P1")
-        #expect(BracketBuilder.walkover(match, aIsHere: false, bIsHere: true) == "P2")
-        #expect(BracketBuilder.walkover(match, aIsHere: false, bIsHere: false) == BracketBuilder.noShow)
+        #expect(BracketBuilder.walkover(aIsHere: true, bIsHere: true) == nil)
+        #expect(BracketBuilder.walkover(aIsHere: true, bIsHere: false) == .a)
+        #expect(BracketBuilder.walkover(aIsHere: false, bIsHere: true) == .b)
+        #expect(BracketBuilder.walkover(aIsHere: false, bIsHere: false) == .nobody)
     }
 
     @Test func doubleNoShowGivesTheNextPlayerABye() throws {
         var matches = BracketBuilder.firstRound(players(4))
-        matches = decide("r1-1", winner: BracketBuilder.noShow, in: matches)
+        matches = decide("r1-1", winner: .nobody, in: matches)
         #expect(!BracketBuilder.isOver(matches))
-        matches = decide("r1-2", winner: "P2", in: matches)
+        matches = decide("r1-2", winner: .a, in: matches)
         let final = try #require(matches.first { $0.round == 2 })
         #expect(final.isBye)
         #expect(final.winnerId == "id2")
@@ -81,8 +109,8 @@ struct BracketBuilderTests {
 
     @Test func nobodyTurnsUp() {
         var matches = BracketBuilder.firstRound(players(4))
-        matches = decide("r1-1", winner: BracketBuilder.noShow, in: matches)
-        matches = decide("r1-2", winner: BracketBuilder.noShow, in: matches)
+        matches = decide("r1-1", winner: .nobody, in: matches)
+        matches = decide("r1-2", winner: .nobody, in: matches)
         #expect(BracketBuilder.isOver(matches))
         #expect(BracketBuilder.champion(matches) == nil)
     }

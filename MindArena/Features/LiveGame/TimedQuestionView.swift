@@ -112,7 +112,7 @@ struct TimedQuestionView<FinishButton: View>: View {
                 VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(for: question) }
                     .id(AnswerMoments.feedbackID)
             } else {
-                ProgressView("Loading questions…")
+                ProgressView(model.questionsFailed ? "The questions couldn't be loaded. Trying again…" : "Loading questions…")
                     .frame(maxWidth: .infinity)
             }
         }

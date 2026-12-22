@@ -14,6 +14,8 @@ import SwiftUI
 final class LiveHostViewModel {
     private(set) var room: GameRoom
     private(set) var questions: [LiveQuestion] = []
+    // The quiz couldn't be loaded, so it's trying again.
+    private(set) var questionsFailed = false
     private(set) var timeLeft: Int
     private(set) var isFinished = false
     var playerToRemove: RoomPlayer?
@@ -84,6 +86,13 @@ final class LiveHostViewModel {
             presence.start()
             await startHostPresence()
         }
+        // The game waits until the real questions are here.
+        while questions.isEmpty && !isFinished && !Task.isCancelled {
+            questionsFailed = true
+            try? await Task.sleep(for: .seconds(3))
+            questions = await service.questions(for: room)
+        }
+        questionsFailed = false
         await run()
     }
 
@@ -366,7 +375,7 @@ struct LiveHostManagementView: View {
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 } else {
-                    ProgressView("Loading questions…")
+                    ProgressView(model.questionsFailed ? "The questions couldn't be loaded. Trying again…" : "Loading questions…")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -496,6 +505,7 @@ struct EndGameSheet: View {
 final class TournamentResultViewModel {
     private(set) var tournament: Tournament?
     private(set) var winner: String?
+    private(set) var winnerId: String?
     private(set) var champion: String?
     private(set) var isSaving = false
     private(set) var hasFailed = false
@@ -521,7 +531,9 @@ final class TournamentResultViewModel {
         _ = await service.finish(match, in: tournament)
         // Loaded again to be sure the winner was really saved.
         let saved = await service.bracket(for: tournament)
-        winner = saved.first { $0.id == match.id }?.winner
+        let decided = saved.first { $0.id == match.id }
+        winner = decided?.winner
+        winnerId = decided?.winnerId
         champion = BracketBuilder.champion(saved)
         hasFailed = winner == nil
     }
@@ -590,8 +602,8 @@ struct HostMatchResultsView: View {
 
     // The winner can have fewer points if the other player left or didn't reconnect.
     private var wonByForfeit: Bool {
-        guard let winner = result.winner, let first = standings.first else { return false }
-        return first.points > (standings.first { $0.name == winner }?.points ?? 0)
+        guard let winnerId = result.winnerId, let first = standings.first else { return false }
+        return first.points > (standings.first { $0.id == winnerId }?.points ?? 0)
     }
 
     // Who goes through, or the champion after the final.

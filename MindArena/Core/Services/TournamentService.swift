@@ -7,6 +7,19 @@
 
 import Foundation
 
+// Why an event couldn't be changed.
+enum TournamentError: LocalizedError {
+    case notFound, alreadyStarted, tooManyPlayers
+
+    var errorDescription: String? {
+        switch self {
+        case .notFound: "This tournament doesn't exist any more."
+        case .alreadyStarted: "This tournament has already started, so it can't be edited."
+        case .tooManyPlayers: "More players have registered than the new limit allows."
+        }
+    }
+}
+
 // Everything the tournament screens need, for players and hosts.
 protocol TournamentServiceProtocol: Sendable {
     func tournaments() async -> [Tournament]
@@ -129,7 +142,7 @@ struct MockTournamentService: TournamentServiceProtocol {
     func finish(_ match: BracketMatch, in tournament: Tournament) async -> [BracketMatch] {
         var matches = await start(tournament)
         if let index = matches.firstIndex(where: { $0.id == match.id }) {
-            matches[index].winner = match.playerA
+            matches[index].decide(.a)
         }
         return BracketBuilder.advance(matches)
     }

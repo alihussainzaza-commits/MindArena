@@ -14,6 +14,7 @@ final class CreateTournamentViewModel {
     var settings = TournamentSettings()
     private(set) var quizzes: [QuizSummary] = []
     private(set) var isPublishing = false
+    var errorMessage: String?
     let editing: Tournament?
 
     private let roomService: RoomServiceProtocol
@@ -47,11 +48,16 @@ final class CreateTournamentViewModel {
         guard settings.isValid else { return nil }
         isPublishing = true
         defer { isPublishing = false }
-        // Editing keeps the same event and its registrations.
-        if let editing {
-            return try? await service.update(editing, with: settings)
+        do {
+            // Editing keeps the same event and its registrations.
+            if let editing { return try await service.update(editing, with: settings) }
+            return try await service.publish(settings, hostName: hostName)
+        } catch let error as TournamentError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = "The tournament couldn't be saved. Check your connection and try again."
         }
-        return try? await service.publish(settings, hostName: hostName)
+        return nil
     }
 }
 
@@ -106,8 +112,6 @@ struct CreateTournamentView: View {
                 DatePicker("Start date and time", selection: $model.settings.startAt, in: Date.now...)
                 Toggle("Shuffle answers", isOn: $model.settings.shuffleAnswers)
                     .tint(Color.ma.primary)
-                Toggle("Allow spectators", isOn: $model.settings.allowSpectators)
-                    .tint(Color.ma.primary)
             }
             .listRowBackground(Color.ma.bgSurface)
 
@@ -138,6 +142,14 @@ struct CreateTournamentView: View {
         .navigationTitle(model.editing == nil ? "Create" : "Edit event")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
+        .alert("Couldn't save", isPresented: Binding(
+            get: { model.errorMessage != nil },
+            set: { if !$0 { model.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
     }
 
     private var buttonTitle: String {

@@ -65,11 +65,16 @@ struct HostEventsView: View {
 // MARK: - Event management
 
 struct HostEventManagementView: View {
-    let tournament: Tournament
+    // Loaded again each time, so it's right after running rounds.
+    @State private var tournament: Tournament
     @Environment(HostRouter.self) private var router
     @State private var showCancel = false
 
     private let service: TournamentServiceProtocol = FirestoreTournamentService()
+
+    init(tournament: Tournament) {
+        _tournament = State(initialValue: tournament)
+    }
 
     var body: some View {
         RoomScreen(navigationTitle: tournament.name, isWide: true) {
@@ -93,7 +98,9 @@ struct HostEventManagementView: View {
                     actionRow(tournament.status == .live ? "Run rounds" : "Start and run rounds",
                               icon: "play.circle", route: .rounds(tournament))
                 }
-                actionRow("Edit schedule and rules", icon: "slider.horizontal.3", route: .editEvent(tournament))
+                if tournament.canEdit {
+                    actionRow("Edit schedule and rules", icon: "slider.horizontal.3", route: .editEvent(tournament))
+                }
                 actionRow("Review submitted quizzes", icon: "tray.full", route: .submissions(tournament))
                 actionRow("View registrations and bracket", icon: "person.3", route: .registrations(tournament))
             }
@@ -105,6 +112,7 @@ struct HostEventManagementView: View {
                 SecondaryButton("Cancel tournament", icon: "xmark.circle") { showCancel = true }
             }
         }
+        .task(id: router.path.count) { tournament = await service.refresh(tournament) }
         .sheet(isPresented: $showCancel) {
             CancelEventSheet(tournament: tournament) { reason in
                 Task {

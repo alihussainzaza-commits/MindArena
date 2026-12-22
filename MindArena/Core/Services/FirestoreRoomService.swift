@@ -95,6 +95,13 @@ struct FirestoreRoomService: RoomServiceProtocol {
                 "status": PlayerConnection.connected.rawValue,
                 "joinedAt": FieldValue.serverTimestamp()
             ])
+            // Two players can take the last seat at the same moment. The later one gives it back.
+            var now = latest
+            try await loadPlayers(into: &now)
+            if let seat = now.players.firstIndex(where: { $0.id == player.id }), seat >= now.maxPlayers {
+                try await playerRef.delete()
+                throw RoomJoinError.full
+            }
             var joined = player
             joined.isReady = false
             latest.players.append(joined)
@@ -179,6 +186,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
     // MARK: Live match
 
     // The quiz's questions in order. Rooms made from sample quizzes use sample questions.
+    // Empty means they couldn't be loaded. Sample questions would be different from
+    // what the other players see, so the screens wait and try again instead.
     func questions(for room: GameRoom) async -> [LiveQuestion] {
         guard isFirebaseReady, !room.quizId.isEmpty else { return await sample.questions(for: room) }
         let snapshot = try? await db.collection("quizzes").document(room.quizId)
@@ -194,7 +203,6 @@ struct FirestoreRoomService: RoomServiceProtocol {
                                 category: room.category,
                                 difficulty: (data["difficulty"] as? String).flatMap(Difficulty.init) ?? .medium)
         }
-        guard !loaded.isEmpty else { return await sample.questions(for: room) }
         return room.shuffleAnswers ? loaded.map { Self.shuffled($0, seed: room.id) } : loaded
     }
 

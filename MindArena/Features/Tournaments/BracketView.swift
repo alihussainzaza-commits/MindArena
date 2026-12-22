@@ -53,6 +53,7 @@ struct BracketView: View {
     }
 
     private var myName: String { session.currentUser?.displayName ?? SeedData.player.displayName }
+    private var myID: String { session.currentUser?.id ?? SeedData.player.id }
 
     var body: some View {
         ScrollView {
@@ -81,8 +82,7 @@ struct BracketView: View {
                                     .foregroundStyle(Color.ma.textMuted)
                                 ForEach(model.matches(in: round)) { match in
                                     BracketMatchCard(match: match,
-                                                     highlight: !isHost && match.involves(myName),
-                                                     myName: isHost ? nil : myName)
+                                                     mySide: isHost ? nil : match.side(of: myID, name: myName))
                                 }
                             }
                             .frame(width: 200, alignment: .leading)
@@ -120,8 +120,10 @@ struct BracketView: View {
 // One match in the bracket. Undecided slots show a lock.
 private struct BracketMatchCard: View {
     let match: BracketMatch
-    let highlight: Bool
-    let myName: String?
+    // The place the signed-in player has in this match, if any.
+    let mySide: MatchSide?
+
+    private var highlight: Bool { mySide != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: MASpacing.xs) {
@@ -130,9 +132,9 @@ private struct BracketMatchCard: View {
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
             } else {
-                slot(match.playerA)
+                slot(match.playerA, side: .a)
                 Divider().overlay(Color.ma.borderSoft)
-                slot(match.playerB)
+                slot(match.playerB, side: .b)
             }
         }
         .padding(MASpacing.md)
@@ -146,10 +148,10 @@ private struct BracketMatchCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func slot(_ name: String?) -> some View {
-        let isWinner = name != nil && name == match.winner
+    private func slot(_ name: String?, side: MatchSide) -> some View {
+        let isWinner = match.winningSide == side
         return HStack(spacing: MASpacing.xs) {
-            Text(displayName(name))
+            Text(displayName(name, side: side))
                 .font(isWinner ? MAFont.rowTitle.weight(.semibold) : MAFont.rowTitle)
                 .foregroundStyle(name == "Bye" ? Color.ma.textMuted : Color.ma.textPrimary)
                 .lineLimit(1)
@@ -162,9 +164,9 @@ private struct BracketMatchCard: View {
         }
     }
 
-    private func displayName(_ name: String?) -> String {
+    private func displayName(_ name: String?, side: MatchSide) -> String {
         guard let name else { return "TBD" }
-        return name == myName ? "\(name) (you)" : name
+        return side == mySide ? "\(name) (you)" : name
     }
 }
 

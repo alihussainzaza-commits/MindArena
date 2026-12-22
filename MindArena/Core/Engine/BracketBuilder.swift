@@ -57,9 +57,11 @@ enum BracketBuilder {
             let a = players[index]
             let opposite = slots - 1 - index
             let b: Entrant? = opposite < players.count ? players[opposite] : nil
-            matches.append(BracketMatch(id: "r1-\(index + 1)", round: 1, playerA: a.name,
-                                        playerB: b?.name ?? "Bye", winner: b == nil ? a.name : nil,
-                                        isBye: b == nil, playerAId: a.id, playerBId: b?.id))
+            var match = BracketMatch(id: "r1-\(index + 1)", round: 1, playerA: a.name,
+                                     playerB: b?.name ?? "Bye", isBye: b == nil,
+                                     playerAId: a.id, playerBId: b?.id)
+            if b == nil { match.decide(.a) }
+            matches.append(match)
         }
         if totalRounds > 1 {
             for round in 2...totalRounds {
@@ -99,12 +101,12 @@ enum BracketBuilder {
     static let noShow = "No-show"
 
     // Who goes through when someone is missing. Nil means both are here, so they play.
-    static func walkover(_ match: BracketMatch, aIsHere: Bool, bIsHere: Bool) -> String? {
+    static func walkover(aIsHere: Bool, bIsHere: Bool) -> MatchSide? {
         switch (aIsHere, bIsHere) {
         case (true, true): nil
-        case (true, false): match.playerA
-        case (false, true): match.playerB
-        case (false, false): noShow
+        case (true, false): .a
+        case (false, true): .b
+        case (false, false): .nobody
         }
     }
 
@@ -113,7 +115,9 @@ enum BracketBuilder {
         guard !match.isDecided, let a = match.playerA, let b = match.playerB,
               a == noShow || b == noShow else { return }
         match.isBye = true
-        match.winner = a == noShow ? b : a
+        match.decide(a == noShow ? .b : .a)
+        // Both places are empty, so nobody goes through here either.
+        if a == noShow && b == noShow { match.decide(.nobody) }
     }
 
     // True once the final is decided, even if nobody turned up for it.
@@ -123,10 +127,16 @@ enum BracketBuilder {
     }
 
     // Higher score wins. A tie goes to whoever answered faster in total.
-    static func winner(of match: BracketMatch, scoreA: Int, scoreB: Int,
-                       timeA: Double, timeB: Double) -> String? {
-        if scoreA != scoreB { return scoreA > scoreB ? match.playerA : match.playerB }
-        return timeA <= timeB ? match.playerA : match.playerB
+    static func winner(scoreA: Int, scoreB: Int, timeA: Double, timeB: Double) -> MatchSide {
+        if scoreA != scoreB { return scoreA > scoreB ? .a : .b }
+        return timeA <= timeB ? .a : .b
+    }
+
+    // Seconds used in the whole match. A question with no answer counts as the full
+    // time, otherwise someone who never answered would win every tie.
+    static func totalTime(answers: [Double], questions: Int, timer: Int) -> Double {
+        let missed = max(questions - answers.count, 0)
+        return answers.reduce(0, +) + Double(missed * (timer > 0 ? timer : 60))
     }
 
     // Matches that can be played now: both players known and no winner yet.

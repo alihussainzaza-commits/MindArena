@@ -56,6 +56,9 @@ struct Tournament: Identifiable, Hashable {
         }
     }
 
+    // The rules are fixed once round 1 has started.
+    var canEdit: Bool { status == .scheduled || status == .registrationOpen }
+
     // A place can only be given up before checking in and before round 1.
     var canWithdraw: Bool {
         isRegistered && !isCheckedIn && (status == .scheduled || status == .registrationOpen)
@@ -99,6 +102,11 @@ struct TournamentRoundStep: Identifiable, Hashable {
     var detail: String
 }
 
+// The two places in a match. Nobody means neither player turned up.
+enum MatchSide: String, Hashable {
+    case a, b, nobody
+}
+
 // A match in the bracket. A nil player means the slot isn't decided yet.
 struct BracketMatch: Identifiable, Hashable {
     let id: String
@@ -110,6 +118,8 @@ struct BracketMatch: Identifiable, Hashable {
     // Player uids, so a player can find their own match.
     var playerAId: String?
     var playerBId: String?
+    // Which place won. Names aren't enough, two players can have the same one.
+    var savedSide: MatchSide?
     // The room the two players meet in, once the host opens it.
     var roomId: String?
     var roomCode: String?
@@ -118,13 +128,41 @@ struct BracketMatch: Identifiable, Hashable {
     var slot: Int { Int(id.split(separator: "-").last ?? "") ?? 1 }
     var isDecided: Bool { winner != nil }
     var winnerId: String? {
-        if winner == nil { return nil }
-        if winner == playerA { return playerAId }
-        return winner == playerB ? playerBId : nil
+        switch winningSide {
+        case .a: playerAId
+        case .b: playerBId
+        case .nobody, nil: nil
+        }
     }
+
+    // Matches saved before the side was stored only have the winner's name.
+    var winningSide: MatchSide? {
+        if let savedSide { return savedSide }
+        guard let winner else { return nil }
+        if winner == playerA { return .a }
+        return winner == playerB ? .b : .nobody
+    }
+
+    mutating func decide(_ side: MatchSide) {
+        savedSide = side
+        switch side {
+        case .a: winner = playerA
+        case .b: winner = playerB
+        case .nobody: winner = BracketBuilder.noShow
+        }
+    }
+
     var isReady: Bool { playerA != nil && playerB != nil && !isBye }
 
-    func involves(_ name: String) -> Bool { playerA == name || playerB == name }
+    // The place this player has in the match. Sample matches have no ids, so they use the name.
+    func side(of uid: String, name: String) -> MatchSide? {
+        if playerAId != nil || playerBId != nil {
+            if playerAId == uid { return .a }
+            return playerBId == uid ? .b : nil
+        }
+        if playerA == name { return .a }
+        return playerB == name ? .b : nil
+    }
 }
 
 // A player's place in a tournament, as the host sees it.
