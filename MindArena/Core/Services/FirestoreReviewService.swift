@@ -31,9 +31,11 @@ struct FirestoreReviewService: ReviewServiceProtocol {
                 if quizzes[quizRef.documentID] == nil {
                     quizzes[quizRef.documentID] = try await quizRef.getDocument().data() ?? [:]
                 }
+                let quiz = quizzes[quizRef.documentID] ?? [:]
                 if let question = Self.decode(document.data(), id: document.documentID,
-                                              quizId: quizRef.documentID,
-                                              quiz: quizzes[quizRef.documentID] ?? [:]) {
+                                              quizId: quizRef.documentID, quiz: quiz) {
+                    // The creator hasn't sent this quiz for review yet.
+                    if question.status == .pending && !Self.isInReview(quiz) { continue }
                     found.append(question)
                 }
             }
@@ -62,6 +64,9 @@ struct FirestoreReviewService: ReviewServiceProtocol {
 
     func approve(_ question: ReviewQuestion, by admin: String) async throws -> ReviewQuestion {
         guard isFirebaseReady else { return try await MockReviewService.shared.approve(question, by: admin) }
+        let quizRef = db.collection("quizzes").document(question.quizId)
+        // The creator may have taken it back since the queue was loaded.
+        guard Self.isInReview(try await quizRef.getDocument().data() ?? [:]) else { throw ReviewError.notInReview }
         var updated = question
         updated.status = .approved
         updated.feedback = ""
@@ -73,7 +78,7 @@ struct FirestoreReviewService: ReviewServiceProtocol {
             $0.documentID == question.id || ($0.data()["reviewStatus"] as? String) == ReviewStatus.approved.rawValue
         }
         if allApproved {
-            try await db.collection("quizzes").document(question.quizId).updateData(["status": "published"])
+            try await quizRef.updateData(["status": "published"])
         }
 
         try await record(admin: admin, action: "approveQuestion",
@@ -131,6 +136,10 @@ struct FirestoreReviewService: ReviewServiceProtocol {
     }
 
     // MARK: Helpers
+
+    private static func isInReview(_ quiz: [String: Any]) -> Bool {
+        quiz["status"] as? String == QuizStatus.inReview.rawValue
+    }
 
     private func questionsRef(_ quizId: String) -> CollectionReference {
         db.collection("quizzes").document(quizId).collection("questions")
