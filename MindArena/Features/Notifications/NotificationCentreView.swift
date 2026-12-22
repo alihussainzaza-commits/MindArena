@@ -12,6 +12,7 @@ import SwiftUI
 final class NotificationCentreViewModel {
     let role: UserRole
     private(set) var items: [AppNotification] = []
+    private(set) var isLoading = true
 
     private let service: NotificationServiceProtocol
 
@@ -33,6 +34,7 @@ final class NotificationCentreViewModel {
 
     func load() async {
         items = await service.notifications(for: role)
+        isLoading = false
     }
 
     func markAllRead() async {
@@ -59,7 +61,10 @@ struct NotificationCentreView: View {
                          title: model.unreadCount == 0 ? "You're up to date" : "Your latest updates",
                          subtitle: model.intro)
 
-            if model.items.isEmpty {
+            if model.isLoading {
+                ProgressView("Loading notifications…")
+                    .frame(maxWidth: .infinity)
+            } else if model.items.isEmpty {
                 EmptyStateView(icon: "bell.slash", title: "No notifications",
                                message: "New updates will show up here.")
             } else {
@@ -89,6 +94,7 @@ struct NotificationCentreView: View {
             InfoNote(text: "Only updates relevant to your verified role are shown.", icon: "lock")
         }
         .task { await model.load() }
+        .refreshable { await model.load() }
     }
 }
 
