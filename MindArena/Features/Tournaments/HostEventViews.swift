@@ -14,6 +14,7 @@ struct HostEventsView: View {
     @Environment(HostRouter.self) private var router
     @State private var tournaments: [Tournament] = []
     @State private var showCompleted = false
+    @State private var isLoading = true
 
     private let service: TournamentServiceProtocol = FirestoreTournamentService()
 
@@ -22,7 +23,7 @@ struct HostEventsView: View {
     }
 
     var body: some View {
-        RoomScreen(navigationTitle: "Events") {
+        RoomScreen(navigationTitle: "Events", isWide: true) {
             ScreenHeader(contextLabel: "Challenge Host · Events", title: "Your tournaments")
 
             SegmentedTabs(options: [false, true], titleFor: { $0 ? "Completed" : "Upcoming" },
@@ -30,11 +31,14 @@ struct HostEventsView: View {
 
             PrimaryButton("Create tournament", icon: "plus") { router.push(.createRoom) }
 
-            if visible.isEmpty {
+            if isLoading {
+                ProgressView("Loading events…")
+                    .frame(maxWidth: .infinity)
+            } else if visible.isEmpty {
                 EmptyStateView(icon: "calendar", title: "No events here",
                                message: "Tournaments you publish will appear here.")
             } else {
-                VStack(spacing: MASpacing.sm) {
+                CardGrid {
                     ForEach(visible) { tournament in
                         Button {
                             router.push(.event(tournament))
@@ -48,7 +52,13 @@ struct HostEventsView: View {
                 }
             }
         }
-        .task { tournaments = await service.hostedTournaments() }
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        tournaments = await service.hostedTournaments()
+        isLoading = false
     }
 }
 
@@ -62,7 +72,7 @@ struct HostEventManagementView: View {
     private let service: TournamentServiceProtocol = FirestoreTournamentService()
 
     var body: some View {
-        RoomScreen(navigationTitle: tournament.name) {
+        RoomScreen(navigationTitle: tournament.name, isWide: true) {
             ScreenHeader(contextLabel: "Challenge Host · Event", title: "Manage \(tournament.name)")
 
             CardView {
@@ -78,7 +88,7 @@ struct HostEventManagementView: View {
                 .foregroundStyle(Color.ma.textPrimary)
             }
 
-            VStack(spacing: MASpacing.sm) {
+            CardGrid {
                 if tournament.status != .cancelled {
                     actionRow(tournament.status == .live ? "Run rounds" : "Start and run rounds",
                               icon: "play.circle", route: .rounds(tournament))
@@ -121,6 +131,9 @@ struct HostRegistrationsView: View {
     let tournament: Tournament
     @Environment(HostRouter.self) private var router
     @State private var registrations: [TournamentRegistration] = []
+    @State private var isLoading = true
+    // Rows get taller with the text size.
+    @ScaledMetric private var rowHeight: CGFloat = 60
 
     private let service: TournamentServiceProtocol = FirestoreTournamentService()
 
@@ -132,27 +145,35 @@ struct HostRegistrationsView: View {
                          title: "Registrations & rounds",
                          subtitle: "\(tournament.registrationText) · \(checkedIn) checked in")
 
-            List {
-                ForEach(registrations) { registration in
-                    HStack(spacing: MASpacing.md) {
-                        AvatarInitials(name: registration.name, size: 36, tint: Color.ma.reasoning)
-                        Text(registration.name)
-                            .font(MAFont.rowTitle)
-                        Spacer()
-                        Label(registration.checkedIn ? "Checked in" : "Awaiting check-in",
-                              systemImage: registration.checkedIn ? "checkmark.circle.fill" : "clock")
-                            .font(MAFont.caption.weight(.semibold))
-                            .foregroundStyle(registration.checkedIn ? Color.ma.correct : Color.ma.textMuted)
+            if isLoading {
+                ProgressView("Loading players…")
+                    .frame(maxWidth: .infinity)
+            } else if registrations.isEmpty {
+                EmptyStateView(icon: "person.3", title: "Nobody has registered yet",
+                               message: "Players appear here when they register.")
+            } else {
+                List {
+                    ForEach(registrations) { registration in
+                        HStack(spacing: MASpacing.md) {
+                            AvatarInitials(name: registration.name, size: 36, tint: Color.ma.reasoning)
+                            Text(registration.name)
+                                .font(MAFont.rowTitle)
+                            Spacer()
+                            Label(registration.checkedIn ? "Checked in" : "Awaiting check-in",
+                                  systemImage: registration.checkedIn ? "checkmark.circle.fill" : "clock")
+                                .font(MAFont.caption.weight(.semibold))
+                                .foregroundStyle(registration.checkedIn ? Color.ma.correct : Color.ma.textMuted)
+                        }
+                        .listRowBackground(Color.ma.bgSurface)
+                        .accessibilityElement(children: .combine)
                     }
-                    .listRowBackground(Color.ma.bgSurface)
-                    .accessibilityElement(children: .combine)
                 }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .scrollDisabled(true)
+                .frame(height: CGFloat(max(registrations.count, 1)) * rowHeight + 40)
+                .foregroundStyle(Color.ma.textPrimary)
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .scrollDisabled(true)
-            .frame(height: CGFloat(max(registrations.count, 1)) * 60 + 40)
-            .foregroundStyle(Color.ma.textPrimary)
 
             InfoNote(text: "Withdrawals free a place before check-in. No-shows lose their round; empty slots become byes.",
                      icon: "info.circle")
@@ -161,7 +182,13 @@ struct HostRegistrationsView: View {
                 router.push(.bracket(tournament))
             }
         }
-        .task { registrations = await service.registrations(for: tournament) }
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        registrations = await service.registrations(for: tournament)
+        isLoading = false
     }
 }
 
@@ -217,7 +244,7 @@ struct HostQuizSubmissionsView: View {
 
                 switch submission.status {
                 case .pending:
-                    HStack(spacing: MASpacing.sm) {
+                    AdaptiveStack(spacing: MASpacing.sm) {
                         PrimaryButton("Accept quiz", icon: "checkmark") {
                             update(submission.id) { $0.status = .accepted }
                         }

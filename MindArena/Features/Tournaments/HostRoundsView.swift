@@ -139,7 +139,7 @@ struct HostRoundsView: View {
     }
 
     var body: some View {
-        RoomScreen(navigationTitle: "Run rounds") {
+        RoomScreen(navigationTitle: "Run rounds", isWide: true) {
             ScreenHeader(contextLabel: "Challenge Host · \(model.tournament.name)",
                          title: title,
                          subtitle: "\(model.tournament.questionsPerRound) questions per match · winners advance, ties go to the faster player.")
@@ -214,8 +214,10 @@ struct HostRoundsView: View {
     private var roundMatches: some View {
         VStack(alignment: .leading, spacing: MASpacing.md) {
             RoomSectionHeader(title: "Matches this round")
-            ForEach(model.currentMatches) { match in
-                matchCard(match)
+            CardGrid {
+                ForEach(model.currentMatches) { match in
+                    matchCard(match)
+                }
             }
         }
     }
@@ -242,7 +244,7 @@ struct HostRoundsView: View {
                     Text("Room code \(code) · players join from their tournament page.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
-                    HStack(spacing: MASpacing.sm) {
+                    AdaptiveStack(spacing: MASpacing.sm) {
                         SecondaryButton("Open lobby", icon: "person.2") {
                             Task {
                                 if let room = await model.openRoomIfNeeded(match) { router.push(.lobby(room)) }

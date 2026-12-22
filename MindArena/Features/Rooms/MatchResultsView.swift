@@ -111,12 +111,12 @@ struct MatchResultsView: View {
     let onPlayAgain: () -> Void
 
     var body: some View {
-        RoomScreen(navigationTitle: "Results") {
+        RoomScreen(navigationTitle: "Results", isWide: true) {
             ScreenHeader(contextLabel: "Player · \(model.room.quizTitle) results",
                          title: "Your match results")
 
             if let result = model.result {
-                HStack(spacing: MASpacing.md) {
+                AdaptiveStack {
                     MetricTile(value: result.points.formatted(), label: "Points", icon: "star")
                     MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct", icon: "checkmark")
                     MetricTile(value: "+\(result.xpEarned)", label: "XP earned", icon: "bolt")
@@ -144,23 +144,25 @@ struct MatchResultsView: View {
                     .accessibilityElement(children: .combine)
                 }
 
-                VStack(alignment: .leading, spacing: MASpacing.md) {
-                    RoomSectionHeader(title: "Final standings")
-                    VStack(spacing: MASpacing.sm) {
-                        ForEach(result.standings) { standing in
-                            StandingRow(standing: standing)
+                SideBySide {
+                    VStack(alignment: .leading, spacing: MASpacing.md) {
+                        RoomSectionHeader(title: "Final standings")
+                        VStack(spacing: MASpacing.sm) {
+                            ForEach(result.standings) { standing in
+                                StandingRow(standing: standing)
+                            }
                         }
                     }
-                }
+                } trailing: {
+                    InfoNote(text: result.strengthTip, icon: "lightbulb")
 
-                InfoNote(text: result.strengthTip, icon: "lightbulb")
-
-                VStack(spacing: MASpacing.sm) {
-                    PrimaryButton("Play again", icon: "arrow.clockwise", action: onPlayAgain)
-                    NavigationLink(value: MatchRoute.answerReview) {
-                        ButtonLabel(title: "Review answers", icon: "list.bullet.clipboard", style: .secondary)
+                    VStack(spacing: MASpacing.sm) {
+                        PrimaryButton("Play again", icon: "arrow.clockwise", action: onPlayAgain)
+                        NavigationLink(value: MatchRoute.answerReview) {
+                            ButtonLabel(title: "Review answers", icon: "list.bullet.clipboard", style: .secondary)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             } else {
                 ProgressView("Loading results…")

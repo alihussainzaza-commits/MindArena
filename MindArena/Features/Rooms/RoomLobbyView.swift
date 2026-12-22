@@ -171,37 +171,39 @@ struct RoomLobbyView: View {
 
     var body: some View {
         @Bindable var model = model
-        RoomScreen(navigationTitle: "Room lobby") {
+        RoomScreen(navigationTitle: "Room lobby", isWide: true) {
             ScreenHeader(contextLabel: "Player · Room lobby", title: model.room.name)
 
-            roomInfoCard
+            SideBySide {
+                roomInfoCard
 
-            if model.everyoneReady {
-                readyCard
-            }
+                if model.everyoneReady {
+                    readyCard
+                }
 
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                RoomSectionHeader(title: "Players \(model.players.count)/\(model.room.maxPlayers)")
-                VStack(spacing: MASpacing.sm) {
-                    ForEach(model.players) { player in
-                        LobbyPlayerRow(player: player, isCurrentUser: player.id == model.currentUserID)
+                VStack(alignment: .leading, spacing: MASpacing.md) {
+                    RoomSectionHeader(title: "Players \(model.players.count)/\(model.room.maxPlayers)")
+                    VStack(spacing: MASpacing.sm) {
+                        ForEach(model.players) { player in
+                            LobbyPlayerRow(player: player, isCurrentUser: player.id == model.currentUserID)
+                        }
                     }
                 }
-            }
+            } trailing: {
+                InfoNote(text: "Ready? \(model.room.hostName) starts when everyone is set. If you switch apps we'll send you a notification when the game starts. If disconnected, your spot is held for 45 seconds.",
+                         icon: "wifi")
 
-            InfoNote(text: "Ready? \(model.room.hostName) starts when everyone is set. If you switch apps we'll send you a notification when the game starts. If disconnected, your spot is held for 45 seconds.",
-                     icon: "wifi")
-
-            VStack(spacing: MASpacing.sm) {
-                let isReady = model.me?.isReady ?? false
-                PrimaryButton(isReady ? "Not ready" : "I'm ready",
-                              icon: isReady ? "xmark.circle" : "checkmark.circle") {
-                    model.toggleReady()
-                }
-                SecondaryButton("Leave room", icon: "rectangle.portrait.and.arrow.forward") {
-                    Task {
-                        await model.leave()
-                        exit()
+                VStack(spacing: MASpacing.sm) {
+                    let isReady = model.me?.isReady ?? false
+                    PrimaryButton(isReady ? "Not ready" : "I'm ready",
+                                  icon: isReady ? "xmark.circle" : "checkmark.circle") {
+                        model.toggleReady()
+                    }
+                    SecondaryButton("Leave room", icon: "rectangle.portrait.and.arrow.forward") {
+                        Task {
+                            await model.leave()
+                            exit()
+                        }
                     }
                 }
             }

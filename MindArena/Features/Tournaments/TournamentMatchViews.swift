@@ -171,7 +171,7 @@ struct TournamentRoundResultView: View {
                          title: "You're through!",
                          subtitle: "You advance to the \(nextRound).")
 
-            HStack(spacing: MASpacing.md) {
+            AdaptiveStack {
                 MetricTile(value: "1,240", label: "Alex (you)", icon: "crown")
                 MetricTile(value: "1,090", label: "Jo Chen", icon: "person")
             }

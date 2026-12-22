@@ -13,6 +13,7 @@ import SwiftUI
 final class BracketViewModel {
     let tournament: Tournament
     private(set) var matches: [BracketMatch] = []
+    private(set) var isLoading = true
 
     private let service: TournamentServiceProtocol
 
@@ -34,6 +35,7 @@ final class BracketViewModel {
 
     func load() async {
         matches = await service.bracket(for: tournament)
+        isLoading = false
     }
 }
 
@@ -59,6 +61,15 @@ struct BracketView: View {
                              title: isHost ? "Tournament bracket" : "Your path to the title",
                              subtitle: isHost ? "Single elimination" : "Single elimination · Your branch is highlighted below.")
                     .padding(.horizontal, MASpacing.page)
+
+                if model.isLoading {
+                    ProgressView("Loading bracket…")
+                        .frame(maxWidth: .infinity)
+                } else if model.matches.isEmpty {
+                    EmptyStateView(icon: "square.grid.3x3", title: "No bracket yet",
+                                   message: "It appears when at least 2 players have registered.")
+                        .padding(.horizontal, MASpacing.page)
+                }
 
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: MASpacing.lg) {
@@ -94,12 +105,15 @@ struct BracketView: View {
                 .padding(.horizontal, MASpacing.page)
             }
             .padding(.vertical, MASpacing.lg)
-            .maReadableWidth()
+            // The rounds scroll sideways, so iPad can show more of them at once.
+            .frame(maxWidth: 1040)
+            .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
         .navigationTitle("Bracket")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
+        .refreshable { await model.load() }
     }
 }
 

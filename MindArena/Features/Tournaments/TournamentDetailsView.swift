@@ -152,7 +152,7 @@ struct TournamentDetailsView: View {
 
     var body: some View {
         let tournament = model.tournament
-        RoomScreen(navigationTitle: tournament.name) {
+        RoomScreen(navigationTitle: tournament.name, isWide: true) {
             ScreenHeader(contextLabel: "Player · My tournament", title: tournament.name,
                          subtitle: "Road to the crown.")
 
@@ -166,25 +166,27 @@ struct TournamentDetailsView: View {
                 .foregroundStyle(Color.ma.textPrimary)
             }
 
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                RoomSectionHeader(title: "Your path to the final")
+            SideBySide {
+                VStack(alignment: .leading, spacing: MASpacing.md) {
+                    RoomSectionHeader(title: "Your path to the final")
+                    VStack(spacing: MASpacing.sm) {
+                        ForEach(model.rounds) { RoundStepRow(step: $0) }
+                    }
+                }
+            } trailing: {
+                InfoNote(text: "Champion rewards: \(tournament.rewardBadge) badge + \(tournament.rewardXP) bonus XP. Ties are decided by total answer time.",
+                         icon: "crown")
+
                 VStack(spacing: MASpacing.sm) {
-                    ForEach(model.rounds) { RoundStepRow(step: $0) }
-                }
-            }
-
-            InfoNote(text: "Champion rewards: \(tournament.rewardBadge) badge + \(tournament.rewardXP) bonus XP. Ties are decided by total answer time.",
-                     icon: "crown")
-
-            VStack(spacing: MASpacing.sm) {
-                if tournament.isRegistered { checkInOrJoin }
-                NavigationLink(value: TournamentRoute.bracket(tournament)) {
-                    ButtonLabel(title: "View full bracket", icon: "square.grid.3x3", style: .secondary)
-                }
-                .buttonStyle(.plain)
-                if tournament.canWithdraw {
-                    TextLink("Withdraw from tournament") { showWithdraw = true }
-                        .frame(maxWidth: .infinity, minHeight: MASize.hitTarget)
+                    if tournament.isRegistered { checkInOrJoin }
+                    NavigationLink(value: TournamentRoute.bracket(tournament)) {
+                        ButtonLabel(title: "View full bracket", icon: "square.grid.3x3", style: .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    if tournament.canWithdraw {
+                        TextLink("Withdraw from tournament") { showWithdraw = true }
+                            .frame(maxWidth: .infinity, minHeight: MASize.hitTarget)
+                    }
                 }
             }
         }
@@ -332,7 +334,7 @@ struct DestructiveButton: View {
                 Text(title).font(.headline)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: MASize.buttonLarge)
+            .frame(minHeight: MASize.buttonLarge)
             .foregroundStyle(Color.ma.textOnPrimary)
             .background(Color.ma.wrong)
             .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))

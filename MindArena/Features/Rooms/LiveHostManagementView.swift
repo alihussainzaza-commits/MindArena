@@ -204,62 +204,64 @@ struct LiveHostManagementView: View {
 
     var body: some View {
         @Bindable var model = model
-        RoomScreen(navigationTitle: model.room.name) {
+        RoomScreen(navigationTitle: model.room.name, isWide: true) {
             ScreenHeader(contextLabel: "Challenge Host · \(model.isPaused ? "Paused" : "Live")",
                          title: model.room.name)
 
-            HStack(spacing: MASpacing.md) {
+            AdaptiveStack {
                 MetricTile(value: "\(model.room.currentQuestion)/\(model.totalQuestions)", label: "Question", icon: "number")
                 MetricTile(value: "\(model.timeLeft)s", label: "Time left", icon: "clock")
                 MetricTile(value: "\(model.answeredCount)/\(model.activePlayers.count)", label: "Answered", icon: "checkmark")
             }
 
-            if model.isPaused {
-                pausedCard
-            } else {
-                questionCard
-            }
-
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                RoomSectionHeader(title: "Live controls")
-                HStack(spacing: MASpacing.sm) {
-                    SecondaryButton(model.isPaused ? "Resume" : "Pause game",
-                                    icon: model.isPaused ? "play.fill" : "pause.fill") {
-                        model.togglePause()
-                    }
-                    SecondaryButton("Skip question", icon: "forward.end") {
-                        model.skipQuestion()
-                    }
+            SideBySide {
+                if model.isPaused {
+                    pausedCard
+                } else {
+                    questionCard
                 }
-            }
 
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                RoomSectionHeader(title: "Manage players", actionTitle: "Invite code") {
-                    showShare = true
-                }
-                VStack(spacing: MASpacing.sm) {
-                    ForEach(model.allPlayers) { player in
-                        LivePlayerRow(player: player) {
-                            model.playerToRemove = player
+                VStack(alignment: .leading, spacing: MASpacing.md) {
+                    RoomSectionHeader(title: "Live controls")
+                    AdaptiveStack(spacing: MASpacing.sm) {
+                        SecondaryButton(model.isPaused ? "Resume" : "Pause game",
+                                        icon: model.isPaused ? "play.fill" : "pause.fill") {
+                            model.togglePause()
+                        }
+                        SecondaryButton("Skip question", icon: "forward.end") {
+                            model.skipQuestion()
                         }
                     }
                 }
-            }
+            } trailing: {
+                VStack(alignment: .leading, spacing: MASpacing.md) {
+                    RoomSectionHeader(title: "Manage players", actionTitle: "Invite code") {
+                        showShare = true
+                    }
+                    VStack(spacing: MASpacing.sm) {
+                        ForEach(model.allPlayers) { player in
+                            LivePlayerRow(player: player) {
+                                model.playerToRemove = player
+                            }
+                        }
+                    }
+                }
 
-            Button(role: .destructive) {
-                model.showEndConfirmation = true
-            } label: {
-                Label("End game for everyone", systemImage: "stop.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: MASize.buttonLarge)
-                    .foregroundStyle(Color.ma.textError)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                            .stroke(Color.ma.textError, lineWidth: 1)
-                    )
+                Button(role: .destructive) {
+                    model.showEndConfirmation = true
+                } label: {
+                    Label("End game for everyone", systemImage: "stop.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: MASize.buttonLarge)
+                        .foregroundStyle(Color.ma.textError)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
+                                .stroke(Color.ma.textError, lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
         .navigationBarBackButtonHidden()
         .task { await model.start() }
@@ -324,7 +326,7 @@ struct LiveHostManagementView: View {
                 Text("Question \(model.room.currentQuestion) of \(model.totalQuestions) · \(model.answeredCount) of \(model.activePlayers.count) players answered")
                     .font(MAFont.caption.weight(.semibold))
                     .foregroundStyle(Color.ma.textPrimary)
-                HStack(spacing: MASpacing.sm) {
+                AdaptiveStack(spacing: MASpacing.sm) {
                     PrimaryButton("Resume match", icon: "play.fill") { model.togglePause() }
                     SecondaryButton("End match early") { model.showEndConfirmation = true }
                 }
@@ -342,7 +344,7 @@ private struct LivePlayerRow: View {
     private var isRemoved: Bool { player.connection == .removed || player.connection == .left }
 
     var body: some View {
-        HStack(spacing: MASpacing.md) {
+        AdaptiveStack {
             AvatarInitials(name: player.nickname, size: 36, tint: Color.ma.reasoning)
             VStack(alignment: .leading, spacing: 2) {
                 Text(player.nickname)
@@ -407,7 +409,7 @@ struct EndGameSheet: View {
                         Label("Confirm and show standings", systemImage: "stop.fill")
                             .font(.headline)
                             .frame(maxWidth: .infinity)
-                            .frame(height: MASize.buttonLarge)
+                            .frame(minHeight: MASize.buttonLarge)
                             .foregroundStyle(Color.ma.textOnPrimary)
                             .background(Color.ma.wrong)
                             .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
@@ -477,42 +479,44 @@ struct HostMatchResultsView: View {
     }
 
     var body: some View {
-        RoomScreen(navigationTitle: "Results") {
+        RoomScreen(navigationTitle: "Results", isWide: true) {
             ScreenHeader(contextLabel: "Challenge Host · \(room.name)",
                          title: "Match complete",
                          subtitle: "\(room.quizTitle) · \(room.players.count) players")
 
             if isTournament { tournamentCard }
 
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                RoomSectionHeader(title: "Final standings")
-                if standings.isEmpty {
-                    EmptyStateView(icon: "person.2", title: "No players", message: "Nobody joined this match.")
-                } else {
-                    VStack(spacing: MASpacing.sm) {
-                        ForEach(standings) { StandingRow(standing: $0) }
-                    }
-                }
-            }
-
-            InfoNote(text: "Scores are saved. Players receive match XP and eligible badges; early-ended matches award only earned points.",
-                     icon: "checkmark.seal")
-
-            VStack(spacing: MASpacing.sm) {
-                if isTournament {
-                    if let tournament = result.tournament {
-                        PrimaryButton("Back to rounds", icon: "square.grid.3x3", isEnabled: !result.isSaving) {
-                            router.returnToRounds(of: tournament)
+            SideBySide {
+                VStack(alignment: .leading, spacing: MASpacing.md) {
+                    RoomSectionHeader(title: "Final standings")
+                    if standings.isEmpty {
+                        EmptyStateView(icon: "person.2", title: "No players", message: "Nobody joined this match.")
+                    } else {
+                        VStack(spacing: MASpacing.sm) {
+                            ForEach(standings) { StandingRow(standing: $0) }
                         }
                     }
-                } else {
-                    PrimaryButton("Create another room", icon: "plus") {
-                        router.popToRoot()
-                        router.push(.createRoom)
-                    }
                 }
-                SecondaryButton("Back to hosting hub", icon: "chevron.left") {
-                    router.popToRoot()
+            } trailing: {
+                InfoNote(text: "Scores are saved. Players receive match XP and eligible badges; early-ended matches award only earned points.",
+                         icon: "checkmark.seal")
+
+                VStack(spacing: MASpacing.sm) {
+                    if isTournament {
+                        if let tournament = result.tournament {
+                            PrimaryButton("Back to rounds", icon: "square.grid.3x3", isEnabled: !result.isSaving) {
+                                router.returnToRounds(of: tournament)
+                            }
+                        }
+                    } else {
+                        PrimaryButton("Create another room", icon: "plus") {
+                            router.popToRoot()
+                            router.push(.createRoom)
+                        }
+                    }
+                    SecondaryButton("Back to hosting hub", icon: "chevron.left") {
+                        router.popToRoot()
+                    }
                 }
             }
         }
