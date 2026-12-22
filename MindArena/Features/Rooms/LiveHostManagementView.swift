@@ -423,9 +423,50 @@ struct EndGameSheet: View {
 
 // MARK: - Host results
 
+// Saves the result of a tournament match as soon as it ends, so the winner
+// moves on (or becomes champion) without the host doing anything else.
+@MainActor
+@Observable
+final class TournamentResultViewModel {
+    private(set) var tournament: Tournament?
+    private(set) var winner: String?
+    private(set) var champion: String?
+    private(set) var isSaving = false
+    private(set) var hasFailed = false
+
+    private let service: TournamentServiceProtocol
+
+    init(service: TournamentServiceProtocol? = nil) {
+        self.service = service ?? FirestoreTournamentService()
+    }
+
+    func save(_ room: GameRoom) async {
+        guard !room.tournamentId.isEmpty, winner == nil, !isSaving else { return }
+        isSaving = true
+        hasFailed = false
+        defer { isSaving = false }
+
+        tournament = await service.hostedTournaments().first { $0.id == room.tournamentId }
+        guard let tournament,
+              let match = await service.bracket(for: tournament).first(where: { $0.roomId == room.id }) else {
+            hasFailed = true
+            return
+        }
+        _ = await service.finish(match, in: tournament)
+        // Loaded again to be sure the winner was really saved.
+        let saved = await service.bracket(for: tournament)
+        winner = saved.first { $0.id == match.id }?.winner
+        champion = BracketBuilder.champion(saved)
+        hasFailed = winner == nil
+    }
+}
+
 struct HostMatchResultsView: View {
     let room: GameRoom
     @Environment(HostRouter.self) private var router
+    @State private var result = TournamentResultViewModel()
+
+    private var isTournament: Bool { !room.tournamentId.isEmpty }
 
     // Highest score first. Removed players keep their points.
     private var standings: [MatchStanding] {
@@ -440,6 +481,8 @@ struct HostMatchResultsView: View {
             ScreenHeader(contextLabel: "Challenge Host · \(room.name)",
                          title: "Match complete",
                          subtitle: "\(room.quizTitle) · \(room.players.count) players")
+
+            if isTournament { tournamentCard }
 
             VStack(alignment: .leading, spacing: MASpacing.md) {
                 RoomSectionHeader(title: "Final standings")
@@ -456,9 +499,17 @@ struct HostMatchResultsView: View {
                      icon: "checkmark.seal")
 
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Create another room", icon: "plus") {
-                    router.popToRoot()
-                    router.push(.createRoom)
+                if isTournament {
+                    if let tournament = result.tournament {
+                        PrimaryButton("Back to rounds", icon: "square.grid.3x3", isEnabled: !result.isSaving) {
+                            router.returnToRounds(of: tournament)
+                        }
+                    }
+                } else {
+                    PrimaryButton("Create another room", icon: "plus") {
+                        router.popToRoot()
+                        router.push(.createRoom)
+                    }
                 }
                 SecondaryButton("Back to hosting hub", icon: "chevron.left") {
                     router.popToRoot()
@@ -466,6 +517,37 @@ struct HostMatchResultsView: View {
             }
         }
         .navigationBarBackButtonHidden()
+        .task { await result.save(room) }
+    }
+
+    // Who goes through, or the champion after the final.
+    private var tournamentCard: some View {
+        CardView(fill: Color.ma.bgSelected) {
+            VStack(alignment: .leading, spacing: MASpacing.sm) {
+                if let champion = result.champion {
+                    Label("Champion: \(champion)", systemImage: "crown.fill")
+                        .font(MAFont.section)
+                        .foregroundStyle(Color.ma.accent)
+                    Text("They collect +\(XPEngine.championBonus) XP and the Campus Champion badge on their Progress screen.")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
+                } else if let winner = result.winner {
+                    Label("\(winner) advances", systemImage: "checkmark.circle.fill")
+                        .font(MAFont.section)
+                        .foregroundStyle(Color.ma.correct)
+                } else if result.hasFailed {
+                    Text("The match result couldn't be saved. Check your connection and try again.")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textError)
+                    SecondaryButton("Try again", icon: "arrow.clockwise") {
+                        Task { await result.save(room) }
+                    }
+                } else {
+                    ProgressView("Saving the match result…")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 

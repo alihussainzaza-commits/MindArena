@@ -40,7 +40,12 @@ final class HostRoundsViewModel {
         return matches.filter { $0.round == currentRound && !$0.isBye }
     }
 
+    // The event passed in can be old, so its status is loaded again. Otherwise
+    // a running tournament could show "Start" and lose its bracket.
     func load() async {
+        if let latest = await service.hostedTournaments().first(where: { $0.id == tournament.id }) {
+            tournament = latest
+        }
         matches = await service.bracket(for: tournament)
         isLoading = false
     }

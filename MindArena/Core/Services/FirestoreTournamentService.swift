@@ -214,6 +214,7 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         guard isFirebaseReady else { return await sample.finish(match, in: tournament) }
         var matches = await loadMatches(tournament.id)
         guard let index = matches.firstIndex(where: { $0.id == match.id }),
+              !matches[index].isDecided,
               let roomId = matches[index].roomId else { return matches }
         let roomRef = db.collection("rooms").document(roomId)
         let players = (try? await roomRef.collection("players").getDocuments())?.documents ?? []
