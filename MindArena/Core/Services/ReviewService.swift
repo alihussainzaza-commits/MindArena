@@ -10,10 +10,12 @@ import Foundation
 // Errors the admin can hit while reviewing.
 enum ReviewError: LocalizedError {
     case feedbackRequired
+    case notInReview
 
     var errorDescription: String? {
         switch self {
         case .feedbackRequired: "Add feedback for the creator before rejecting."
+        case .notInReview: "This quiz isn't waiting for review any more. Go back and refresh the queue."
         }
     }
 }

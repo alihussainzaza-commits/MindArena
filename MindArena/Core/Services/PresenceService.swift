@@ -15,12 +15,20 @@ import FirebaseDatabase
 // If a phone drops off, the server writes the "offline" part by itself (onDisconnect),
 // so the host finds out even when the app can't say goodbye.
 
-// The player's side: tells the room we're here and notices when we drop.
+// One phone's side: tells the room we're here and notices when we drop.
+// Players use it, and so does the host.
 @MainActor
 @Observable
 final class PresenceService {
     // False while the phone has no network or can't reach Firebase.
     private(set) var isOnline = true
+    // When the connection dropped, while it's still down.
+    private(set) var lostAt: Date?
+    // Runs before we say we're back, with the time we dropped (nil the first time).
+    // The host uses it to move the timer on before the players carry on.
+    var onReturn: ((Date?) async -> Void)?
+    // True after the first connection is fully set up.
+    private(set) var isReady = false
 
     private let roomId: String
     private let uid: String
@@ -28,6 +36,7 @@ final class PresenceService {
     private var isConnected = false
     // .info/connected starts as false, so it only counts as a drop after the first connect.
     private var hasConnectedOnce = false
+    private var isStopped = false
     private var connectedHandle: DatabaseHandle?
     private let monitor = NWPathMonitor()
 
@@ -65,12 +74,15 @@ final class PresenceService {
     // Forces Firebase to try again now instead of waiting for its own retry.
     func reconnectNow() {
         guard FirebaseApp.app() != nil else { return }
+        // Only counts as connected again once Firebase says so.
+        isConnected = false
         Database.database().goOffline()
         Database.database().goOnline()
     }
 
     // The match ended or the player left on purpose, so nobody has to wait 45 s for them.
     func stop() {
+        isStopped = true
         monitor.cancel()
         guard let connectedHandle else { return }
         connectedRef.removeObserver(withHandle: connectedHandle)
@@ -80,14 +92,37 @@ final class PresenceService {
     }
 
     private func connectionChanged(_ connected: Bool) {
-        isConnected = connected
-        if connected {
-            hasConnectedOnce = true
-            // Set up the "I dropped" message first, then say we're here.
-            ref.onDisconnectSetValue(["online": false, "disconnectedAt": ServerValue.timestamp()])
-            ref.setValue(["online": true, "lastSeen": ServerValue.timestamp()])
+        guard !isStopped else { return }
+        guard connected, let onReturn else {
+            isConnected = connected
+            if connected { sayOnline() }
+            update()
+            return
         }
-        update()
+        Task {
+            let droppedAt = await savedDrop() ?? lostAt
+            await onReturn(droppedAt)
+            guard !isStopped else { return }
+            isConnected = true
+            sayOnline()
+            update()
+        }
+    }
+
+    private func sayOnline() {
+        hasConnectedOnce = true
+        isReady = true
+        // Set up the "I dropped" message first, then say we're here.
+        ref.onDisconnectSetValue(["online": false, "disconnectedAt": ServerValue.timestamp()])
+        ref.setValue(["online": true, "lastSeen": ServerValue.timestamp()])
+    }
+
+    // The time the server saw us drop. This also works after the app was closed.
+    private func savedDrop() async -> Date? {
+        guard let data = try? await ref.getData().value as? [String: Any],
+              data["online"] as? Bool == false,
+              let milliseconds = (data["disconnectedAt"] as? NSNumber)?.doubleValue else { return nil }
+        return Date(timeIntervalSince1970: milliseconds / 1000)
     }
 
     private func networkChanged(_ available: Bool) {
@@ -100,10 +135,16 @@ final class PresenceService {
 
     private func update() {
         isOnline = hasNetwork && (isConnected || !hasConnectedOnce)
+        if isOnline {
+            lostAt = nil
+        } else if lostAt == nil {
+            lostAt = ServerClock.now
+        }
     }
 }
 
-// The host's side: reads everyone's presence in the room.
+// Reads everyone's presence in the room. The host watches the players,
+// and the players watch the host.
 @MainActor
 @Observable
 final class RoomPresenceWatcher {

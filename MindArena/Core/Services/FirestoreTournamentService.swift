@@ -145,13 +145,15 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         return updated
     }
 
-    // Registered players are told through notifications in a later phase.
     func cancel(_ tournament: Tournament, reason: CancelReason) async {
         guard isFirebaseReady else { return }
         try? await events.document(tournament.id).updateData([
             "status": TournamentStatus.cancelled.rawValue,
             "cancelReason": reason.rawValue
         ])
+        await NotificationSender.send(toAll: await registrations(for: tournament).map(\.id), icon: "xmark.circle",
+                                      title: "\(tournament.name) was cancelled",
+                                      body: "Reason: \(reason.rawValue). Your place has been released.")
     }
 
     // MARK: Bracket and rounds
@@ -197,10 +199,14 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
     // Saves round 1 and marks the event live.
     func start(_ tournament: Tournament) async -> [BracketMatch] {
         guard isFirebaseReady else { return await sample.start(tournament) }
-        let matches = BracketBuilder.firstRound(await entrants(for: tournament))
+        let players = await entrants(for: tournament)
+        let matches = BracketBuilder.firstRound(players)
         guard !matches.isEmpty else { return [] }
         await save(matches, in: tournament.id)
         try? await events.document(tournament.id).updateData(["status": TournamentStatus.live.rawValue])
+        await NotificationSender.send(toAll: players.map(\.id), icon: "trophy",
+                                      title: "\(tournament.name) has started",
+                                      body: "Check in on the tournament page now or you get a no-show loss.")
         return matches
     }
 
@@ -223,6 +229,9 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         room.tournamentId = tournament.id
         try await matchesRef(tournament.id).document(match.id)
             .updateData(["roomId": room.id, "roomCode": room.code])
+        await NotificationSender.send(toAll: [match.playerAId, match.playerBId].compactMap { $0 }, icon: "play.circle",
+                                      title: "Your match room is open",
+                                      body: "\(tournament.name): \(match.playerA ?? "") vs \(match.playerB ?? ""). Join from the tournament page.")
         return room
     }
 
@@ -254,9 +263,20 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
                 .reduce(0) { $0 + Double($1.data()["timeTakenMs"] as? Int ?? 0) }
         }
         let current = matches[index]
-        matches[index].winner = BracketBuilder.winner(of: current,
+        // Someone who left or didn't reconnect in 45 s loses, even with more points.
+        func isGone(_ id: String?) -> Bool {
+            let status = players.first { $0.documentID == id }?.data()["status"] as? String
+            return status == PlayerConnection.left.rawValue || status == PlayerConnection.removed.rawValue
+        }
+        let aIsGone = isGone(current.playerAId)
+        let bIsGone = isGone(current.playerBId)
+        if aIsGone != bIsGone {
+            matches[index].winner = BracketBuilder.walkover(current, aIsHere: !aIsGone, bIsHere: !bIsGone)
+        } else {
+            matches[index].winner = BracketBuilder.winner(of: current,
                                                       scoreA: score(current.playerAId), scoreB: score(current.playerBId),
                                                       timeA: time(current.playerAId), timeB: time(current.playerBId))
+        }
         matches = await saveResult(matches, in: tournament)
         try? await roomRef.updateData(["status": RoomStatus.ended.rawValue])
         return matches
@@ -275,6 +295,9 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
                                                    aIsHere: here.contains(current.playerAId ?? ""),
                                                    bIsHere: here.contains(current.playerBId ?? "")) else { return matches }
         matches[index].winner = winner
+        let missing = [current.playerAId, current.playerBId].compactMap { $0 }.filter { !here.contains($0) }
+        await NotificationSender.send(toAll: missing, icon: "person.slash", title: "No-show in \(tournament.name)",
+                                      body: "You didn't check in for your match, so you're out of the tournament.")
         return await saveResult(matches, in: tournament)
     }
 

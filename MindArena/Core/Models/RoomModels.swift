@@ -156,6 +156,7 @@ struct GameRoom: Identifiable, Hashable {
     var tournamentId: String = ""
 
     var isFull: Bool { players.count >= maxPlayers }
+    var hasTimer: Bool { timerSeconds > 0 }
 
     // 0-based index of the question being played.
     var questionIndex: Int { currentQuestion - 1 }

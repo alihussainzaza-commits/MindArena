@@ -54,6 +54,11 @@ struct FirestoreNotificationService: NotificationServiceProtocol {
 // Sends a notification to another user. Other features (badges, tournaments,
 // role requests) can call this too.
 enum NotificationSender {
+    // The same message for a group, e.g. everyone registered for a tournament.
+    static func send(toAll uids: [String], icon: String, title: String, body: String) async {
+        for uid in uids { await send(to: uid, icon: icon, title: title, body: body) }
+    }
+
     static func send(to uid: String, icon: String, title: String, body: String) async {
         guard FirebaseApp.app() != nil, !uid.isEmpty else { return }
         _ = try? await Firestore.firestore().collection("users").document(uid).collection("notifications")
