@@ -10,6 +10,8 @@ import SwiftUI
 // Scrolling screen with the standard page padding, kept readable-width on iPad.
 struct RoomScreen<Content: View>: View {
     let navigationTitle: String
+    // Screens with two columns use more of the iPad's width.
+    var isWide = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -19,11 +21,68 @@ struct RoomScreen<Content: View>: View {
             }
             .padding(.horizontal, MASpacing.page)
             .padding(.vertical, MASpacing.lg)
-            .maReadableWidth()
+            .frame(maxWidth: isWide ? 1040 : MASpacing.readableWidth)
+            .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
         .navigationTitle(navigationTitle)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// Two columns on iPad, one under the other on iPhone. Very large text also
+// gets one column so it isn't squeezed.
+struct SideBySide<Leading: View, Trailing: View>: View {
+    @ViewBuilder let leading: () -> Leading
+    @ViewBuilder let trailing: () -> Trailing
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var layout: AnyLayout {
+        sizeClass == .regular && !typeSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: MASpacing.xl))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: MASpacing.xl))
+    }
+
+    var body: some View {
+        layout {
+            VStack(alignment: .leading, spacing: MASpacing.xl) { leading() }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            VStack(alignment: .leading, spacing: MASpacing.xl) { trailing() }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+    }
+}
+
+// Items in a row, or one under the other when the text is very large.
+struct AdaptiveStack<Content: View>: View {
+    var spacing: CGFloat = MASpacing.md
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: spacing, content: content)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(spacing: spacing, content: content)
+        }
+    }
+}
+
+// A list of cards: two per row on iPad, one on iPhone.
+struct CardGrid<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var columns: [GridItem] {
+        let count = sizeClass == .regular && !typeSize.isAccessibilitySize ? 2 : 1
+        return Array(repeating: GridItem(.flexible(), spacing: MASpacing.md, alignment: .top), count: count)
+    }
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: MASpacing.md, content: content)
     }
 }
 
@@ -139,7 +198,7 @@ struct RoomCard: View {
                     }
                     Spacer()
                 }
-                HStack {
+                AdaptiveStack {
                     Label("\(room.hostName)'s room", systemImage: "person")
                     Spacer()
                     Label("\(room.players.count)/\(room.maxPlayers) · \(room.status.title)",
@@ -151,7 +210,7 @@ struct RoomCard: View {
                 Text(room.isFull ? "Room full" : "Join room")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
-                    .frame(height: MASize.button)
+                    .frame(minHeight: MASize.button)
                     .foregroundStyle(room.isFull ? Color.ma.textMuted : Color.ma.textOnPrimary)
                     .background(room.isFull ? Color.ma.bgDisabled : Color.ma.primary)
                     .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
@@ -168,7 +227,7 @@ struct LobbyPlayerRow: View {
     var isCurrentUser: Bool = false
 
     var body: some View {
-        HStack(spacing: MASpacing.md) {
+        AdaptiveStack {
             AvatarInitials(name: player.nickname, size: 40,
                            tint: isCurrentUser ? Color.ma.primary : Color.ma.reasoning)
             VStack(alignment: .leading, spacing: 2) {

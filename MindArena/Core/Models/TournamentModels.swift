@@ -41,10 +41,25 @@ struct Tournament: Identifiable, Hashable {
     var rewardBadge: String = "Campus Champion"
     // Whether the signed-in player has a place.
     var isRegistered: Bool = false
+    var isCheckedIn: Bool = false
     var hostId: String = ""
     var quizId: String = ""
 
     var rounds: Int { BracketBuilder.rounds(for: maxPlayers) }
+
+    // Check-in opens an hour before the start, or as soon as the host starts.
+    var isCheckInOpen: Bool {
+        switch status {
+        case .live: true
+        case .scheduled, .registrationOpen: startAt.timeIntervalSinceNow < 3600
+        case .completed, .cancelled: false
+        }
+    }
+
+    // A place can only be given up before checking in and before round 1.
+    var canWithdraw: Bool {
+        isRegistered && !isCheckedIn && (status == .scheduled || status == .registrationOpen)
+    }
 
     var categoryName: String {
         SeedData.categories.first { $0.token == category }?.name ?? category.rawValue.capitalized
@@ -63,6 +78,7 @@ struct Tournament: Identifiable, Hashable {
         if let quiz = settings.quiz {
             quizTitle = quiz.title
             category = quiz.category
+            questionsPerRound = quiz.questionCount
         }
         maxPlayers = settings.playerLimit
         timerSeconds = settings.timerSeconds
@@ -101,6 +117,11 @@ struct BracketMatch: Identifiable, Hashable {
     // Position in its round, from 1. Ids look like "r2-3".
     var slot: Int { Int(id.split(separator: "-").last ?? "") ?? 1 }
     var isDecided: Bool { winner != nil }
+    var winnerId: String? {
+        if winner == nil { return nil }
+        if winner == playerA { return playerAId }
+        return winner == playerB ? playerBId : nil
+    }
     var isReady: Bool { playerA != nil && playerB != nil && !isBye }
 
     func involves(_ name: String) -> Bool { playerA == name || playerB == name }

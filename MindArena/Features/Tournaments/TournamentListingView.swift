@@ -57,7 +57,7 @@ struct TournamentListingView: View {
 
     var body: some View {
         @Bindable var model = model
-        RoomScreen(navigationTitle: "Tournaments") {
+        RoomScreen(navigationTitle: "Tournaments", isWide: true) {
             ScreenHeader(contextLabel: "Player · Tournaments", title: "Play for the title")
 
             SegmentedTabs(options: TournamentTab.allCases, titleFor: \.title, selection: $model.tab)
@@ -72,7 +72,7 @@ struct TournamentListingView: View {
                 if !others.isEmpty {
                     VStack(alignment: .leading, spacing: MASpacing.md) {
                         RoomSectionHeader(title: "More to compete in")
-                        VStack(spacing: MASpacing.sm) {
+                        CardGrid {
                             ForEach(others) { tournament in
                                 NavigationLink(value: route(for: tournament)) {
                                     ListRow(title: tournament.name,

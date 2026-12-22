@@ -31,7 +31,7 @@ struct PrimaryButton: View {
                     .font(.headline)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: MASize.buttonLarge)
+            .frame(minHeight: MASize.buttonLarge)
             .foregroundStyle(Color.ma.textOnPrimary)
             .background(isEnabled ? Color.ma.primary : Color.ma.bgDisabled)
             .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
@@ -62,7 +62,7 @@ struct SecondaryButton: View {
                     .font(.headline)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: MASize.buttonLarge)
+            .frame(minHeight: MASize.buttonLarge)
             .foregroundStyle(Color.ma.textPrimary)
             .background(Color.ma.bgSurface)
             .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))

@@ -13,6 +13,7 @@ import SwiftUI
 final class BracketViewModel {
     let tournament: Tournament
     private(set) var matches: [BracketMatch] = []
+    private(set) var isLoading = true
 
     private let service: TournamentServiceProtocol
 
@@ -25,12 +26,16 @@ final class BracketViewModel {
         Array(Set(matches.map(\.round))).sorted()
     }
 
+    // Counted from the real bracket, it's smaller when fewer players register.
+    var totalRounds: Int { roundNumbers.last ?? tournament.rounds }
+
     func matches(in round: Int) -> [BracketMatch] {
         matches.filter { $0.round == round }
     }
 
     func load() async {
         matches = await service.bracket(for: tournament)
+        isLoading = false
     }
 }
 
@@ -57,11 +62,20 @@ struct BracketView: View {
                              subtitle: isHost ? "Single elimination" : "Single elimination · Your branch is highlighted below.")
                     .padding(.horizontal, MASpacing.page)
 
+                if model.isLoading {
+                    ProgressView("Loading bracket…")
+                        .frame(maxWidth: .infinity)
+                } else if model.matches.isEmpty {
+                    EmptyStateView(icon: "square.grid.3x3", title: "No bracket yet",
+                                   message: "It appears when at least 2 players have registered.")
+                        .padding(.horizontal, MASpacing.page)
+                }
+
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: MASpacing.lg) {
                         ForEach(model.roundNumbers, id: \.self) { round in
                             VStack(alignment: .leading, spacing: MASpacing.md) {
-                                Text(BracketBuilder.roundName(round, of: model.tournament.rounds))
+                                Text(BracketBuilder.roundName(round, of: model.totalRounds))
                                     .font(MAFont.contextLabel)
                                     .textCase(.uppercase)
                                     .foregroundStyle(Color.ma.textMuted)
@@ -91,12 +105,15 @@ struct BracketView: View {
                 .padding(.horizontal, MASpacing.page)
             }
             .padding(.vertical, MASpacing.lg)
-            .maReadableWidth()
+            // The rounds scroll sideways, so iPad can show more of them at once.
+            .frame(maxWidth: 1040)
+            .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
         .navigationTitle("Bracket")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
+        .refreshable { await model.load() }
     }
 }
 

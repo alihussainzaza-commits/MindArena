@@ -32,13 +32,13 @@ struct HostDashboardView: View {
     private var hostName: String { session.currentUser?.displayName ?? SeedData.challengeHost.displayName }
 
     var body: some View {
-        RoomScreen(navigationTitle: "Rooms") {
+        RoomScreen(navigationTitle: "Rooms", isWide: true) {
             ScreenHeader(contextLabel: "Challenge Host · \(hostName)",
                          title: "Your hosting hub",
                          subtitle: "Bring players together. Set the rules, launch matches, and keep competitions running.")
 
             if let dashboard = model.dashboard {
-                HStack(spacing: MASpacing.md) {
+                AdaptiveStack {
                     MetricTile(value: "\(dashboard.liveGames)", label: "Live game", icon: "play.fill")
                     MetricTile(value: "\(dashboard.scheduledEvents)", label: "Scheduled", icon: "calendar")
                     MetricTile(value: "\(dashboard.playersToday)", label: "Players today", icon: "person.2")
@@ -57,7 +57,11 @@ struct HostDashboardView: View {
 
                 VStack(alignment: .leading, spacing: MASpacing.md) {
                     RoomSectionHeader(title: "Upcoming events")
-                    VStack(spacing: MASpacing.sm) {
+                    if dashboard.upcoming.isEmpty {
+                        EmptyStateView(icon: "calendar", title: "No upcoming events",
+                                       message: "Create a tournament and it will appear here.")
+                    }
+                    CardGrid {
                         ForEach(dashboard.upcoming) { event in
                             Button {
                                 router.push(.event(event))

@@ -68,7 +68,7 @@ struct RoomBrowserView: View {
 
     var body: some View {
         @Bindable var model = model
-        RoomScreen(navigationTitle: "Multiplayer") {
+        RoomScreen(navigationTitle: "Multiplayer", isWide: true) {
             ScreenHeader(contextLabel: "Player · Multiplayer",
                          title: "Find your next match")
 
@@ -101,7 +101,7 @@ struct RoomBrowserView: View {
                            title: "No open rooms",
                            message: "Try another category or search, or enter a room code.")
         } else {
-            LazyVStack(spacing: MASpacing.md) {
+            CardGrid {
                 ForEach(model.visibleRooms) { room in
                     NavigationLink(value: RoomRoute.lobby(room)) {
                         RoomCard(room: room)
@@ -147,7 +147,7 @@ struct ButtonLabel: View {
                 .font(.headline)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: MASize.buttonLarge)
+        .frame(minHeight: MASize.buttonLarge)
         .foregroundStyle(style == .primary ? Color.ma.textOnPrimary : Color.ma.textPrimary)
         .background(style == .primary ? Color.ma.primary : Color.ma.bgSurface)
         .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))

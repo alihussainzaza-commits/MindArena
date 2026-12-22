@@ -42,6 +42,20 @@ final class HostRouter {
     func popToRoot() {
         path.removeAll()
     }
+
+    // After a tournament match: back to its rounds screen, or open it if the
+    // match was started from another tab.
+    func returnToRounds(of tournament: Tournament) {
+        let index = path.lastIndex { route in
+            if case .rounds(let event) = route { return event.id == tournament.id }
+            return false
+        }
+        if let index {
+            path.removeSubrange((index + 1)...)
+        } else {
+            replaceTop(with: .rounds(tournament))
+        }
+    }
 }
 
 extension View {

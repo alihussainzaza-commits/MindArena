@@ -101,79 +101,29 @@ struct HostLobbyView: View {
 
     var body: some View {
         @Bindable var model = model
-        RoomScreen(navigationTitle: "Host lobby") {
+        RoomScreen(navigationTitle: "Host lobby", isWide: true) {
             ScreenHeader(contextLabel: "Challenge Host · Lobby", title: "Your room is ready")
 
-            CardView {
-                VStack(alignment: .leading, spacing: MASpacing.md) {
-                    HStack(spacing: MASpacing.md) {
-                        CategoryIconTile(category: model.room.category)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(model.room.name)
-                                .font(MAFont.section)
-                                .foregroundStyle(Color.ma.textPrimary)
-                            Text("\(model.room.categoryName) · \(model.room.questionCount) questions · \(model.room.timerSeconds) seconds each")
-                                .font(MAFont.caption)
-                                .foregroundStyle(Color.ma.textMuted)
-                        }
-                    }
-                    HStack {
-                        Text(model.room.code)
-                            .font(.title.weight(.bold).monospaced())
-                            .foregroundStyle(Color.ma.textPrimary)
-                            .accessibilityLabel("Room code \(model.room.code)")
-                        Spacer()
-                        TextLink("Copy code / invite") { showShare = true }
-                    }
-                }
-            }
+            SideBySide {
+                roomCard
+                playerList
+            } trailing: {
+                InfoNote(text: "Minimum 2 players. If the host disconnects, the game pauses for 45 seconds; if they do not return, it ends with earned scores saved.",
+                         icon: "exclamationmark.shield")
 
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                HStack {
-                    RoomSectionHeader(title: "Players \(model.room.players.count)/\(model.room.maxPlayers)")
-                    if model.everyoneReady {
-                        Label("All ready", systemImage: "checkmark.circle.fill")
-                            .font(MAFont.caption.weight(.semibold))
-                            .foregroundStyle(Color.ma.correct)
+                VStack(spacing: MASpacing.sm) {
+                    PrimaryButton("Start game", icon: "play.fill", isEnabled: model.canStart) {
+                        startGame()
                     }
-                }
-                if model.room.players.isEmpty {
-                    EmptyStateView(icon: "person.2", title: "Waiting for players",
-                                   message: "Share the room code so players can join.")
-                } else {
-                    VStack(spacing: MASpacing.sm) {
-                        ForEach(model.room.players) { player in
-                            HStack(spacing: MASpacing.sm) {
-                                LobbyPlayerRow(player: player)
-                                Button {
-                                    model.playerToRemove = player
-                                } label: {
-                                    Image(systemName: "person.badge.minus")
-                                        .foregroundStyle(Color.ma.textError)
-                                        .frame(width: MASize.hitTarget, height: MASize.hitTarget)
-                                }
-                                .accessibilityLabel("Remove \(player.nickname)")
-                            }
-                        }
-                    }
-                }
-            }
-
-            InfoNote(text: "Minimum 2 players. If the host disconnects, the game pauses for 45 seconds; if they do not return, it ends with earned scores saved.",
-                     icon: "exclamationmark.shield")
-
-            VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Start game", icon: "play.fill", isEnabled: model.canStart) {
-                    startGame()
-                }
-                SecondaryButton("Back to hosting hub", icon: "chevron.left") {
-                    model.stopListening()
-                    router.popToRoot()
-                }
-                TextLink("Close room for everyone") {
-                    Task {
-                        await model.close()
+                    SecondaryButton("Back to hosting hub", icon: "chevron.left") {
+                        model.stopListening()
                         router.popToRoot()
+                    }
+                    TextLink("Close room for everyone") {
+                        Task {
+                            await model.close()
+                            router.popToRoot()
+                        }
                     }
                 }
             }
@@ -189,6 +139,65 @@ struct HostLobbyView: View {
         .sheet(item: $model.playerToRemove) { player in
             RemovePlayerSheet(player: player, isLive: false) { _ in
                 model.remove(player)
+            }
+        }
+    }
+
+    private var roomCard: some View {
+        CardView {
+            VStack(alignment: .leading, spacing: MASpacing.md) {
+                HStack(spacing: MASpacing.md) {
+                    CategoryIconTile(category: model.room.category)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(model.room.name)
+                            .font(MAFont.section)
+                            .foregroundStyle(Color.ma.textPrimary)
+                        Text("\(model.room.categoryName) · \(model.room.questionCount) questions · \(model.room.timerSeconds) seconds each")
+                            .font(MAFont.caption)
+                            .foregroundStyle(Color.ma.textMuted)
+                    }
+                }
+                HStack {
+                    Text(model.room.code)
+                        .font(.title.weight(.bold).monospaced())
+                        .foregroundStyle(Color.ma.textPrimary)
+                        .accessibilityLabel("Room code \(model.room.code)")
+                    Spacer()
+                    TextLink("Copy code / invite") { showShare = true }
+                }
+            }
+        }
+    }
+
+    private var playerList: some View {
+        VStack(alignment: .leading, spacing: MASpacing.md) {
+            HStack {
+                RoomSectionHeader(title: "Players \(model.room.players.count)/\(model.room.maxPlayers)")
+                if model.everyoneReady {
+                    Label("All ready", systemImage: "checkmark.circle.fill")
+                        .font(MAFont.caption.weight(.semibold))
+                        .foregroundStyle(Color.ma.correct)
+                }
+            }
+            if model.room.players.isEmpty {
+                EmptyStateView(icon: "person.2", title: "Waiting for players",
+                               message: "Share the room code so players can join.")
+            } else {
+                VStack(spacing: MASpacing.sm) {
+                    ForEach(model.room.players) { player in
+                        HStack(spacing: MASpacing.sm) {
+                            LobbyPlayerRow(player: player)
+                            Button {
+                                model.playerToRemove = player
+                            } label: {
+                                Image(systemName: "person.badge.minus")
+                                    .foregroundStyle(Color.ma.textError)
+                                    .frame(width: MASize.hitTarget, height: MASize.hitTarget)
+                            }
+                            .accessibilityLabel("Remove \(player.nickname)")
+                        }
+                    }
+                }
             }
         }
     }
@@ -302,7 +311,7 @@ struct RemovePlayerSheet: View {
                         Label("Confirm removal", systemImage: "person.badge.minus")
                             .font(.headline)
                             .frame(maxWidth: .infinity)
-                            .frame(height: MASize.buttonLarge)
+                            .frame(minHeight: MASize.buttonLarge)
                             .foregroundStyle(Color.ma.textOnPrimary)
                             .background(Color.ma.wrong)
                             .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))

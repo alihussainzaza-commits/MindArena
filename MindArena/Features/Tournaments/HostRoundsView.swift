@@ -15,6 +15,7 @@ final class HostRoundsViewModel {
     private(set) var tournament: Tournament
     private(set) var matches: [BracketMatch] = []
     private(set) var isLoading = true
+    private(set) var checkedIn: Set<String> = []
     // The match currently being opened or finished, to disable its buttons.
     private(set) var workingOn: String?
     var errorMessage: String?
@@ -27,6 +28,7 @@ final class HostRoundsViewModel {
     }
 
     var hasStarted: Bool { tournament.status == .live || tournament.status == .completed }
+    var isOver: Bool { BracketBuilder.isOver(matches) }
     var champion: String? { BracketBuilder.champion(matches) }
     var totalRounds: Int { matches.map(\.round).max() ?? tournament.rounds }
 
@@ -40,9 +42,45 @@ final class HostRoundsViewModel {
         return matches.filter { $0.round == currentRound && !$0.isBye }
     }
 
+    // The event passed in can be old, so its status is loaded again. Otherwise
+    // a running tournament could show "Start" and lose its bracket.
     func load() async {
-        matches = await service.bracket(for: tournament)
+        let latest = await service.refresh(tournament)
+        let bracket = await service.bracket(for: latest)
+        let places = await service.registrations(for: latest)
+        // A button was tapped while this was loading, so these could be old.
+        guard workingOn == nil else { return }
+        tournament = latest
+        matches = bracket
+        checkedIn = Set(places.filter(\.checkedIn).map(\.id))
         isLoading = false
+    }
+
+    // Keeps the check-ins up to date while the host is looking at this screen.
+    func keepUpdating() async {
+        while !Task.isCancelled {
+            await load()
+            if isOver { return }
+            try? await Task.sleep(for: .seconds(5))
+        }
+    }
+
+    // Names of the players in this match who haven't checked in yet.
+    func missingPlayers(in match: BracketMatch) -> [String] {
+        var missing: [String] = []
+        if let id = match.playerAId, !checkedIn.contains(id) { missing.append(match.playerA ?? "Player") }
+        if let id = match.playerBId, !checkedIn.contains(id) { missing.append(match.playerB ?? "Player") }
+        return missing
+    }
+
+    func giveNoShow(_ match: BracketMatch) async {
+        workingOn = match.id
+        matches = await service.giveNoShow(match, in: tournament)
+        workingOn = nil
+        if matches.first(where: { $0.id == match.id })?.isDecided != true {
+            errorMessage = "The no-show wasn't saved. The player may have just checked in."
+        }
+        await load()
     }
 
     // Fewer than 2 players means the event can't run, the host should cancel instead.
@@ -84,20 +122,24 @@ final class HostRoundsViewModel {
         workingOn = match.id
         matches = await service.finish(match, in: tournament)
         workingOn = nil
-        if champion != nil { tournament.status = .completed }
+        if isOver { tournament.status = .completed }
+        if matches.first(where: { $0.id == match.id })?.isDecided != true {
+            errorMessage = "This match hasn't been played yet. Open the lobby to start it."
+        }
     }
 }
 
 struct HostRoundsView: View {
     @Environment(HostRouter.self) private var router
     @State private var model: HostRoundsViewModel
+    @State private var noShowMatch: BracketMatch?
 
     init(tournament: Tournament) {
         _model = State(initialValue: HostRoundsViewModel(tournament: tournament))
     }
 
     var body: some View {
-        RoomScreen(navigationTitle: "Run rounds") {
+        RoomScreen(navigationTitle: "Run rounds", isWide: true) {
             ScreenHeader(contextLabel: "Challenge Host · \(model.tournament.name)",
                          title: title,
                          subtitle: "\(model.tournament.questionsPerRound) questions per match · winners advance, ties go to the faster player.")
@@ -106,6 +148,9 @@ struct HostRoundsView: View {
                 ProgressView().frame(maxWidth: .infinity)
             } else if let champion = model.champion {
                 championCard(champion)
+            } else if model.isOver {
+                EmptyStateView(icon: "person.slash", title: "No champion",
+                               message: "Nobody checked in for the final, so there is no winner.")
             } else if !model.hasStarted {
                 notStarted
             } else {
@@ -117,8 +162,21 @@ struct HostRoundsView: View {
             }
             .buttonStyle(.plain)
         }
-        .task { await model.load() }
+        // Loads again each time the host comes back from a match.
+        .task(id: isOnTop) {
+            if isOnTop { await model.keepUpdating() }
+        }
         .refreshable { await model.load() }
+        .confirmationDialog("Give a no-show loss?", isPresented: Binding(
+            get: { noShowMatch != nil },
+            set: { if !$0 { noShowMatch = nil } }
+        ), titleVisibility: .visible, presenting: noShowMatch) { match in
+            Button("Give no-show loss", role: .destructive) {
+                Task { await model.giveNoShow(match) }
+            }
+        } message: { match in
+            Text(noShowMessage(for: match))
+        }
         .alert("Tournament", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }
@@ -129,8 +187,14 @@ struct HostRoundsView: View {
         }
     }
 
+    // False while a lobby, match or bracket is open above this screen.
+    private var isOnTop: Bool {
+        if case .rounds? = router.path.last { return true }
+        return router.path.isEmpty
+    }
+
     private var title: String {
-        if model.champion != nil { return "Tournament complete" }
+        if model.isOver { return "Tournament complete" }
         guard model.hasStarted else { return "Ready to start" }
         guard let round = model.currentRound else { return "Rounds" }
         return BracketBuilder.roundName(round, of: model.totalRounds)
@@ -150,8 +214,10 @@ struct HostRoundsView: View {
     private var roundMatches: some View {
         VStack(alignment: .leading, spacing: MASpacing.md) {
             RoomSectionHeader(title: "Matches this round")
-            ForEach(model.currentMatches) { match in
-                matchCard(match)
+            CardGrid {
+                ForEach(model.currentMatches) { match in
+                    matchCard(match)
+                }
             }
         }
     }
@@ -166,11 +232,19 @@ struct HostRoundsView: View {
                     Label("\(winner) advances", systemImage: "checkmark.circle.fill")
                         .font(MAFont.caption.weight(.semibold))
                         .foregroundStyle(Color.ma.correct)
+                } else if match.roomCode == nil && !model.missingPlayers(in: match).isEmpty {
+                    Label("Waiting for \(model.missingPlayers(in: match).formatted()) to check in", systemImage: "clock")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
+                    SecondaryButton(model.workingOn == match.id ? "Saving…" : "Give no-show loss", icon: "person.slash") {
+                        noShowMatch = match
+                    }
+                    .disabled(model.workingOn != nil)
                 } else if let code = match.roomCode {
                     Text("Room code \(code) · players join from their tournament page.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
-                    HStack(spacing: MASpacing.sm) {
+                    AdaptiveStack(spacing: MASpacing.sm) {
                         SecondaryButton("Open lobby", icon: "person.2") {
                             Task {
                                 if let room = await model.openRoomIfNeeded(match) { router.push(.lobby(room)) }
@@ -192,6 +266,13 @@ struct HostRoundsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func noShowMessage(for match: BracketMatch) -> String {
+        let missing = model.missingPlayers(in: match)
+        if missing.count > 1 { return "\(missing.formatted()) are both out of the tournament." }
+        let opponent = missing.first == match.playerA ? match.playerB : match.playerA
+        return "\(missing.first ?? "The player") is out and \(opponent ?? "the opponent") advances."
     }
 
     private func championCard(_ champion: String) -> some View {

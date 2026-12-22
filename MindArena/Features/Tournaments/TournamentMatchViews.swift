@@ -14,6 +14,8 @@ struct TournamentMatchLobbyView: View {
     // Live version: the player's own match and its room.
     @State private var match: BracketMatch?
     @State private var matchRoom: GameRoom?
+    // Rounds in the real bracket, which is smaller when fewer players register.
+    @State private var totalRounds: Int?
     @State private var isLoading = true
     @State private var errorText: String?
 
@@ -45,7 +47,7 @@ struct TournamentMatchLobbyView: View {
             if isLoading {
                 ProgressView().frame(maxWidth: .infinity)
             } else if let match {
-                InfoNote(text: "\(BracketBuilder.roundName(match.round, of: tournament.rounds)) · room \(match.roomCode ?? ""). Tap ready in the room; the host starts the match.",
+                InfoNote(text: "\(BracketBuilder.roundName(match.round, of: totalRounds ?? tournament.rounds)) · room \(match.roomCode ?? ""). Tap ready in the room; the host starts the match.",
                          icon: "person.2")
                 PrimaryButton("Join match room", icon: "play.fill") {
                     Task { await joinRoom(code: match.roomCode) }
@@ -69,7 +71,9 @@ struct TournamentMatchLobbyView: View {
     }
 
     private func loadMatch() async {
-        match = await FirestoreTournamentService().myMatch(in: tournament)
+        let service = FirestoreTournamentService()
+        totalRounds = await service.bracket(for: tournament).map(\.round).max()
+        match = await service.myMatch(in: tournament)
         isLoading = false
     }
 
@@ -167,7 +171,7 @@ struct TournamentRoundResultView: View {
                          title: "You're through!",
                          subtitle: "You advance to the \(nextRound).")
 
-            HStack(spacing: MASpacing.md) {
+            AdaptiveStack {
                 MetricTile(value: "1,240", label: "Alex (you)", icon: "crown")
                 MetricTile(value: "1,090", label: "Jo Chen", icon: "person")
             }
