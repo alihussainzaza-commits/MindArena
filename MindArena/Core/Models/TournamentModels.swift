@@ -63,6 +63,7 @@ struct Tournament: Identifiable, Hashable {
         if let quiz = settings.quiz {
             quizTitle = quiz.title
             category = quiz.category
+            questionsPerRound = quiz.questionCount
         }
         maxPlayers = settings.playerLimit
         timerSeconds = settings.timerSeconds

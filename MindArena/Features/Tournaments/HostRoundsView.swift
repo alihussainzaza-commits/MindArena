@@ -122,7 +122,10 @@ struct HostRoundsView: View {
             }
             .buttonStyle(.plain)
         }
-        .task { await model.load() }
+        // Loads again each time the host comes back from a match.
+        .task(id: isOnTop) {
+            if isOnTop { await model.load() }
+        }
         .refreshable { await model.load() }
         .alert("Tournament", isPresented: Binding(
             get: { model.errorMessage != nil },
@@ -132,6 +135,12 @@ struct HostRoundsView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+    }
+
+    // False while a lobby, match or bracket is open above this screen.
+    private var isOnTop: Bool {
+        if case .rounds? = router.path.last { return true }
+        return router.path.isEmpty
     }
 
     private var title: String {

@@ -25,6 +25,9 @@ final class BracketViewModel {
         Array(Set(matches.map(\.round))).sorted()
     }
 
+    // Counted from the real bracket, it's smaller when fewer players register.
+    var totalRounds: Int { roundNumbers.last ?? tournament.rounds }
+
     func matches(in round: Int) -> [BracketMatch] {
         matches.filter { $0.round == round }
     }
@@ -61,7 +64,7 @@ struct BracketView: View {
                     HStack(alignment: .top, spacing: MASpacing.lg) {
                         ForEach(model.roundNumbers, id: \.self) { round in
                             VStack(alignment: .leading, spacing: MASpacing.md) {
-                                Text(BracketBuilder.roundName(round, of: model.tournament.rounds))
+                                Text(BracketBuilder.roundName(round, of: model.totalRounds))
                                     .font(MAFont.contextLabel)
                                     .textCase(.uppercase)
                                     .foregroundStyle(Color.ma.textMuted)
