@@ -30,7 +30,7 @@ struct ConnectionLostView: View {
                             Text(model.isReconnecting ? "Reconnecting…" : "Waiting to reconnect")
                                 .font(MAFont.section)
                                 .foregroundStyle(Color.ma.textPrimary)
-                            Text("Attempt \(attempt) of \(TimedQuestionViewModel.maxAttempts)")
+                            Text("Attempt \(attempt) · tries again every 10 seconds")
                                 .font(MAFont.caption)
                                 .foregroundStyle(Color.ma.textMuted)
                         }

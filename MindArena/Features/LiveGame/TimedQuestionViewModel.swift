@@ -35,9 +35,13 @@ final class TimedQuestionViewModel {
     private var lostAt: Date?
     // Real connection tracking in a live room (sample matches simulate it instead).
     private var presence: PresenceService?
+    // Answers saved before the app was closed, by question number.
+    private var savedAnswers: [Int: RoomAnswer] = [:]
+    // The last tick. A big gap means the app was in the background.
+    private var lastTick: Date?
+    private var hasLeft = false
 
     static let reserveSeconds = 45
-    static let maxAttempts = 3
 
     private let service: LiveGameServiceProtocol
     // Set in a live room, where the host moves everyone through the questions.
@@ -63,6 +67,8 @@ final class TimedQuestionViewModel {
 
     var question: LiveQuestion? { questions.indices.contains(index) ? questions[index] : nil }
     var isLastQuestion: Bool { index >= questions.count - 1 }
+    // False only in live rooms where the host chose no timer.
+    var hasTimer: Bool { !isHostDriven || room.hasTimer }
     // Everyone in the room including this player. Tournament rounds have no roster, so use the limit.
     // Players who left or were removed don't count.
     var totalPlayers: Int {
@@ -89,9 +95,25 @@ final class TimedQuestionViewModel {
             presence.start()
             self.presence = presence
             questions = await link.questions()
+            await restoreAnswers()
         } else {
             questions = await service.questions(for: room)
         }
+    }
+
+    // Coming back after the app was closed: the score and answers are already saved in the room.
+    private func restoreAnswers() async {
+        guard let answers = await link?.savedAnswers(), !answers.isEmpty, phase == .choosing, score == 0 else { return }
+        savedAnswers = Dictionary(answers.map { ($0.questionIndex, $0) }) { first, _ in first }
+        score = answers.reduce(0) { $0 + $1.points }
+        correctCount = answers.filter(\.isCorrect).count
+        phase = startingPhase
+    }
+
+    // A question that was already answered opens locked.
+    private var startingPhase: AnswerPhase {
+        guard let saved = savedAnswers[index] else { return .choosing }
+        return .locked(choice: saved.choice, points: saved.points)
     }
 
     // Ticks once a second. The live game keeps going even while the player is offline.
@@ -101,6 +123,7 @@ final class TimedQuestionViewModel {
         while !isFinished && !Task.isCancelled {
             try? await Task.sleep(for: isHostDriven ? .milliseconds(250) : .seconds(1))
             if isHostDriven {
+                checkBackgroundTime()
                 followHost()
                 watchConnection()
             } else if phase == .choosing {
@@ -120,7 +143,8 @@ final class TimedQuestionViewModel {
                     expire()
                 } else if reserveSecondsLeft != before && reserveSecondsLeft % 10 == 0 && !isReconnecting {
                     // Try again automatically every 10 seconds.
-                    await tryReconnect(attempt: attempt + 1)
+                    // Not awaited, so the countdown keeps moving.
+                    Task { await tryReconnect(attempt: attempt + 1) }
                 }
             }
         }
@@ -134,13 +158,13 @@ final class TimedQuestionViewModel {
         if link.isHostAway { return }
         if link.questionIndex != index, questions.indices.contains(link.questionIndex) {
             index = link.questionIndex
-            phase = .choosing
+            phase = startingPhase
             selected = nil
             answerWasLate = false
         }
         timeLeft = link.timeLeft
         othersAnswered = link.othersAnswered
-        if phase == .choosing && (timeLeft == 0 || link.isEnded) {
+        if phase == .choosing && (link.isTimeUp || link.isEnded) {
             phase = .timedOut
             selected = nil
         }
@@ -155,7 +179,7 @@ final class TimedQuestionViewModel {
     func submit() {
         guard phase == .choosing, !isFrozen, let choice = selected, let question else { return }
         // Once the timer hits 0 the answers are locked, even if the screen hasn't caught up yet.
-        if isHostDriven, let link, link.timeLeft == 0 {
+        if isHostDriven, let link, link.isTimeUp {
             phase = .timedOut
             selected = nil
             return
@@ -173,7 +197,7 @@ final class TimedQuestionViewModel {
         guard let link else { return }
         let lockedIndex = index
         Task {
-            let accepted = await link.submit(choice: choice, isCorrect: isCorrect,
+            let accepted = await link.submit(questionIndex: lockedIndex, choice: choice, isCorrect: isCorrect,
                                              points: points, secondsTaken: secondsTaken)
             guard !accepted else { return }
             // The server said it was too late, so take the points back.
@@ -202,27 +226,45 @@ final class TimedQuestionViewModel {
 
     // Sample matches only: lets every connection screen be shown without a real outage.
     func simulateConnectionDrop(long: Bool = false) {
-        guard connection == .online else { return }
+        guard connection == .online || connection == .rejoined else { return }
         isLongOutage = long
-        dropped()
+        dropped(at: .now)
     }
 
     // Live room: follows the real connection from Realtime Database and the network monitor.
     private func watchConnection() {
         guard let presence else { return }
+        // The host already gave the seat up, so there is nothing to come back to.
+        if link?.isMarkedLeft == true && !isFinished && connection != .expired {
+            expire()
+            return
+        }
         switch connection {
-        case .online:
-            if !presence.isOnline { dropped() }
+        // It can drop again while the "You're back in" screen is showing.
+        case .online, .rejoined:
+            if !presence.isOnline { dropped(at: .now) }
         case .reconnecting:
             // Came back by itself inside the 45 s.
             if presence.isOnline && !isReconnecting { connection = .rejoined }
-        case .rejoined, .expired:
+        case .expired:
             break
         }
     }
 
-    private func dropped() {
-        lostAt = .now
+    // iOS stops the app in the background, and the others see that as a drop. The 45 s
+    // started when the app stopped, not when it was opened again.
+    private func checkBackgroundTime() {
+        let previous = lastTick
+        lastTick = .now
+        guard let previous, Date.now.timeIntervalSince(previous) > 5,
+              connection == .online || connection == .rejoined else { return }
+        dropped(at: previous)
+        // Asks Firebase for a fresh answer, the old connection may be gone.
+        presence?.reconnectNow()
+    }
+
+    private func dropped(at time: Date) {
+        lostAt = time
         reserveSecondsLeft = Self.reserveSeconds
         connection = .reconnecting(attempt: 1)
     }
@@ -240,6 +282,7 @@ final class TimedQuestionViewModel {
     }
 
     private func tryReconnect(attempt: Int) async {
+        guard !isReconnecting else { return }
         isReconnecting = true
         let back: Bool
         if let presence {
@@ -255,7 +298,7 @@ final class TimedQuestionViewModel {
         if back && !isLongOutage {
             connection = .rejoined
         } else {
-            connection = .reconnecting(attempt: min(attempt, Self.maxAttempts))
+            connection = .reconnecting(attempt: attempt)
         }
     }
 
@@ -265,15 +308,13 @@ final class TimedQuestionViewModel {
     }
 
     // Leaving on purpose. Mid-game this marks the player as left so nobody waits for them.
+    // Also runs when the screen closes, which covers the "Leave game" button at the top.
     func leave() {
+        guard !hasLeft else { return }
+        hasLeft = true
         if isHostDriven && !isFinished && connection != .expired {
             link?.markLeft()
         }
-        presence?.stop()
-    }
-
-    // The screen closed (for example the match summary opened), so stop sending presence.
-    func stopPresence() {
         presence?.stop()
     }
 }

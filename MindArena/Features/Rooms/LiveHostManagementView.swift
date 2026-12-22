@@ -169,7 +169,8 @@ final class LiveHostViewModel {
                 answerForSamplePlayers(tick: tick)
             }
             let everyoneAnswered = !activePlayers.isEmpty && answeredCount == activePlayers.count
-            if timeLeft == 0 || everyoneAnswered {
+            // Without a timer it waits for everyone, or for the host to skip.
+            if (room.hasTimer && timeLeft == 0) || everyoneAnswered {
                 isMovingOn = true
                 try? await Task.sleep(for: .seconds(Self.revealSeconds))
                 if !isPaused && !isFinished && hostPresence.isOnline { await nextQuestion() }
@@ -272,7 +273,8 @@ struct LiveHostManagementView: View {
 
             AdaptiveStack {
                 MetricTile(value: "\(model.room.currentQuestion)/\(model.totalQuestions)", label: "Question", icon: "number")
-                MetricTile(value: "\(model.timeLeft)s", label: "Time left", icon: "clock")
+                MetricTile(value: model.room.hasTimer ? "\(model.timeLeft)s" : "–",
+                           label: model.room.hasTimer ? "Time left" : "No timer", icon: "clock")
                 MetricTile(value: "\(model.answeredCount)/\(model.activePlayers.count)", label: "Answered", icon: "checkmark")
             }
 

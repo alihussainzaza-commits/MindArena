@@ -56,7 +56,7 @@ struct TimedQuestionView<FinishButton: View>: View {
         }
         .task { await model.load() }
         .task { await model.run() }
-        .onDisappear { model.stopPresence() }
+        .onDisappear { model.leave() }
     }
 
     private func leave() {
@@ -79,7 +79,7 @@ struct TimedQuestionView<FinishButton: View>: View {
                 .id(AnswerMoments.topID)
 
             AdaptiveStack {
-                MetricTile(value: "\(model.timeLeft)s", label: "Time left", icon: "clock")
+                MetricTile(value: model.hasTimer ? "\(model.timeLeft)s" : "–", label: model.hasTimer ? "Time left" : "No timer", icon: "clock")
                 MetricTile(value: model.score.formatted(), label: "Your score", icon: "star")
             }
 
@@ -131,7 +131,7 @@ struct TimedQuestionView<FinishButton: View>: View {
                 Text(model.selected == nil ? "Choose an answer to continue" : "\(model.answeredCount) of \(model.totalPlayers) players answered")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
-                InfoNote(text: "\(model.timerSeconds) seconds per question · Correct + speed bonus. Progress saves after every submitted answer.",
+                InfoNote(text: "\(model.hasTimer ? "\(model.timerSeconds) seconds per question" : "No time limit") · Correct + speed bonus. Progress saves after every submitted answer.",
                          icon: "bolt")
             }
         case .locked(let choice, let points):

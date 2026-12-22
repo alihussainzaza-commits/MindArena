@@ -74,6 +74,8 @@ final class PresenceService {
     // Forces Firebase to try again now instead of waiting for its own retry.
     func reconnectNow() {
         guard FirebaseApp.app() != nil else { return }
+        // Only counts as connected again once Firebase says so.
+        isConnected = false
         Database.database().goOffline()
         Database.database().goOnline()
     }

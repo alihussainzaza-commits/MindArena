@@ -45,6 +45,10 @@ final class RoomMatchLink {
     var isEnded: Bool { room.status == .ended || isHostGone || room.removedIDs.contains(playerID) }
     var questionIndex: Int { room.questionIndex }
     var timeLeft: Int { room.timeLeft() }
+    // Rooms with no timer wait for everyone, so time never runs out.
+    var isTimeUp: Bool { room.hasTimer && timeLeft == 0 }
+    // The host already gave this player's seat up (more than 45 s away).
+    var isMarkedLeft: Bool { room.players.first { $0.id == playerID }?.connection == .left }
 
     var othersAnswered: Int {
         room.players.filter { $0.id != playerID && $0.hasAnswered }.count
@@ -106,9 +110,15 @@ final class RoomMatchLink {
         Task { await service.markLeft(playerID: playerID, in: room) }
     }
 
-    // Returns false if the server locked the answer out.
-    func submit(choice: Int, isCorrect: Bool, points: Int, secondsTaken: Double) async -> Bool {
-        let answer = RoomAnswer(playerID: playerID, questionIndex: room.questionIndex, choice: choice,
+    func savedAnswers() async -> [RoomAnswer] {
+        guard isLive else { return [] }
+        return await service.savedAnswers(of: playerID, in: room)
+    }
+
+    // Returns false if the server locked the answer out. The question number comes from
+    // the player's screen, because the host may have moved on by the time this is sent.
+    func submit(questionIndex: Int, choice: Int, isCorrect: Bool, points: Int, secondsTaken: Double) async -> Bool {
+        let answer = RoomAnswer(playerID: playerID, questionIndex: questionIndex, choice: choice,
                                 isCorrect: isCorrect, points: points, secondsTaken: secondsTaken)
         return await service.submit(answer, in: room)
     }

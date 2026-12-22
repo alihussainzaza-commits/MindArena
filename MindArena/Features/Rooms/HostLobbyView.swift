@@ -152,7 +152,7 @@ struct HostLobbyView: View {
                         Text(model.room.name)
                             .font(MAFont.section)
                             .foregroundStyle(Color.ma.textPrimary)
-                        Text("\(model.room.categoryName) · \(model.room.questionCount) questions · \(model.room.timerSeconds) seconds each")
+                        Text("\(model.room.categoryName) · \(model.room.questionCount) questions · \(model.room.timerText)")
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textMuted)
                     }

@@ -147,6 +147,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
         guard isFirebaseReady else { return }
         try? await rooms.document(room.id).collection("players").document(playerID)
             .updateData(["status": PlayerConnection.removed.rawValue, "isReady": false])
+        await NotificationSender.send(to: playerID, icon: "person.badge.minus", title: "Removed from \(room.name)",
+                                      body: "The host removed you from this room. Any points you earned are kept.")
     }
 
     // Away for more than 45 s. The doc and its points stay for the standings.
@@ -241,6 +243,20 @@ struct FirestoreRoomService: RoomServiceProtocol {
         let away = ServerClock.now.timeIntervalSince(max(droppedAt, started))
         guard away > 0 else { return }
         try? await ref.updateData(["questionStartedAt": Timestamp(date: started.addingTimeInterval(away))])
+    }
+
+    func savedAnswers(of playerID: String, in room: GameRoom) async -> [RoomAnswer] {
+        guard isFirebaseReady else { return [] }
+        let snapshot = try? await rooms.document(room.id).collection("answers")
+            .whereField("uid", isEqualTo: playerID).getDocuments()
+        return (snapshot?.documents ?? []).compactMap { document in
+            let data = document.data()
+            guard let index = data["questionIndex"] as? Int, let choice = data["choiceIndex"] as? Int else { return nil }
+            return RoomAnswer(playerID: playerID, questionIndex: index, choice: choice,
+                              isCorrect: data["isCorrect"] as? Bool ?? false,
+                              points: data["points"] as? Int ?? 0,
+                              secondsTaken: Double(data["timeTakenMs"] as? Int ?? 0) / 1000)
+        }
     }
 
     // Saves the answer and adds the points to the player's score in one go.
