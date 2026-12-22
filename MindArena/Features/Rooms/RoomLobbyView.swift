@@ -28,6 +28,10 @@ final class RoomLobbyViewModel {
 
     private let service: RoomServiceProtocol
     private var listener: RoomListener?
+    // True after a live match, the lobby closes by itself.
+    private(set) var isDone = false
+    // Tells the host this player is still here, so an abandoned seat can be freed.
+    private var presence: PresenceService?
     // Stops the same match opening again after the player closes it.
     private var hasPlayedThisMatch = false
 
@@ -70,6 +74,11 @@ final class RoomLobbyViewModel {
         listener = service.listen(to: room) { [weak self] updated in
             self?.apply(updated)
         }
+        if syncsLive && room.status == .lobby {
+            let presence = PresenceService(roomId: room.id, uid: id)
+            presence.start()
+            self.presence = presence
+        }
         apply(room)
     }
 
@@ -84,6 +93,7 @@ final class RoomLobbyViewModel {
     }
 
     func leave() async {
+        stopPresence()
         listener?.stop()
         listener = nil
         GameStartNotifier.shared.stopListening()
@@ -111,8 +121,21 @@ final class RoomLobbyViewModel {
         openMatch()
     }
 
+    private func stopPresence() {
+        presence?.stop()
+        presence = nil
+    }
+
     // After a match, the player goes back to "not ready" for the next round.
+    // A live room only has one match, so the lobby closes instead.
     func resetAfterMatch() {
+        if syncsLive {
+            listener?.stop()
+            listener = nil
+            GameStartNotifier.shared.stopListening()
+            isDone = true
+            return
+        }
         if let index = room.players.firstIndex(where: { $0.id == currentUserID }) {
             room.players[index].isReady = false
         }
@@ -137,10 +160,16 @@ final class RoomLobbyViewModel {
             }
         case .lobby:
             hasPlayedThisMatch = false
+            // The host's phone frees the seat of a player who is gone for more than 45 s.
+            if syncsLive && listener != nil && me == nil {
+                stopWithMessage("You were away for more than 45 seconds, so your seat was given up. Join again to play.")
+            }
         }
     }
 
     private func openMatch() {
+        // The question screen reports the connection from here on.
+        stopPresence()
         hasPlayedThisMatch = true
         isMatchPresented = true
         // Lets the player know if they switched to another app.
@@ -148,6 +177,7 @@ final class RoomLobbyViewModel {
     }
 
     private func stopWithMessage(_ message: String) {
+        stopPresence()
         listener?.stop()
         listener = nil
         GameStartNotifier.shared.stopListening()
@@ -216,6 +246,9 @@ struct RoomLobbyView: View {
         .onChange(of: scenePhase) { _, phase in model.appMoved(to: phase) }
         .fullScreenCover(isPresented: $model.isMatchPresented, onDismiss: model.resetAfterMatch) {
             MatchFlowView(room: model.room, playerID: model.currentUserID)
+        }
+        .onChange(of: model.isDone) { _, done in
+            if done { exit() }
         }
         .alert("Room update", isPresented: Binding(
             get: { model.exitMessage != nil },

@@ -17,14 +17,19 @@ final class HostLobbyViewModel {
 
     private let service: RoomServiceProtocol
     private var listener: RoomListener?
+    // Finds players who closed the app without leaving.
+    private let presence: RoomPresenceWatcher
+    private var goneSince: [String: Date] = [:]
 
     init(room: GameRoom, service: RoomServiceProtocol? = nil) {
         self.room = room
         self.service = service ?? FirestoreRoomService()
+        self.presence = RoomPresenceWatcher(roomId: room.id)
     }
 
     isolated deinit {
         listener?.stop()
+        presence.stop()
     }
 
     var everyoneReady: Bool {
@@ -43,9 +48,31 @@ final class HostLobbyViewModel {
             await simulateArrivals()
             return
         }
-        guard listener == nil else { return }
-        listener = service.listen(to: room) { [weak self] updated in
-            self?.room = updated
+        if listener == nil {
+            listener = service.listen(to: room) { [weak self] updated in
+                self?.room = updated
+            }
+            presence.start()
+        }
+        while !Task.isCancelled && listener != nil {
+            try? await Task.sleep(for: .seconds(2))
+            await freeAbandonedSeats()
+        }
+    }
+
+    // Away for more than 45 s. It waits a little longer before freeing the seat, because
+    // someone who just joined again can still show their old status for a moment.
+    private func freeAbandonedSeats() async {
+        for player in room.players {
+            guard presence.connection(of: player.id) == .left else {
+                goneSince[player.id] = nil
+                continue
+            }
+            let since = goneSince[player.id] ?? .now
+            goneSince[player.id] = since
+            guard Date.now.timeIntervalSince(since) > 6 else { continue }
+            goneSince[player.id] = nil
+            await service.leave(room, playerID: player.id)
         }
     }
 
@@ -87,6 +114,7 @@ final class HostLobbyViewModel {
     func stopListening() {
         listener?.stop()
         listener = nil
+        presence.stop()
     }
 }
 

@@ -26,6 +26,8 @@ final class MatchResultsViewModel {
         self.progress = progress ?? FirestoreProgressService()
     }
 
+    var isLive: Bool { service.syncsLive }
+
     func load() async {
         var loaded = await service.result(for: room)
         // Saves the xp, history and badges, then shows the first badge it unlocked.
@@ -157,7 +159,9 @@ struct MatchResultsView: View {
                     InfoNote(text: result.strengthTip, icon: "lightbulb")
 
                     VStack(spacing: MASpacing.sm) {
-                        PrimaryButton("Play again", icon: "arrow.clockwise", action: onPlayAgain)
+                        // A live room is over after one match, so there's nothing to go back to.
+                        PrimaryButton(model.isLive ? "Done" : "Play again",
+                                      icon: model.isLive ? "checkmark" : "arrow.clockwise", action: onPlayAgain)
                         NavigationLink(value: MatchRoute.answerReview) {
                             ButtonLabel(title: "Review answers", icon: "list.bullet.clipboard", style: .secondary)
                         }

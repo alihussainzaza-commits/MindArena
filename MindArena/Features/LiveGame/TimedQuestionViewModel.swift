@@ -14,6 +14,8 @@ import SwiftUI
 final class TimedQuestionViewModel {
     let room: GameRoom
     private(set) var questions: [LiveQuestion] = []
+    // The quiz couldn't be loaded, so it's trying again.
+    private(set) var questionsFailed = false
     private(set) var index = 0
     private(set) var timeLeft: Int
     private(set) var phase: AnswerPhase = .choosing
@@ -95,6 +97,12 @@ final class TimedQuestionViewModel {
             presence.start()
             self.presence = presence
             questions = await link.questions()
+            while questions.isEmpty && !isFinished && !hasLeft && !Task.isCancelled {
+                questionsFailed = true
+                try? await Task.sleep(for: .seconds(3))
+                questions = await link.questions()
+            }
+            questionsFailed = false
             await restoreAnswers()
         } else {
             questions = await service.questions(for: room)
