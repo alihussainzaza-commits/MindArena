@@ -231,6 +231,18 @@ struct FirestoreRoomService: RoomServiceProtocol {
         ])
     }
 
+    // Nothing to do if the host had paused, the timer was already frozen.
+    func hostReturned(droppedAt: Date, to room: GameRoom) async {
+        guard isFirebaseReady else { return }
+        let ref = rooms.document(room.id)
+        guard let data = try? await ref.getDocument().data(),
+              data["status"] as? String == RoomStatus.live.rawValue,
+              let started = (data["questionStartedAt"] as? Timestamp)?.dateValue() else { return }
+        let away = ServerClock.now.timeIntervalSince(max(droppedAt, started))
+        guard away > 0 else { return }
+        try? await ref.updateData(["questionStartedAt": Timestamp(date: started.addingTimeInterval(away))])
+    }
+
     // Saves the answer and adds the points to the player's score in one go.
     // The rules refuse late or second answers, and then the score isn't added either.
     func submit(_ answer: RoomAnswer, in room: GameRoom) async -> Bool {

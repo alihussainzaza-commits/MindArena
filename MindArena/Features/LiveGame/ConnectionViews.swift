@@ -46,7 +46,7 @@ struct ConnectionLostView: View {
             }
             .accessibilityElement(children: .combine)
 
-            HStack(spacing: MASpacing.md) {
+            AdaptiveStack {
                 MetricTile(value: "\(model.index + 1)/\(max(model.questions.count, 1))", label: "Last question", icon: "number")
                 MetricTile(value: model.score.formatted(), label: "Saved score", icon: "star")
             }

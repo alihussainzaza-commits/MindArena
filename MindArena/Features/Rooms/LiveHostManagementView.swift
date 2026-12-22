@@ -28,6 +28,10 @@ final class LiveHostViewModel {
     private var isMovingOn = false
     // Who is still connected, from Realtime Database (Abdullah's presence).
     private let presence: RoomPresenceWatcher
+    // The host's own connection. If it drops, the game waits up to 45 s.
+    private let hostPresence: PresenceService
+    private(set) var isOffline = false
+    private(set) var offlineSecondsLeft = TimedQuestionViewModel.reserveSeconds
     // Players already written as left, so it's only sent once.
     private var markedLeft: Set<String> = []
 
@@ -36,11 +40,13 @@ final class LiveHostViewModel {
         self.timeLeft = room.timerSeconds
         self.service = service ?? FirestoreRoomService()
         self.presence = RoomPresenceWatcher(roomId: room.id)
+        self.hostPresence = PresenceService(roomId: room.id, uid: room.hostId)
     }
 
     isolated deinit {
         listener?.stop()
         presence.stop()
+        hostPresence.stop()
     }
 
     var isPaused: Bool { room.status == .paused }
@@ -76,8 +82,45 @@ final class LiveHostViewModel {
                 self?.apply(updated)
             }
             presence.start()
+            await startHostPresence()
         }
         await run()
+    }
+
+    // MARK: The host's own connection
+
+    private func startHostPresence() async {
+        guard !room.hostId.isEmpty else { return }
+        hostPresence.onReturn = { [weak self] droppedAt in
+            await self?.cameBack(droppedAt: droppedAt)
+        }
+        hostPresence.start()
+        // If the app was closed mid-game the timer has to be moved on before it runs again.
+        for _ in 0..<20 where !hostPresence.isReady {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+    }
+
+    // Back within 45 s: the game carries on. Later than that, it has already ended for the players.
+    private func cameBack(droppedAt: Date?) async {
+        guard let droppedAt, !isFinished else { return }
+        if ServerClock.now.timeIntervalSince(droppedAt) > Double(TimedQuestionViewModel.reserveSeconds) {
+            endGame()
+        } else {
+            await service.hostReturned(droppedAt: droppedAt, to: room)
+        }
+    }
+
+    private func checkOwnConnection() {
+        isOffline = !hostPresence.isOnline
+        guard isOffline, let lostAt = hostPresence.lostAt else { return }
+        let away = Int(ServerClock.now.timeIntervalSince(lostAt))
+        offlineSecondsLeft = max(TimedQuestionViewModel.reserveSeconds - away, 0)
+    }
+
+    // In a tournament the opponent goes through if a player doesn't come back.
+    private var isForfeit: Bool {
+        !room.tournamentId.isEmpty && !room.players.isEmpty && activePlayers.count < 2
     }
 
     // Shows who dropped. After 45 s away a player is marked as left and keeps their points.
@@ -106,7 +149,17 @@ final class LiveHostViewModel {
         var tick = 0
         while !isFinished && !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
-            if service.syncsLive { checkConnections() }
+            if service.syncsLive {
+                checkOwnConnection()
+                // Offline we can't tell who else is connected, so nothing moves.
+                if isOffline { continue }
+                checkConnections()
+                if isForfeit {
+                    for id in markedLeft { await service.markLeft(playerID: id, in: room) }
+                    endGame()
+                    return
+                }
+            }
             guard !isPaused, !isMovingOn else { continue }
             if service.syncsLive {
                 timeLeft = room.timeLeft()
@@ -119,7 +172,7 @@ final class LiveHostViewModel {
             if timeLeft == 0 || everyoneAnswered {
                 isMovingOn = true
                 try? await Task.sleep(for: .seconds(Self.revealSeconds))
-                if !isPaused && !isFinished { await nextQuestion() }
+                if !isPaused && !isFinished && hostPresence.isOnline { await nextQuestion() }
                 isMovingOn = false
             }
         }
@@ -157,6 +210,7 @@ final class LiveHostViewModel {
     func endGame() {
         room.status = .ended
         isFinished = true
+        hostPresence.stop()
         Task { await service.close(room) }
     }
 
@@ -181,7 +235,10 @@ final class LiveHostViewModel {
         room = updated
         // Firestore doesn't know who is offline, so put that back straight away.
         checkConnections()
-        if updated.status == .ended { isFinished = true }
+        if updated.status == .ended {
+            isFinished = true
+            hostPresence.stop()
+        }
     }
 
     // Sample data only: pretend players answer every few seconds.
@@ -207,6 +264,11 @@ struct LiveHostManagementView: View {
         RoomScreen(navigationTitle: model.room.name, isWide: true) {
             ScreenHeader(contextLabel: "Challenge Host · \(model.isPaused ? "Paused" : "Live")",
                          title: model.room.name)
+
+            if model.isOffline {
+                InfoNote(text: "You're offline. The game is paused for the players. Reconnect in \(model.offlineSecondsLeft) seconds or it ends with the points earned so far.",
+                         icon: "wifi.slash", tint: Color.ma.textWarning)
+            }
 
             AdaptiveStack {
                 MetricTile(value: "\(model.room.currentQuestion)/\(model.totalQuestions)", label: "Question", icon: "number")
@@ -524,6 +586,12 @@ struct HostMatchResultsView: View {
         .task { await result.save(room) }
     }
 
+    // The winner can have fewer points if the other player left or didn't reconnect.
+    private var wonByForfeit: Bool {
+        guard let winner = result.winner, let first = standings.first else { return false }
+        return first.points > (standings.first { $0.name == winner }?.points ?? 0)
+    }
+
     // Who goes through, or the champion after the final.
     private var tournamentCard: some View {
         CardView(fill: Color.ma.bgSelected) {
@@ -548,6 +616,11 @@ struct HostMatchResultsView: View {
                     }
                 } else {
                     ProgressView("Saving the match result…")
+                }
+                if wonByForfeit {
+                    Text("Their opponent left the match, so \(result.winner ?? "they") goes through.")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textPrimary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

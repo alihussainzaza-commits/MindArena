@@ -56,6 +56,10 @@ final class TimedQuestionViewModel {
 
     var isHostDriven: Bool { link?.isLive == true }
     var isPaused: Bool { link?.isPaused == true }
+    var isHostAway: Bool { link?.isHostAway == true }
+    var isHostGone: Bool { link?.isHostGone == true }
+    // No answers while the host has paused or lost connection.
+    var isFrozen: Bool { isPaused || isHostAway }
 
     var question: LiveQuestion? { questions.indices.contains(index) ? questions[index] : nil }
     var isLastQuestion: Bool { index >= questions.count - 1 }
@@ -125,6 +129,9 @@ final class TimedQuestionViewModel {
     // Live room: jump to the host's question, use the room's timer and stop when the host ends.
     private func followHost() {
         guard let link else { return }
+        link.checkHost()
+        // The timer stays where it was until the host is back.
+        if link.isHostAway { return }
         if link.questionIndex != index, questions.indices.contains(link.questionIndex) {
             index = link.questionIndex
             phase = .choosing
@@ -141,12 +148,12 @@ final class TimedQuestionViewModel {
     }
 
     func select(_ choice: Int) {
-        guard phase == .choosing, !isPaused else { return }
+        guard phase == .choosing, !isFrozen else { return }
         selected = choice
     }
 
     func submit() {
-        guard phase == .choosing, !isPaused, let choice = selected, let question else { return }
+        guard phase == .choosing, !isFrozen, let choice = selected, let question else { return }
         // Once the timer hits 0 the answers are locked, even if the screen hasn't caught up yet.
         if isHostDriven, let link, link.timeLeft == 0 {
             phase = .timedOut

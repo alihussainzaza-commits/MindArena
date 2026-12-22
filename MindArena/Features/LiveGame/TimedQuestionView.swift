@@ -68,14 +68,20 @@ struct TimedQuestionView<FinishButton: View>: View {
             ScreenHeader(contextLabel: "Player · \(model.room.name)",
                          title: "Question \(min(model.index + 1, max(model.questions.count, 1))) of \(max(model.questions.count, 1))")
 
-            HStack(spacing: MASpacing.md) {
+            AdaptiveStack {
                 MetricTile(value: "\(model.timeLeft)s", label: "Time left", icon: "clock")
                 MetricTile(value: model.score.formatted(), label: "Your score", icon: "star")
             }
 
             ProgressBarView(value: model.progress)
 
-            if model.isPaused {
+            if model.isHostAway {
+                InfoNote(text: "The host lost connection. The game is paused for up to \(model.link?.hostSecondsLeft ?? 0) seconds while they reconnect.",
+                         icon: "wifi.exclamationmark", tint: Color.ma.textWarning)
+            } else if model.isHostGone {
+                InfoNote(text: "The host didn't come back in 45 seconds, so the game has ended. Your points are kept.",
+                         icon: "flag.checkered", tint: Color.ma.textWarning)
+            } else if model.isPaused {
                 InfoNote(text: "The host paused the game. The timer is frozen and your answers are kept.",
                          icon: "pause.circle.fill", tint: Color.ma.textWarning)
             }
@@ -108,7 +114,7 @@ struct TimedQuestionView<FinishButton: View>: View {
         switch model.phase {
         case .choosing:
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Submit answer", icon: "checkmark", isEnabled: model.selected != nil) {
+                PrimaryButton("Submit answer", icon: "checkmark", isEnabled: model.selected != nil && !model.isFrozen) {
                     model.submit()
                 }
                 Text(model.selected == nil ? "Choose an answer to continue" : "\(model.answeredCount) of \(model.totalPlayers) players answered")
