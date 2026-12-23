@@ -63,8 +63,10 @@ extension View {
         navigationDestination(for: CreatorRoute.self) { route in
             switch route {
             case .myQuizzes: MyQuizzesView()
-            case .editor(let id): QuizEditorView(quizID: id)
-            case .newQuiz(let id): QuizEditorView(quizID: id, isNew: true)
+            // The id makes a new screen when one editor replaces another,
+            // otherwise SwiftUI keeps showing the old quiz.
+            case .editor(let id): QuizEditorView(quizID: id).id(id)
+            case .newQuiz(let id): QuizEditorView(quizID: id, isNew: true).id(id)
             case .preview(let id): QuizPreviewView(quizID: id)
             case .submitted(let id): QuizSubmittedView(quizID: id)
             case .feedback(let id): RejectedQuizFeedbackView(quizID: id)
