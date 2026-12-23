@@ -91,7 +91,7 @@ struct ProfileView: View {
             HStack(spacing: MASpacing.md) {
                 MetricTile(value: "\(user.level)", label: LevelSystem.title(forLevel: user.level), icon: "star")
                 MetricTile(value: user.totalXP.formatted(), label: "Total XP", icon: "bolt")
-                MetricTile(value: "#\(user.weeklyRank)", label: "Weekly rank", icon: "chart.bar")
+                MetricTile(value: user.weeklyRank > 0 ? "#\(user.weeklyRank)" : "–", label: "Weekly rank", icon: "chart.bar")
             }
             NavigationLink {
                 BadgesView()

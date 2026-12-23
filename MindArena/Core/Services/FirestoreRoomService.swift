@@ -197,11 +197,18 @@ struct FirestoreRoomService: RoomServiceProtocol {
             guard data["reviewStatus"] as? String != "rejected",
                   let text = data["text"] as? String,
                   let options = data["options"] as? [String], options.count == 4 else { return nil }
+            var media: QuestionMedia?
+            if let saved = data["media"] as? [String: Any],
+               let kind = (saved["type"] as? String).flatMap(MediaKind.init),
+               let url = saved["url"] as? String, !url.isEmpty {
+                media = QuestionMedia(kind: kind, altText: saved["altText"] as? String ?? "", url: url)
+            }
             return LiveQuestion(id: document.documentID, text: text, options: options,
                                 correctIndex: data["correctIndex"] as? Int ?? 0,
                                 explanation: data["explanation"] as? String ?? "",
                                 category: room.category,
-                                difficulty: (data["difficulty"] as? String).flatMap(Difficulty.init) ?? .medium)
+                                difficulty: (data["difficulty"] as? String).flatMap(Difficulty.init) ?? .medium,
+                                media: media)
         }
         return room.shuffleAnswers ? loaded.map { Self.shuffled($0, seed: room.id) } : loaded
     }

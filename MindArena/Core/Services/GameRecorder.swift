@@ -42,7 +42,7 @@ struct GameRecorder {
             return nil
         }
 
-        await addXP(entry.xp, countsForWeek: countsForWeek)
+        await addXP(entry.xp, category: entry.category, countsForWeek: countsForWeek)
         await checkWeeklyChallenge()
         for unlock in unlocked { await notify(unlock) }
         return unlocked
@@ -63,16 +63,26 @@ struct GameRecorder {
         return state
     }
 
-    // Ranked xp also goes into weeklyXP for the weekly leaderboard. Practice xp doesn't.
-    private func addXP(_ xp: Int, countsForWeek: Bool) async {
+    // Ranked xp also goes into weeklyXP and the category's xp for the leaderboards.
+    // Practice xp doesn't.
+    private func addXP(_ xp: Int, category: CategoryToken, countsForWeek: Bool) async {
         guard xp > 0 else { return }
         let data = (try? await userRef.getDocument())?.data() ?? [:]
         let total = (data["totalXP"] as? Int ?? 0) + xp
         var update: [String: Any] = ["totalXP": total, "level": LevelSystem.level(for: total)]
         if countsForWeek {
-            update["weeklyXP"] = (data["weeklyXP"] as? Int ?? 0) + xp
+            let week = Date.now.weekID
+            update["weeklyXP"] = Self.weeklyXP(saved: data["weeklyXP"] as? Int ?? 0,
+                                               savedWeek: data["weekId"] as? String, adding: xp, week: week)
+            update["weekId"] = week
+            update["categoryXP.\(category.rawValue)"] = FieldValue.increment(Int64(xp))
         }
         try? await userRef.updateData(update)
+    }
+
+    // The first ranked game of a new week starts again from 0. That's the weekly reset.
+    static func weeklyXP(saved: Int, savedWeek: String?, adding xp: Int, week: String) -> Int {
+        (savedWeek == week ? saved : 0) + xp
     }
 
     // Gives the challenge reward once per week, the first time it's complete.

@@ -208,9 +208,12 @@ private struct QuestionCard: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Color.ma.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let media = question.media {
+                    QuestionMediaView(media: media, showsDetails: false)
+                }
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: question.media == nil ? .combine : .contain)
     }
 }
 

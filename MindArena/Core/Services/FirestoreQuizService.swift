@@ -44,17 +44,18 @@ struct FirestoreQuizService: QuizServiceProtocol {
 
     // Saves the quiz and its questions. Questions that didn't change keep their
     // review result, edited ones need reviewing again.
-    func save(_ quiz: CreatorQuiz) async {
-        guard isFirebaseReady else { return await MockQuizService.shared.save(quiz) }
-        try? await write(quiz, status: quiz.status == .returned ? .draft : quiz.status)
+    // Throws if it didn't save, so the editor doesn't say "Draft saved" when it wasn't.
+    func save(_ quiz: CreatorQuiz) async throws {
+        guard isFirebaseReady else { return try await MockQuizService.shared.save(quiz) }
+        try await write(quiz, status: quiz.status == .returned ? .draft : quiz.status)
     }
 
-    func submit(_ quiz: CreatorQuiz) async -> CreatorQuiz {
-        guard isFirebaseReady else { return await MockQuizService.shared.submit(quiz) }
+    func submit(_ quiz: CreatorQuiz) async throws -> CreatorQuiz {
+        guard isFirebaseReady else { return try await MockQuizService.shared.submit(quiz) }
         var submitted = quiz
         submitted.status = .inReview
         submitted.feedback = ""
-        try? await write(submitted, status: .inReview, resubmit: true)
+        try await write(submitted, status: .inReview, resubmit: true)
         return submitted
     }
 
@@ -118,9 +119,11 @@ struct FirestoreQuizService: QuizServiceProtocol {
         return await ranked(scope: scope, category: category)
     }
 
-    func myRanking(scope: LeaderboardScope) async -> MyRanking {
-        guard isFirebaseReady, scope != .friends else { return await MockQuizService.shared.myRanking(scope: scope) }
-        let board = await ranked(scope: scope, category: nil, limit: 100)
+    func myRanking(scope: LeaderboardScope, category: CategoryToken?) async -> MyRanking {
+        guard isFirebaseReady, scope != .friends else {
+            return await MockQuizService.shared.myRanking(scope: scope, category: category)
+        }
+        let board = await ranked(scope: scope, category: category)
         guard let index = board.firstIndex(where: \.isCurrentUser) else {
             return MyRanking(rank: board.count + 1, xp: 0, placesGained: 0, xpToNext: board.last.map { $0.xp + 1 } ?? 0)
         }
@@ -131,7 +134,7 @@ struct FirestoreQuizService: QuizServiceProtocol {
 
     // Weekly, all time or one category, highest xp first. Bot practice xp
     // is never added to these fields, so it doesn't count.
-    private func ranked(scope: LeaderboardScope, category: CategoryToken?, limit: Int = 50) async -> [LeaderboardEntry] {
+    private func ranked(scope: LeaderboardScope, category: CategoryToken?, limit: Int = 100) async -> [LeaderboardEntry] {
         let field: String
         if let category {
             field = "categoryXP.\(category.rawValue)"
@@ -155,11 +158,13 @@ struct FirestoreQuizService: QuizServiceProtocol {
             } else {
                 xp = data[field] as? Int ?? 0
             }
-            // Old weeks count as 0, that's the Sunday reset.
-            if scope == .weekly, category == nil,
-               let week = data["weekId"] as? String, week != thisWeek {
+            // XP saved in an older week (or before weeks were saved) counts as 0.
+            // That's the weekly reset, it happens on Monday at midnight.
+            if scope == .weekly, category == nil, data["weekId"] as? String != thisWeek {
                 xp = 0
             }
+            // Players with no XP aren't ranked.
+            guard xp > 0 else { continue }
             players.append((document.documentID, data["displayName"] as? String ?? "Player", xp))
         }
         return players.sorted { $0.xp > $1.xp }.enumerated().map { index, player in
@@ -175,7 +180,7 @@ struct FirestoreQuizService: QuizServiceProtocol {
     }
 
     private func write(_ quiz: CreatorQuiz, status: QuizStatus, resubmit: Bool = false) async throws {
-        guard let uid else { return }
+        guard let uid else { throw QuizError.notSignedIn }
         let profile = try await db.collection("users").document(uid).getDocument().data()
         let quizRef = quizzesRef.document(quiz.id)
         let existing = try await questionsRef(quiz.id).getDocuments().documents
@@ -191,6 +196,7 @@ struct FirestoreQuizService: QuizServiceProtocol {
             "creatorName": profile?["displayName"] as? String ?? "Creator",
             "status": status == .returned ? "draft" : status.rawValue,
             "questionCount": quiz.questions.count,
+            "revisionOf": quiz.revisionOf ?? FieldValue.delete(),
             "updatedAt": FieldValue.serverTimestamp()
         ], forDocument: quizRef, merge: true)
 
@@ -277,6 +283,7 @@ struct FirestoreQuizService: QuizServiceProtocol {
                            difficulty: (data["difficulty"] as? String).flatMap(Difficulty.init) ?? .medium,
                            timePerQuestion: data["timePerQuestion"] as? Int ?? 20,
                            status: status, questions: items,
-                           feedback: feedback.joined(separator: " "))
+                           feedback: feedback.joined(separator: " "),
+                           revisionOf: data["revisionOf"] as? String)
     }
 }

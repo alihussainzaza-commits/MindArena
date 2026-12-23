@@ -29,12 +29,16 @@ final class LeaderboardViewModel {
 
     func load() async {
         entries = await service.leaderboard(scope: scope, category: category)
-        mine = await service.myRanking(scope: scope)
+        mine = await service.myRanking(scope: scope, category: category)
     }
 }
 
 struct LeaderboardView: View {
     @State private var model = LeaderboardViewModel()
+    // Optional so the previews work without a signed-in session.
+    @Environment(SessionStore.self) private var session: SessionStore?
+
+    private var myName: String { session?.currentUser?.displayName ?? SeedData.player.displayName }
 
     var body: some View {
         @Bindable var model = model
@@ -83,13 +87,13 @@ struct LeaderboardView: View {
                     .font(MAFont.contextLabel)
                     .textCase(.uppercase)
                     .foregroundStyle(Color.ma.textMuted)
-                Text("#\(mine.rank)  Alex Morgan (you)")
+                Text(mine.xp > 0 ? "#\(mine.rank)  \(myName) (you)" : "\(myName) (you) · not ranked yet")
                     .font(MAFont.section)
                     .foregroundStyle(Color.ma.textPrimary)
                 Text("\(mine.xp.formatted()) XP\(mine.placesGained > 0 ? " · ↑\(mine.placesGained) places" : "")")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
-                if mine.rank > 1 {
+                if mine.xp > 0 && mine.rank > 1 {
                     Text("\(mine.xpToNext.formatted()) XP to reach #\(mine.rank - 1). Keep going!")
                         .font(MAFont.caption.weight(.semibold))
                         .foregroundStyle(Color.ma.textLink)
@@ -102,11 +106,14 @@ struct LeaderboardView: View {
     @ViewBuilder
     private var footer: some View {
         if model.scope == .weekly {
-            InfoNote(text: "Week of Oct 19–25 · Resets Sunday at 11:59 PM.", icon: "clock")
+            InfoNote(text: "Week of \(Date.now.weekRangeText) · Resets at midnight on Sunday.", icon: "clock")
         } else if model.scope == .allTime {
             InfoNote(text: "Every completed ranked match contributes. Updated after each match.", icon: "clock")
         } else {
             InfoNote(text: "Only accepted friends are included.", icon: "person.2")
+        }
+        if model.category != nil {
+            InfoNote(text: "Category rankings use all the XP earned in \(model.categoryName).", icon: "line.3.horizontal.decrease.circle")
         }
         InfoNote(text: "Ranked by multiplayer and tournament XP. Bot practice is excluded.", icon: "info.circle")
     }
@@ -120,7 +127,7 @@ struct LeaderboardRow: View {
         HStack(spacing: MASpacing.md) {
             Text("\(entry.rank)")
                 .font(MAFont.section.monospacedDigit())
-                .foregroundStyle(entry.rank <= 3 ? Color.ma.accent : Color.ma.textMuted)
+                .foregroundStyle(entry.rank <= 3 ? Color.ma.textLink : Color.ma.textMuted)
                 .frame(width: 28)
             if entry.rank == 1 {
                 Image(systemName: "crown.fill")

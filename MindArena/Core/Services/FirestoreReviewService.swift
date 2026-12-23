@@ -66,7 +66,9 @@ struct FirestoreReviewService: ReviewServiceProtocol {
         guard isFirebaseReady else { return try await MockReviewService.shared.approve(question, by: admin) }
         let quizRef = db.collection("quizzes").document(question.quizId)
         // The creator may have taken it back since the queue was loaded.
-        guard Self.isInReview(try await quizRef.getDocument().data() ?? [:]) else { throw ReviewError.notInReview }
+        let quizData = try await quizRef.getDocument().data() ?? [:]
+        guard Self.isInReview(quizData) else { throw ReviewError.notInReview }
+        let replaces = (quizData["revisionOf"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         var updated = question
         updated.status = .approved
         updated.feedback = ""
@@ -79,6 +81,11 @@ struct FirestoreReviewService: ReviewServiceProtocol {
         }
         if allApproved {
             try await quizRef.updateData(["status": "published"])
+            // A new version takes over from the old one. Archived quizzes still work
+            // for rooms and tournaments that already use them.
+            if let replaces {
+                try? await db.collection("quizzes").document(replaces).updateData(["status": "archived"])
+            }
         }
 
         try await record(admin: admin, action: "approveQuestion",
@@ -89,7 +96,8 @@ struct FirestoreReviewService: ReviewServiceProtocol {
             to: question.creatorId, icon: allApproved ? "checkmark.seal.fill" : "checkmark.seal",
             title: allApproved ? "\(question.quizTitle) is published" : "Question approved",
             body: allApproved
-                ? "Every question passed review. Hosts can now use your quiz."
+                ? (replaces == nil ? "Every question passed review. Hosts can now use your quiz."
+                                   : "The new version passed review and replaced the old one.")
                 : "A \(question.quizTitle) question was approved."
         )
         return updated

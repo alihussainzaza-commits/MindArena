@@ -12,16 +12,20 @@ import AVKit
 // alternative, so the admin can check the media before approving.
 struct QuestionMediaView: View {
     let media: QuestionMedia
+    // Players just see the media. The admin also sees the type and the text alternative.
+    var showsDetails = true
     @State private var player: AVPlayer?
 
     private var url: URL? { URL(string: media.url) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: MASpacing.sm) {
-            Label("\(media.kind.title) attached", systemImage: media.kind.icon)
-                .font(MAFont.contextLabel)
-                .textCase(.uppercase)
-                .foregroundStyle(Color.ma.textMuted)
+            if showsDetails {
+                Label("\(media.kind.title) attached", systemImage: media.kind.icon)
+                    .font(MAFont.contextLabel)
+                    .textCase(.uppercase)
+                    .foregroundStyle(Color.ma.textMuted)
+            }
 
             if let url {
                 content(url)
@@ -33,9 +37,16 @@ struct QuestionMediaView: View {
                     .foregroundStyle(Color.ma.textWarning)
             }
 
-            Text(media.altText.isEmpty ? "Text alternative: missing" : "Text alternative: \(media.altText)")
-                .font(MAFont.caption)
-                .foregroundStyle(media.altText.isEmpty ? Color.ma.textWarning : Color.ma.textMuted)
+            if showsDetails {
+                Text(media.altText.isEmpty ? "Text alternative: missing" : "Text alternative: \(media.altText)")
+                    .font(MAFont.caption)
+                    .foregroundStyle(media.altText.isEmpty ? Color.ma.textWarning : Color.ma.textMuted)
+            } else if media.kind == .audio && !media.altText.isEmpty {
+                // Audio has nothing to look at, so players get the transcript.
+                Text(media.altText)
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+            }
         }
         .onDisappear { player?.pause() }
     }

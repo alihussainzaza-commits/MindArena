@@ -27,6 +27,7 @@ struct QuizPreviewView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var lookup = QuizLookup()
     @State private var index = 0
+    @State private var submitFailed = false
 
     var body: some View {
         RoomScreen(navigationTitle: "Preview") {
@@ -45,9 +46,7 @@ struct QuizPreviewView: View {
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(Color.ma.textPrimary)
                         if let media = question.media {
-                            Label("\(media.kind.title): \(media.altText)", systemImage: media.kind.icon)
-                                .font(MAFont.caption)
-                                .foregroundStyle(Color.ma.textMuted)
+                            QuestionMediaView(media: media, showsDetails: false)
                         }
                     }
                 }
@@ -67,10 +66,23 @@ struct QuizPreviewView: View {
                     SecondaryButton("Next", icon: "chevron.right") { index = min(index + 1, quiz.questions.count - 1) }
                 }
                 VStack(spacing: MASpacing.sm) {
-                    PrimaryButton("Submit quiz for review", icon: "paperplane", isEnabled: quiz.canSubmit) {
-                        Task {
-                            _ = await FirestoreQuizService().submit(quiz)
-                            router.replaceTop(with: .submitted(quizID))
+                    // Quizzes in review or published can only be looked at.
+                    if quiz.status.canEdit {
+                        PrimaryButton("Submit quiz for review", icon: "paperplane", isEnabled: quiz.canSubmit) {
+                            Task {
+                                do {
+                                    _ = try await FirestoreQuizService().submit(quiz)
+                                    router.replaceTop(with: .submitted(quizID))
+                                } catch {
+                                    submitFailed = true
+                                }
+                            }
+                        }
+                        if submitFailed {
+                            Label("The quiz couldn't be submitted. Check your connection and try again.",
+                                  systemImage: "exclamationmark.triangle")
+                                .font(MAFont.caption)
+                                .foregroundStyle(Color.ma.textError)
                         }
                     }
                     SecondaryButton("Back to editing", icon: "pencil") { dismiss() }
