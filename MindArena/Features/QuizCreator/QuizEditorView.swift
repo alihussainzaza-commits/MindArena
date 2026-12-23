@@ -626,6 +626,12 @@ struct QuestionMediaSheet: View {
         .preferredColorScheme(.light)
 }
 
+#Preview("Published quiz · dark") {
+    NavigationStack { QuizEditorView(quizID: "cq-mind-sprint") }
+        .environment(CreatorRouter())
+        .preferredColorScheme(.dark)
+}
+
 #Preview("Media · light") {
     QuestionMediaSheet { _ in }
         .preferredColorScheme(.light)
