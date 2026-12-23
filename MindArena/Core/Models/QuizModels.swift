@@ -103,7 +103,28 @@ struct CreatorQuiz: Identifiable, Hashable {
     var questions: [QuizQuestion]
     // Admin feedback when the quiz was returned.
     var feedback: String = ""
+    // Set when this draft is a new version of a published quiz.
+    var revisionOf: String?
     var questionCount: Int { questions.count }
+
+    // A new quiz with one empty question. It isn't saved until the creator saves it.
+    static func blank(id: String, title: String = "", category: CategoryToken = .reasoning) -> CreatorQuiz {
+        CreatorQuiz(id: id, title: title, category: category, difficulty: .medium, timePerQuestion: 20,
+                    status: .draft, questions: [QuizQuestion(id: UUID().uuidString)])
+    }
+
+    // A draft copy of a published quiz. The questions get new ids, so the
+    // published ones stay as they are until the admin approves the copy.
+    func newVersion(id newID: String) -> CreatorQuiz {
+        CreatorQuiz(id: newID, title: title, category: category, difficulty: difficulty,
+                    timePerQuestion: timePerQuestion, status: .draft,
+                    questions: questions.map {
+                        QuizQuestion(id: UUID().uuidString, text: $0.text, options: $0.options,
+                                     correctIndex: $0.correctIndex, explanation: $0.explanation,
+                                     media: $0.media, isAIGenerated: $0.isAIGenerated)
+                    },
+                    revisionOf: id)
+    }
 
     var categoryName: String {
         SeedData.categories.first { $0.token == category }?.name ?? category.rawValue.capitalized
@@ -137,6 +158,12 @@ struct AIRequest: Hashable {
     static let counts = [3, 5, 8, 10]
 
     var isValid: Bool { !topic.trimmed.isEmpty }
+}
+
+enum QuizError: LocalizedError {
+    case notSignedIn
+
+    var errorDescription: String? { "You need to be signed in to save quizzes." }
 }
 
 enum AIError: LocalizedError {
@@ -182,6 +209,14 @@ extension Date {
         let calendar = Calendar(identifier: .iso8601)
         let parts = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: self)
         return String(format: "%d-W%02d", parts.yearForWeekOfYear ?? 0, parts.weekOfYear ?? 0)
+    }
+
+    // e.g. "Dec 21 – Dec 27", the Monday to Sunday the weekly board covers.
+    var weekRangeText: String {
+        let calendar = Calendar(identifier: .iso8601)
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: self) else { return "" }
+        let style = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        return "\(week.start.formatted(style)) – \(week.end.addingTimeInterval(-1).formatted(style))"
     }
 }
 

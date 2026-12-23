@@ -11,6 +11,8 @@ import SwiftUI
 enum CreatorRoute: Hashable {
     case myQuizzes
     case editor(String)
+    // A quiz that isn't saved yet.
+    case newQuiz(String)
     case preview(String)
     case submitted(String)
     case feedback(String)
@@ -37,6 +39,15 @@ final class CreatorRouter {
         path.removeAll()
     }
 
+    // Back to the editor the AI studio was opened from, or opens it.
+    func backToEditor(_ id: String) {
+        if let index = path.lastIndex(where: { $0 == .editor(id) || $0 == .newQuiz(id) }), index < path.count - 1 {
+            path.removeSubrange((index + 1)...)
+        } else {
+            replaceTop(with: .newQuiz(id))
+        }
+    }
+
     // Goes back to the quiz list, or opens it if it isn't in the path.
     func backToMyQuizzes() {
         if let index = path.firstIndex(of: .myQuizzes) {
@@ -53,6 +64,7 @@ extension View {
             switch route {
             case .myQuizzes: MyQuizzesView()
             case .editor(let id): QuizEditorView(quizID: id)
+            case .newQuiz(let id): QuizEditorView(quizID: id, isNew: true)
             case .preview(let id): QuizPreviewView(quizID: id)
             case .submitted(let id): QuizSubmittedView(quizID: id)
             case .feedback(let id): RejectedQuizFeedbackView(quizID: id)

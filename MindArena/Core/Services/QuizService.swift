@@ -10,12 +10,12 @@ import Foundation
 // A creator's quizzes, AI drafts and the leaderboards.
 protocol QuizServiceProtocol: Sendable {
     func quizzes() async -> [CreatorQuiz]
-    func save(_ quiz: CreatorQuiz) async
+    func save(_ quiz: CreatorQuiz) async throws
     func delete(_ id: String) async
-    func submit(_ quiz: CreatorQuiz) async -> CreatorQuiz
+    func submit(_ quiz: CreatorQuiz) async throws -> CreatorQuiz
     func generate(_ request: AIRequest) async throws -> [QuizQuestion]
     func leaderboard(scope: LeaderboardScope, category: CategoryToken?) async -> [LeaderboardEntry]
-    func myRanking(scope: LeaderboardScope) async -> MyRanking
+    func myRanking(scope: LeaderboardScope, category: CategoryToken?) async -> MyRanking
 }
 
 // MARK: - Test version
@@ -31,7 +31,7 @@ final class MockQuizService: QuizServiceProtocol {
 
     func quizzes() async -> [CreatorQuiz] { library }
 
-    func save(_ quiz: CreatorQuiz) async {
+    func save(_ quiz: CreatorQuiz) async throws {
         if let index = library.firstIndex(where: { $0.id == quiz.id }) {
             library[index] = quiz
         } else {
@@ -43,11 +43,11 @@ final class MockQuizService: QuizServiceProtocol {
         library.removeAll { $0.id == id }
     }
 
-    func submit(_ quiz: CreatorQuiz) async -> CreatorQuiz {
+    func submit(_ quiz: CreatorQuiz) async throws -> CreatorQuiz {
         var submitted = quiz
         submitted.status = .inReview
         submitted.feedback = ""
-        await save(submitted)
+        try await save(submitted)
         return submitted
     }
 
@@ -65,7 +65,7 @@ final class MockQuizService: QuizServiceProtocol {
         SeedData.leaderboard(scope: scope, category: category)
     }
 
-    func myRanking(scope: LeaderboardScope) async -> MyRanking {
+    func myRanking(scope: LeaderboardScope, category: CategoryToken?) async -> MyRanking {
         SeedData.myRanking(scope: scope)
     }
 }

@@ -19,10 +19,7 @@ struct MyQuizzesView: View {
             ScreenHeader(contextLabel: "Quiz Creator · Library", title: "Every idea starts here")
 
             PrimaryButton("Create a custom quiz", icon: "plus") {
-                Task {
-                    let id = await model.newDraft()
-                    router.push(.editor(id))
-                }
+                router.push(.newQuiz(UUID().uuidString))
             }
 
             if model.quizzes.isEmpty {
@@ -39,7 +36,7 @@ struct MyQuizzesView: View {
                             }
                             .buttonStyle(.plain)
                             if quiz.status == .returned {
-                                Text("\(quiz.title): Question 6 needs an explanation")
+                                Text(quiz.feedback.isEmpty ? "Returned for changes" : quiz.feedback)
                                     .font(MAFont.caption)
                                     .foregroundStyle(Color.ma.textWarning)
                                     .padding(.horizontal, MASpacing.xs)

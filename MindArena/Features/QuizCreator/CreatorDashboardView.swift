@@ -30,14 +30,6 @@ final class MyQuizzesViewModel {
     func load() async {
         quizzes = await service.quizzes()
     }
-
-    // Makes a new empty draft and returns its id.
-    func newDraft() async -> String {
-        let quiz = CreatorQuiz(id: UUID().uuidString, title: "", category: .reasoning, difficulty: .medium,
-                               timePerQuestion: 20, status: .draft, questions: [QuizQuestion(id: UUID().uuidString)])
-        await service.save(quiz)
-        return quiz.id
-    }
 }
 
 struct CreatorDashboardView: View {
@@ -60,17 +52,12 @@ struct CreatorDashboardView: View {
             }
 
             VStack(spacing: MASpacing.sm) {
+                // Nothing is saved until the creator saves or adds a question.
                 PrimaryButton("Create quiz", icon: "plus") {
-                    Task {
-                        let id = await model.newDraft()
-                        router.push(.editor(id))
-                    }
+                    router.push(.newQuiz(UUID().uuidString))
                 }
                 SecondaryButton("Generate with AI", icon: "sparkles") {
-                    Task {
-                        let id = await model.newDraft()
-                        router.push(.aiStudio(id))
-                    }
+                    router.push(.aiStudio(UUID().uuidString))
                 }
             }
 
@@ -96,7 +83,8 @@ struct CreatorDashboardView: View {
                         Label("Review update", systemImage: "arrow.uturn.backward.circle")
                             .font(MAFont.section)
                             .foregroundStyle(Color.ma.textWarning)
-                        Text("\(returned.title) needs one change: add an explanation to question 6 before resubmitting.")
+                        Text(returned.feedback.isEmpty ? "\(returned.title) was returned. Make the changes and submit it again."
+                                                       : "\(returned.title) was returned: \(returned.feedback)")
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textPrimary)
                         TextLink("Open feedback") { router.push(.feedback(returned.id)) }
@@ -120,7 +108,7 @@ struct QuizRowCard: View {
                 Text(quiz.title.isEmpty ? "Untitled quiz" : quiz.title)
                     .font(MAFont.rowTitle)
                     .foregroundStyle(Color.ma.textPrimary)
-                Text("\(quiz.categoryName) · \(quiz.questionCount) questions")
+                Text("\(quiz.categoryName) · \(quiz.questionCount) questions\(quiz.revisionOf == nil ? "" : " · New version")")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
             }

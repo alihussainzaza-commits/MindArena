@@ -18,6 +18,7 @@ final class AIStudioViewModel {
     private(set) var isGenerating = false
     private(set) var failed = false
     private(set) var addedCount = 0
+    private(set) var addFailed = false
     var editing: QuizQuestion?
 
     private let quizID: String
@@ -72,18 +73,26 @@ final class AIStudioViewModel {
 
     func addCurrentToQuiz() async {
         guard let question = current else { return }
+        // Opened for a brand-new quiz, so it's created with the first question.
         var quiz = await service.quizzes().first { $0.id == quizID }
-        guard quiz != nil else { return }
-        var added = question
-        added = QuizQuestion(id: UUID().uuidString, text: added.text, options: added.options,
-                             correctIndex: added.correctIndex, explanation: added.explanation, isAIGenerated: true)
+            ?? CreatorQuiz.blank(id: quizID, title: String(request.topic.trimmed.prefix(40)),
+                                 category: request.category ?? .reasoning)
+        let added = QuizQuestion(id: UUID().uuidString, text: question.text, options: question.options,
+                                 correctIndex: question.correctIndex, explanation: question.explanation,
+                                 isAIGenerated: true)
         // An empty starter question is replaced by the first added one.
-        if quiz?.questions.count == 1, quiz?.questions.first?.text.isEmpty == true {
-            quiz?.questions = [added]
+        if quiz.questions.count == 1, quiz.questions.first?.text.trimmed.isEmpty == true {
+            quiz.questions = [added]
         } else {
-            quiz?.questions.append(added)
+            quiz.questions.append(added)
         }
-        if let quiz { await service.save(quiz) }
+        do {
+            try await service.save(quiz)
+        } catch {
+            addFailed = true
+            return
+        }
+        addFailed = false
         addedCount += 1
         discard()
     }
@@ -153,19 +162,21 @@ struct AIStudioView: View {
             } else if model.addedCount > 0 {
                 InfoNote(text: "\(model.addedCount) question\(model.addedCount == 1 ? "" : "s") added to your quiz as drafts.",
                          icon: "checkmark.circle")
-                PrimaryButton("Back to quiz", icon: "chevron.left") { router.replaceTop(with: .editor(quizID)) }
+                PrimaryButton("Back to quiz", icon: "chevron.left") { router.backToEditor(quizID) }
             }
 
             InfoNote(text: "AI-generated questions are drafts, never published automatically. Review accuracy, duplicates and answer explanations. Added questions remain drafts until approved.",
                      icon: "sparkles")
 
-            // Lets the failure screen be tested.
-            Toggle("Simulate service unavailable", isOn: Binding(
-                get: { MockQuizService.shared.simulateAIFailure },
-                set: { MockQuizService.shared.simulateAIFailure = $0 }
-            ))
-            .font(MAFont.caption)
-            .tint(Color.ma.primary)
+            // Lets the failure screen be tested with sample data. Real AI ignores it, so it's hidden.
+            if !FirestoreRoomService().syncsLive {
+                Toggle("Simulate service unavailable", isOn: Binding(
+                    get: { MockQuizService.shared.simulateAIFailure },
+                    set: { MockQuizService.shared.simulateAIFailure = $0 }
+                ))
+                .font(MAFont.caption)
+                .tint(Color.ma.primary)
+            }
         }
         .sheet(item: $model.editing) { question in
             EditAIQuestionSheet(question: question) { model.saveEdit($0) }
@@ -182,7 +193,7 @@ struct AIStudioView: View {
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
                 SecondaryButton("Write questions manually", icon: "pencil") {
-                    router.replaceTop(with: .editor(quizID))
+                    router.backToEditor(quizID)
                 }
             }
         }
@@ -223,6 +234,12 @@ struct AIStudioView: View {
             SecondaryButton("Discard this AI draft", icon: "trash") { model.discard() }
             PrimaryButton("Add this question to quiz", icon: "plus") {
                 Task { await model.addCurrentToQuiz() }
+            }
+            if model.addFailed {
+                Label("The question couldn't be added. Check your connection and try again.",
+                      systemImage: "exclamationmark.triangle")
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textError)
             }
         }
     }
