@@ -21,6 +21,7 @@ enum HomeRoute: Hashable {
 // grid and the next event.
 struct PlayerHomeView: View {
     @Environment(SessionStore.self) private var session
+    @State private var nextEvent: Tournament?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var model = CatalogViewModel()
 
@@ -68,7 +69,7 @@ struct PlayerHomeView: View {
                     }
                 }
 
-                nextEventCard
+                if let nextEvent { nextEventCard(nextEvent) }
 
                 NavigationLink(value: HomeRoute.placeholder(title: "Friends & challenges")) {
                     ListRow(title: "Friends & direct challenges",
@@ -90,6 +91,8 @@ struct PlayerHomeView: View {
         .tournamentDestinations()
         .botDestinations()
         .task { await model.loadCategories() }
+        .task { await session.refreshWeeklyRank() }
+        .task { nextEvent = await Self.findNextEvent() }
     }
 
     // MARK: Pieces of the screen
@@ -123,7 +126,7 @@ struct PlayerHomeView: View {
                     }
                 }
                 HStack(spacing: MASpacing.md) {
-                    Label("Weekly rank #\(user.weeklyRank)", systemImage: "chart.bar")
+                    Label(user.weeklyRank > 0 ? "Weekly rank #\(user.weeklyRank)" : "Not ranked this week", systemImage: "chart.bar")
                     Spacer()
                     NavigationLink(value: HomeRoute.levelsInfo) {
                         Text("Levels & XP")
@@ -137,7 +140,14 @@ struct PlayerHomeView: View {
         }
     }
 
-    private var nextEventCard: some View {
+    // The next tournament players can still join.
+    private static func findNextEvent() async -> Tournament? {
+        await FirestoreTournamentService().tournaments().first {
+            ($0.status == .registrationOpen || $0.status == .scheduled) && $0.startAt > .now
+        }
+    }
+
+    private func nextEventCard(_ event: Tournament) -> some View {
         CardView(fill: Color.ma.bgSelected) {
             HStack(spacing: MASpacing.md) {
                 Image(systemName: "calendar")
@@ -147,7 +157,7 @@ struct PlayerHomeView: View {
                     Text("Next event")
                         .font(MAFont.contextLabel)
                         .foregroundStyle(Color.ma.textMuted)
-                    Text("Campus Cup · Reasoning · starts Jan 2")
+                    Text("\(event.name) · \(event.categoryName) · \(event.scheduleText)")
                         .font(MAFont.rowTitle)
                         .foregroundStyle(Color.ma.textPrimary)
                 }

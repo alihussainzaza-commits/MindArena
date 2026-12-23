@@ -110,6 +110,14 @@ final class SessionStore {
     }
 
     // Updates the current user, e.g. after editing the profile.
+    // The weekly rank isn't saved on the profile, so it's worked out from the leaderboard.
+    // 0 means not ranked this week.
+    func refreshWeeklyRank() async {
+        guard let user = currentUser, user.role != .guest else { return }
+        let mine = await FirestoreQuizService().myRanking(scope: .weekly, category: nil)
+        currentUser?.weeklyRank = mine.xp > 0 ? mine.rank : 0
+    }
+
     func updateProfile(_ transform: (inout AppUser) -> Void) {
         guard var user = currentUser else { return }
         transform(&user)
