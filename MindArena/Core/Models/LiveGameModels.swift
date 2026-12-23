@@ -16,6 +16,8 @@ struct LiveQuestion: Identifiable, Hashable {
     var explanation: String
     var category: CategoryToken = .reasoning
     var difficulty: Difficulty = .medium
+    // An image, audio or video from the creator, shown with the question.
+    var media: QuestionMedia?
 
     static let letters = ["A", "B", "C", "D"]
 
