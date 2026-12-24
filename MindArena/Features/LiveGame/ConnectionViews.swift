@@ -81,7 +81,7 @@ struct RejoinedView: View {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     Label("Connection restored", systemImage: "wifi")
                         .font(MAFont.section)
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                     Text("You rejoined within 45 seconds. Your previous answers and score (\(model.score.formatted()) points) are preserved.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textPrimary)

@@ -87,11 +87,11 @@ struct LanguageGameView: View {
         case .correct:
             Label("Correct! Well done.", systemImage: "checkmark.circle.fill")
                 .font(MAFont.rowTitle)
-                .foregroundStyle(Color.ma.correct)
+                .foregroundStyle(Color.ma.textCorrect)
         case .wrong:
             Label("Not quite. Tap words to move them, or use a hint.", systemImage: "xmark.circle.fill")
                 .font(MAFont.rowTitle)
-                .foregroundStyle(Color.ma.wrong)
+                .foregroundStyle(Color.ma.textError)
         case .none:
             EmptyView()
         }

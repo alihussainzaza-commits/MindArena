@@ -50,7 +50,7 @@ struct AccountDetailsView: View {
                 if showSaved {
                     Label(savedMessage, systemImage: "checkmark.circle.fill")
                         .font(MAFont.caption.weight(.medium))
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                 }
 
                 if let error = session.authErrorMessage {
@@ -117,10 +117,10 @@ struct AccountDetailsView: View {
 struct AccessibilitySettingsView: View {
     @Environment(SessionStore.self) private var session
 
-    @AppStorage("pref.reducedMotion") private var reducedMotion = false
-    @AppStorage("pref.soundOn") private var soundOn = true
-    @AppStorage("pref.textSize") private var textSizeRaw = TextSizePref.medium.rawValue
-    @AppStorage("pref.ageRange") private var ageRangeRaw = AgeRange.a18to24.rawValue
+    @AppStorage(AppPreferences.reducedMotion) private var reducedMotion = false
+    @AppStorage(AppPreferences.soundOn) private var soundOn = true
+    @AppStorage(AppPreferences.textSize) private var textSizeRaw = TextSizePref.medium.rawValue
+    @AppStorage(AppPreferences.ageRange) private var ageRangeRaw = AgeRange.a18to24.rawValue
 
     var body: some View {
         ScrollView {
@@ -176,7 +176,11 @@ struct AccessibilitySettingsView: View {
         .navigationTitle("Accessibility")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: reducedMotion) { mirrorToProfile() }
-        .onChange(of: soundOn) { mirrorToProfile() }
+        .onChange(of: soundOn) {
+            mirrorToProfile()
+            // Plays one so the user hears what they turned on.
+            SoundPlayer.shared.play(.correct)
+        }
         .onChange(of: textSizeRaw) { mirrorToProfile() }
         .onChange(of: ageRangeRaw) { mirrorToProfile() }
     }

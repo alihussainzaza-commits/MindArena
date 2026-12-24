@@ -126,7 +126,7 @@ struct TournamentListingView: View {
                     if tournament.isRegistered {
                         Label("Registered", systemImage: "checkmark.circle.fill")
                             .font(MAFont.caption.weight(.semibold))
-                            .foregroundStyle(Color.ma.correct)
+                            .foregroundStyle(Color.ma.textCorrect)
                     }
                 }
                 VStack(alignment: .leading, spacing: MASpacing.xs) {

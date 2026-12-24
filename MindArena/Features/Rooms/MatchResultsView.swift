@@ -78,7 +78,9 @@ struct MatchFlowView: View {
                         // Loaded here so the scores include the last question.
                         MatchResultsView(model: model) { dismiss() }
                             .task {
+                                let isFirstTime = model.result == nil
                                 await model.load()
+                                if isFirstTime { SoundPlayer.shared.play(.finished) }
                                 // The service saved the xp, this moves the level card straight away.
                                 session?.addXP(model.xpSaved)
                             }
@@ -129,7 +131,7 @@ struct MatchResultsView: View {
                         HStack(alignment: .top, spacing: MASpacing.md) {
                             Image(systemName: "medal.fill")
                                 .font(.title2)
-                                .foregroundStyle(Color.ma.accent)
+                                .foregroundStyle(Color.ma.highlight)
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: MASpacing.xs) {
                                 Text("Achievement unlocked: \(badge)")
@@ -185,7 +187,7 @@ struct StandingRow: View {
         HStack(spacing: MASpacing.md) {
             Text("\(standing.place)")
                 .font(MAFont.section.monospacedDigit())
-                .foregroundStyle(standing.place == 1 ? Color.ma.accent : Color.ma.textMuted)
+                .foregroundStyle(standing.place == 1 ? Color.ma.highlight : Color.ma.textMuted)
                 .frame(width: 24)
             if standing.place == 1 {
                 Image(systemName: "crown.fill")
@@ -263,7 +265,7 @@ private struct ReviewCard: View {
                     Spacer()
                     Label(statusText, systemImage: statusIcon)
                         .font(MAFont.caption.weight(.semibold))
-                        .foregroundStyle(item.isCorrect ? Color.ma.correct : Color.ma.wrong)
+                        .foregroundStyle(item.isCorrect ? Color.ma.textCorrect : Color.ma.textError)
                 }
                 Text(item.question)
                     .font(MAFont.rowTitle)

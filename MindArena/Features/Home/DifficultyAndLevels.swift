@@ -12,6 +12,7 @@ import SwiftUI
 // Lets the player choose Easy, Medium or Hard before starting a challenge.
 struct ChallengeDifficultyView: View {
     let category: Category
+    let quiz: QuizSummary
     @Environment(SessionStore.self) private var session
     @State private var selected: Difficulty = .medium
 
@@ -30,7 +31,7 @@ struct ChallengeDifficultyView: View {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
                 ScreenHeader(contextLabel: "Category · \(category.name)",
                              title: "Choose a difficulty",
-                             subtitle: miniGame == nil ? "A quiz is 10 questions at 20s each by default."
+                             subtitle: miniGame == nil ? "\(quiz.title) · \(quiz.questionCount) questions"
                                                        : "Practice mini-game · \(XPEngine.miniGameComplete)–\(XPEngine.miniGamePerfect) XP")
 
                 VStack(spacing: MASpacing.sm) {
@@ -70,12 +71,12 @@ struct ChallengeDifficultyView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    // Memory, Language and Creativity open their mini-game instead of a quiz.
+    // Memory, Language and Creativity open their mini-game, the others play the quiz.
     private var miniGame: MiniGameKind? { MiniGameKind(category: category.token) }
 
     private var startRoute: HomeRoute {
         if let miniGame { return .miniGame(miniGame, selected) }
-        return .placeholder(title: "\(category.name) · \(selected.title)")
+        return .quiz(quiz, selected)
     }
 
     // Shows what the difficulty changes in this game.
@@ -89,7 +90,12 @@ struct ChallengeDifficultyView: View {
             } else {
                 "\(difficulty.blurb) · no timer"
             }
-        default: "\(difficulty.blurb) · \(difficulty.basePoints) base points"
+        case nil:
+            if quiz.timePerQuestion > 0 {
+                "\(difficulty.blurb) · \(QuizPracticeViewModel.seconds(for: difficulty, quizTime: quiz.timePerQuestion))s each · \(difficulty.basePoints) points"
+            } else {
+                "\(difficulty.blurb) · \(difficulty.basePoints) points"
+            }
         }
     }
 
@@ -190,7 +196,7 @@ struct LevelsInfoView: View {
         HStack(alignment: .top, spacing: MASpacing.sm) {
             Image(systemName: "bolt.fill")
                 .font(.caption)
-                .foregroundStyle(Color.ma.accent)
+                .foregroundStyle(Color.ma.highlight)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(MAFont.rowTitle)
@@ -235,7 +241,7 @@ struct LevelRow: View {
 
 #Preview("Difficulty") {
     NavigationStack {
-        ChallengeDifficultyView(category: SeedData.categories[0])
+        ChallengeDifficultyView(category: SeedData.categories[0], quiz: SeedData.quizzes[0])
             .environment(SessionStore())
     }
 }

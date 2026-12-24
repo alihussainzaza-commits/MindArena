@@ -17,7 +17,7 @@ struct MetricTile: View {
         VStack(alignment: .leading, spacing: MASpacing.xs) {
             if let icon {
                 Image(systemName: icon)
-                    .foregroundStyle(Color.ma.accent)
+                    .foregroundStyle(Color.ma.highlight)
             }
             Text(value)
                 .font(MAFont.stat)

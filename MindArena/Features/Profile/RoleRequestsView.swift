@@ -82,7 +82,7 @@ struct RoleRequestsView: View {
                 if let message = model.message {
                     Label(message, systemImage: "checkmark.circle.fill")
                         .font(MAFont.caption.weight(.medium))
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                 }
                 if let error = model.errorMessage {
                     Label(error, systemImage: "xmark.circle.fill")

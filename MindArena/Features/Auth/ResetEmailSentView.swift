@@ -17,7 +17,7 @@ struct ResetEmailSentView: View {
             Spacer()
             Image(systemName: "envelope.badge")
                 .font(.system(size: 48))
-                .foregroundStyle(Color.ma.accent)
+                .foregroundStyle(Color.ma.highlight)
             Text("Check your inbox")
                 .font(MAFont.pageTitle)
                 .foregroundStyle(Color.ma.textPrimary)

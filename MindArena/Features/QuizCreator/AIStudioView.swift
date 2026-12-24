@@ -219,7 +219,7 @@ struct AIStudioView: View {
                         Label("\(LiveQuestion.letters[option]). \(draft.options[option])",
                               systemImage: option == draft.correctIndex ? "checkmark.circle.fill" : "circle")
                             .font(MAFont.body)
-                            .foregroundStyle(option == draft.correctIndex ? Color.ma.correct : Color.ma.textPrimary)
+                            .foregroundStyle(option == draft.correctIndex ? Color.ma.textCorrect : Color.ma.textPrimary)
                     }
                     Text("Explanation: \(draft.explanation)")
                         .font(MAFont.caption)
@@ -264,7 +264,7 @@ private struct EditAIQuestionSheet: View {
                                 question.correctIndex = index
                             } label: {
                                 Image(systemName: question.correctIndex == index ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(question.correctIndex == index ? Color.ma.correct : Color.ma.textMuted)
+                                    .foregroundStyle(question.correctIndex == index ? Color.ma.textCorrect : Color.ma.textMuted)
                                     .frame(width: MASize.hitTarget, height: MASize.hitTarget)
                             }
                             .buttonStyle(.plain)

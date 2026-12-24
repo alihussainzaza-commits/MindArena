@@ -336,7 +336,7 @@ private struct AnswerPressStyle: ButtonStyle {
     }
 }
 
-// Vibrates when an answer is picked and again when the result shows,
+// Vibrates when an answer is picked, and again with a sound when the result shows,
 // and scrolls down to the feedback so it isn't hidden under the answers.
 struct AnswerMoments: ViewModifier {
     static let feedbackID = "feedback"
@@ -359,12 +359,21 @@ struct AnswerMoments: ViewModifier {
                 }
             }
             .onChange(of: phase) { _, new in
+                playSound(for: new)
                 let isNewQuestion = new == .choosing
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
                     scroll.scrollTo(isNewQuestion ? Self.topID : Self.feedbackID,
                                     anchor: isNewQuestion ? .top : .bottom)
                 }
             }
+    }
+
+    private func playSound(for phase: AnswerPhase) {
+        switch phase {
+        case .choosing: break
+        case .locked(let choice, _): SoundPlayer.shared.play(choice == correctIndex ? .correct : .wrong)
+        case .timedOut: SoundPlayer.shared.play(.timeUp)
+        }
     }
 }
 

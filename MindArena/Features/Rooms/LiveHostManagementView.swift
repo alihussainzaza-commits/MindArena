@@ -370,7 +370,7 @@ struct LiveHostManagementView: View {
                     Label("Correct answer: \(question.correctLetter) · \(question.options[question.correctIndex])",
                           systemImage: "checkmark.circle.fill")
                         .font(MAFont.caption.weight(.semibold))
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                     Text("Only you can see the correct answer.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
@@ -431,7 +431,7 @@ private struct LivePlayerRow: View {
             Spacer()
             if !isRemoved {
                 Image(systemName: player.hasAnswered ? "checkmark.circle.fill" : "ellipsis.circle")
-                    .foregroundStyle(player.hasAnswered ? Color.ma.correct : Color.ma.textMuted)
+                    .foregroundStyle(player.hasAnswered ? Color.ma.textCorrect : Color.ma.textMuted)
                     .accessibilityHidden(true)
                 Button("Remove", action: onRemove)
                     .font(MAFont.caption.weight(.semibold))
@@ -613,14 +613,14 @@ struct HostMatchResultsView: View {
                 if let champion = result.champion {
                     Label("Champion: \(champion)", systemImage: "crown.fill")
                         .font(MAFont.section)
-                        .foregroundStyle(Color.ma.accent)
+                        .foregroundStyle(Color.ma.highlight)
                     Text("They collect +\(XPEngine.championBonus) XP and the Campus Champion badge on their Progress screen.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 } else if let winner = result.winner {
                     Label("\(winner) advances", systemImage: "checkmark.circle.fill")
                         .font(MAFont.section)
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                 } else if result.hasFailed {
                     Text("The match result couldn't be saved. Check your connection and try again.")
                         .font(MAFont.caption)

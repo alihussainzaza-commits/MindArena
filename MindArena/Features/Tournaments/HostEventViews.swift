@@ -170,7 +170,7 @@ struct HostRegistrationsView: View {
                             Label(registration.checkedIn ? "Checked in" : "Awaiting check-in",
                                   systemImage: registration.checkedIn ? "checkmark.circle.fill" : "clock")
                                 .font(MAFont.caption.weight(.semibold))
-                                .foregroundStyle(registration.checkedIn ? Color.ma.correct : Color.ma.textMuted)
+                                .foregroundStyle(registration.checkedIn ? Color.ma.textCorrect : Color.ma.textMuted)
                         }
                         .listRowBackground(Color.ma.bgSurface)
                         .accessibilityElement(children: .combine)
@@ -261,12 +261,12 @@ struct HostQuizSubmissionsView: View {
                 case .accepted:
                     Label("Accepted for this event", systemImage: "checkmark.circle.fill")
                         .font(MAFont.caption.weight(.semibold))
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                 case .declined:
                     VStack(alignment: .leading, spacing: MASpacing.xs) {
                         Label("Submission declined", systemImage: "xmark.circle.fill")
                             .font(MAFont.caption.weight(.semibold))
-                            .foregroundStyle(Color.ma.wrong)
+                            .foregroundStyle(Color.ma.textError)
                         Text("Feedback: \(submission.feedback) \(submission.creatorName) is notified; its published status is unchanged.")
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textMuted)

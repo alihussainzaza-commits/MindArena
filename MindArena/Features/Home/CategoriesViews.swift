@@ -52,6 +52,7 @@ struct CategoryQuizzesView: View {
     let category: Category
     @State private var model = CatalogViewModel()
     @State private var quizzes: [QuizSummary] = []
+    @State private var isLoading = true
     @State private var searchText = ""
 
     // Filters the list by the search text.
@@ -67,14 +68,21 @@ struct CategoryQuizzesView: View {
                              title: category.name,
                              subtitle: category.detail)
 
-                if filtered.isEmpty {
+                if isLoading {
+                    ProgressView("Loading quizzes…")
+                        .frame(maxWidth: .infinity, minHeight: 160)
+                } else if quizzes.isEmpty {
+                    EmptyStateView(icon: "tray",
+                                   title: "No quizzes yet",
+                                   message: "New quizzes for this category will show here.")
+                } else if filtered.isEmpty {
                     EmptyStateView(icon: "magnifyingglass",
                                    title: "No results",
                                    message: "No quizzes match “\(searchText)”. Try another search.")
                 } else {
                     VStack(spacing: MASpacing.sm) {
                         ForEach(filtered) { quiz in
-                            NavigationLink(value: HomeRoute.difficulty(category)) {
+                            NavigationLink(value: HomeRoute.difficulty(category, quiz)) {
                                 QuizRow(quiz: quiz, tint: category.color)
                             }
                             .buttonStyle(.plain)
@@ -93,6 +101,7 @@ struct CategoryQuizzesView: View {
         .searchable(text: $searchText, prompt: "Search quizzes")
         .task {
             quizzes = await model.quizzes(for: category.token)
+            isLoading = false
         }
     }
 }

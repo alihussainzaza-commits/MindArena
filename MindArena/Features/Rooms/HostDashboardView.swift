@@ -101,7 +101,7 @@ struct HostDashboardView: View {
                     Label(room.status == .lobby ? "Lobby" : "Live",
                           systemImage: room.status == .lobby ? "person.2" : "dot.radiowaves.left.and.right")
                         .font(MAFont.caption.weight(.semibold))
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                 }
                 // A room still in its lobby goes back to the lobby, not the live controls.
                 if room.status == .lobby {

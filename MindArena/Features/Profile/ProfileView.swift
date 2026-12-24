@@ -19,6 +19,8 @@ enum ProfileRoute: Hashable {
 struct ProfileView: View {
     let role: UserRole
     @Environment(SessionStore.self) private var session
+    // The creator's quizzes, nil until they load.
+    @State private var myQuizzes: [CreatorQuiz]?
     @State private var seedMessage = "Writes the categories to Firestore"
 
     private var user: AppUser {
@@ -51,6 +53,14 @@ struct ProfileView: View {
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: ProfileRoute.self) { destination(for: $0) }
+        .task {
+            if role == .quizCreator { myQuizzes = await FirestoreQuizService().quizzes() }
+        }
+    }
+
+    private func count(_ status: QuizStatus) -> String {
+        guard let myQuizzes else { return "–" }
+        return "\(myQuizzes.filter { $0.status == status }.count)"
     }
 
     // MARK: Sections
@@ -119,9 +129,9 @@ struct ProfileView: View {
         case .quizCreator:
             section("Quiz stats") {
                 HStack(spacing: MASpacing.md) {
-                    MetricTile(value: "12", label: "Published", icon: "checkmark.seal")
-                    MetricTile(value: "3", label: "Drafts", icon: "pencil")
-                    MetricTile(value: "2", label: "In review", icon: "hourglass")
+                    MetricTile(value: count(.published), label: "Published", icon: "checkmark.seal")
+                    MetricTile(value: count(.draft), label: "Drafts", icon: "pencil")
+                    MetricTile(value: count(.inReview), label: "In review", icon: "hourglass")
                 }
             }
         case .challengeHost:
@@ -179,6 +189,12 @@ struct ProfileView: View {
                 } label: {
                     ListRow(title: "Notifications", detail: "Your alerts and reminders",
                             icon: "bell", tint: Color.ma.general, trailing: "Open")
+                }
+                NavigationLink {
+                    TermsView()
+                } label: {
+                    ListRow(title: "Terms and Privacy", detail: "The rules and your data",
+                            icon: "doc.text", tint: Color.ma.language, trailing: "Read")
                 }
             }
             .buttonStyle(.plain)

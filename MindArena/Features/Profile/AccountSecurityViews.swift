@@ -56,7 +56,7 @@ struct ChangePasswordView: View {
                 if saved {
                     Label("Password changed", systemImage: "checkmark.circle.fill")
                         .font(MAFont.caption.weight(.medium))
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                 }
 
                 PrimaryButton(isSaving ? "Saving…" : "Change password",
@@ -182,11 +182,13 @@ struct GuestCreateAccountView: View {
     @State private var displayName = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var agreedToTerms = false
     @State private var isSaving = false
 
     private var canSave: Bool {
         (2...30).contains(displayName.trimmingCharacters(in: .whitespaces).count)
-            && email.contains("@") && password.count >= 8 && !isSaving
+            && email.contains("@") && password.count >= 8
+            && agreedToTerms && !isSaving
     }
 
     var body: some View {
@@ -208,6 +210,8 @@ struct GuestCreateAccountView: View {
                                     placeholder: "At least 8 characters", icon: "lock",
                                     isSecure: true, textContentType: .newPassword)
                     }
+
+                    TermsToggle(isOn: $agreedToTerms)
 
                     if let error = session.authErrorMessage {
                         Label(error, systemImage: "xmark.circle.fill")

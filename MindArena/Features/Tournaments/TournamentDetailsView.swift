@@ -114,7 +114,7 @@ struct TournamentRegistrationView: View {
                 if tournament.isRegistered {
                     Label("You're registered", systemImage: "checkmark.circle.fill")
                         .font(MAFont.section)
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                         .frame(maxWidth: .infinity)
                 } else {
                     PrimaryButton(model.isWorking ? "Registering…" : "Register for \(tournament.name)",
@@ -215,7 +215,7 @@ struct TournamentDetailsView: View {
         if model.tournament.isCheckedIn {
             Label("You're checked in", systemImage: "checkmark.circle.fill")
                 .font(MAFont.caption.weight(.semibold))
-                .foregroundStyle(Color.ma.correct)
+                .foregroundStyle(Color.ma.textCorrect)
                 .frame(maxWidth: .infinity)
             NavigationLink(value: TournamentRoute.matchLobby(model.tournament)) {
                 ButtonLabel(title: "Join next match lobby", icon: "play.fill")

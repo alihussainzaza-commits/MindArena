@@ -28,6 +28,7 @@ struct MindArenaApp: App {
         WindowGroup {
             ContentView()
                 .environment(session)
+                .modifier(AppPreferencesModifier())
         }
     }
 }

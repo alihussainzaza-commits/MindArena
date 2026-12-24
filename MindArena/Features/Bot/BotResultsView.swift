@@ -32,7 +32,7 @@ struct BotResultsView: View {
                 VStack(alignment: .leading, spacing: MASpacing.xs) {
                     Label("Practice XP saved", systemImage: "checkmark.circle.fill")
                         .font(MAFont.rowTitle)
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                     Text("Multiplayer rank unchanged.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)

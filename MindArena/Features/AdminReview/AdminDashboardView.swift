@@ -109,7 +109,7 @@ struct AuditRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: MASpacing.md) {
             Image(systemName: "doc.text.magnifyingglass")
-                .foregroundStyle(Color.ma.accent)
+                .foregroundStyle(Color.ma.highlight)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.action)

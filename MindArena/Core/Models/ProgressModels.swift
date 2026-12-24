@@ -87,7 +87,7 @@ struct BadgeProgress: Identifiable, Hashable {
 }
 
 enum HistoryMode: String, Hashable, CaseIterable {
-    case multiplayer, bot, tournament, memory, language, creativity
+    case multiplayer, bot, tournament, memory, language, creativity, quiz
 
     var title: String {
         switch self {
@@ -97,6 +97,7 @@ enum HistoryMode: String, Hashable, CaseIterable {
         case .memory: "Memory"
         case .language: "Language"
         case .creativity: "Creativity"
+        case .quiz: "Practice quiz"
         }
     }
 
@@ -108,6 +109,7 @@ enum HistoryMode: String, Hashable, CaseIterable {
         case .memory: "square.stack.3d.up"
         case .language: "book"
         case .creativity: "lightbulb"
+        case .quiz: "list.bullet.rectangle"
         }
     }
 

@@ -111,28 +111,6 @@ struct SignUpView: View {
     }
 }
 
-// Checkbox for agreeing to the terms before signing up.
-struct TermsToggle: View {
-    @Binding var isOn: Bool
-
-    var body: some View {
-        Button {
-            isOn.toggle()
-        } label: {
-            HStack(spacing: MASpacing.sm) {
-                Image(systemName: isOn ? "checkmark.square.fill" : "square")
-                    .foregroundStyle(isOn ? Color.ma.primary : Color.ma.textMuted)
-                Text("I agree to the Terms and Privacy Policy.")
-                    .font(MAFont.caption)
-                    .foregroundStyle(Color.ma.textPrimary)
-                Spacer(minLength: 0)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
-    }
-}
-
 #Preview {
     NavigationStack {
         SignUpView(path: .constant([]))

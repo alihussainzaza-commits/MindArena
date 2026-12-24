@@ -48,7 +48,7 @@ private struct BadgeCard: View {
                 Text(statusText)
                     .font(MAFont.contextLabel)
                     .textCase(.uppercase)
-                    .foregroundStyle(progress.isEarned ? Color.ma.correct : Color.ma.textMuted)
+                    .foregroundStyle(progress.isEarned ? Color.ma.textCorrect : Color.ma.textMuted)
             }
             Text(progress.badge.title)
                 .font(MAFont.rowTitle)

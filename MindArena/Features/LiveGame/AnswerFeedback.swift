@@ -11,7 +11,7 @@ import SwiftUI
 @propertyWrapper
 struct ReducedMotion: DynamicProperty {
     @Environment(\.accessibilityReduceMotion) private var system
-    @AppStorage("pref.reducedMotion") private var app = false
+    @AppStorage(AppPreferences.reducedMotion) private var app = false
 
     var wrappedValue: Bool { system || app }
 }
