@@ -11,9 +11,10 @@ import SwiftUI
 enum HomeRoute: Hashable {
     case allCategories
     case category(Category)
-    case difficulty(Category)
+    case difficulty(Category, QuizSummary)
     case levelsInfo
     case miniGame(MiniGameKind, Difficulty)
+    case quiz(QuizSummary, Difficulty)
     case placeholder(title: String)
 }
 
@@ -152,7 +153,7 @@ struct PlayerHomeView: View {
             HStack(spacing: MASpacing.md) {
                 Image(systemName: "calendar")
                     .font(.title3)
-                    .foregroundStyle(Color.ma.accent)
+                    .foregroundStyle(Color.ma.highlight)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Next event")
                         .font(MAFont.contextLabel)
@@ -196,8 +197,8 @@ struct PlayerHomeView: View {
             AllCategoriesView()
         case .category(let category):
             CategoryQuizzesView(category: category)
-        case .difficulty(let category):
-            ChallengeDifficultyView(category: category)
+        case .difficulty(let category, let quiz):
+            ChallengeDifficultyView(category: category, quiz: quiz)
         case .levelsInfo:
             LevelsInfoView()
         case .miniGame(let kind, let difficulty):
@@ -206,6 +207,8 @@ struct PlayerHomeView: View {
             case .language: LanguageGameView(difficulty: difficulty)
             case .creativity: CreativityGameView(difficulty: difficulty)
             }
+        case .quiz(let quiz, let difficulty):
+            QuizPracticeView(quiz: quiz, difficulty: difficulty)
         case .placeholder(let title):
             SectionPlaceholder(role: .player, title: title)
         }

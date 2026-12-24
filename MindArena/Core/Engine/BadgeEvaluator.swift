@@ -90,6 +90,7 @@ enum BadgeEvaluator {
         }
 
         let isQuiz = event.mode == .multiplayer || event.mode == .tournament || event.mode == .bot
+            || event.mode == .quiz
         let isRanked = event.mode == .multiplayer || event.mode == .tournament
 
         // Wins only count in multiplayer and tournaments. The champion reward has
