@@ -11,7 +11,7 @@ import SwiftUI
 struct MemoryGameView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ReducedMotion private var reduceMotion
     @State private var model: MemoryGameViewModel
 
     init(difficulty: Difficulty, service: MiniGameServiceProtocol? = nil) {

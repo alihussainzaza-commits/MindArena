@@ -29,7 +29,7 @@ struct MiniGameResultView: View {
             if result.isPerfect {
                 Label("No mistakes. That's the full \(XPEngine.miniGamePerfect) XP.", systemImage: "star.fill")
                     .font(MAFont.caption)
-                    .foregroundStyle(Color.ma.correct)
+                    .foregroundStyle(Color.ma.textCorrect)
             }
 
             InfoNote(text: "Practice XP saved · Multiplayer rank unchanged")
@@ -37,6 +37,7 @@ struct MiniGameResultView: View {
             PrimaryButton("Play again", icon: "arrow.clockwise", action: onPlayAgain)
             SecondaryButton("Done", action: onDone)
         }
+        .onAppear { SoundPlayer.shared.play(.finished) }
     }
 }
 

@@ -56,6 +56,7 @@ struct BotFlowView: View {
             guard let result else { return }
             // The service saved the xp, this moves the level card straight away.
             session.addXP(result.xpEarned)
+            SoundPlayer.shared.play(.finished)
             path = [.results]
         }
         .task { await review.load() }

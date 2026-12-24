@@ -9,7 +9,7 @@ import SwiftUI
 
 // Launch screen with the logo and app name, shown while the app starts up.
 struct SplashView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ReducedMotion private var reduceMotion
     @State private var appeared = false
 
     var body: some View {
