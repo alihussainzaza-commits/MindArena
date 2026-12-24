@@ -190,6 +190,12 @@ struct ProfileView: View {
                     ListRow(title: "Notifications", detail: "Your alerts and reminders",
                             icon: "bell", tint: Color.ma.general, trailing: "Open")
                 }
+                NavigationLink {
+                    TermsView()
+                } label: {
+                    ListRow(title: "Terms and Privacy", detail: "The rules and your data",
+                            icon: "doc.text", tint: Color.ma.language, trailing: "Read")
+                }
             }
             .buttonStyle(.plain)
         }
