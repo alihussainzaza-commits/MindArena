@@ -141,7 +141,7 @@ struct FilterChipBar<T: Hashable>: View {
 struct InfoNote: View {
     let text: String
     var icon: String = "info.circle"
-    var tint: Color = Color.ma.accent
+    var tint: Color = Color.ma.highlight
 
     var body: some View {
         CardView(fill: Color.ma.bgSelected) {
@@ -242,7 +242,7 @@ struct LobbyPlayerRow: View {
             Label(player.isReady ? "Ready" : "Not ready",
                   systemImage: player.isReady ? "checkmark.circle.fill" : "clock")
                 .font(MAFont.caption.weight(.semibold))
-                .foregroundStyle(player.isReady ? Color.ma.correct : Color.ma.textMuted)
+                .foregroundStyle(player.isReady ? Color.ma.textCorrect : Color.ma.textMuted)
         }
         .padding(MASpacing.md)
         .background(isCurrentUser ? Color.ma.bgSelected : Color.ma.bgSurface)

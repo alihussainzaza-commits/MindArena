@@ -32,8 +32,12 @@ struct MAPalette {
     let textMuted     = Color(light: 0x4A6560, dark: 0xA9C4BD)
     let textOnPrimary = Color(light: 0x1F0C04, dark: 0x1F0C04)
     let textLink      = Color(light: 0x4F6E00, dark: 0xD9F45B)
-    let textError     = Color(light: 0xC62828, dark: 0xFF8A80)
-    let textWarning   = Color(light: 0xA86500, dark: 0xFFB020)
+    let textError     = Color(light: 0xC02020, dark: 0xFF9E96)
+    let textWarning   = Color(light: 0x8A5200, dark: 0xFFB020)
+    // Text and small icons for right answers and "saved" messages.
+    let textCorrect   = Color(light: 0x17703A, dark: 0x4ADE80)
+    // Icons and bars that are lime in dark mode. Lime can't be seen on a light background.
+    let highlight     = Color(light: 0x4F6E00, dark: 0xD9F45B)
 
     // Borders
     let borderInk  = Color(light: 0xD6CDBB, dark: 0x2E5E57)

@@ -400,7 +400,7 @@ struct QuizEditorView: View {
                     Label(question.isComplete ? "Complete" : "Needs work",
                           systemImage: question.isComplete ? "checkmark.circle.fill" : "exclamationmark.circle")
                         .font(MAFont.caption)
-                        .foregroundStyle(question.isComplete ? Color.ma.correct : Color.ma.textWarning)
+                        .foregroundStyle(question.isComplete ? Color.ma.textCorrect : Color.ma.textWarning)
                 }
                 Spacer(minLength: 0)
             }
@@ -442,7 +442,7 @@ struct QuizEditorView: View {
                 model.updateQuestion { $0.correctIndex = index }
             } label: {
                 Image(systemName: question.correctIndex == index ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(question.correctIndex == index ? Color.ma.correct : Color.ma.textMuted)
+                    .foregroundStyle(question.correctIndex == index ? Color.ma.textCorrect : Color.ma.textMuted)
                     .frame(width: MASize.hitTarget, height: MASize.hitTarget)
             }
             .buttonStyle(.plain)
@@ -460,7 +460,7 @@ struct QuizEditorView: View {
             if model.isSaved {
                 Label("Draft saved", systemImage: "checkmark.circle.fill")
                     .font(MAFont.caption.weight(.semibold))
-                    .foregroundStyle(Color.ma.correct)
+                    .foregroundStyle(Color.ma.textCorrect)
             }
             SecondaryButton("Preview quiz", icon: "eye") {
                 Task {

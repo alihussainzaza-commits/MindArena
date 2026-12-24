@@ -16,7 +16,7 @@ struct ProgressBarView: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.ma.bgSelected)
                 Capsule()
-                    .fill(Color.ma.accent)
+                    .fill(Color.ma.highlight)
                     .frame(width: geo.size.width * min(max(value, 0), 1))
             }
         }

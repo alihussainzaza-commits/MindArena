@@ -101,7 +101,7 @@ struct QuestionReviewView: View {
                         Label("\(LiveQuestion.letters[index]). \(question.options[index])\(isCorrect ? " · correct" : "")",
                               systemImage: isCorrect ? "checkmark.circle.fill" : "circle")
                             .font(MAFont.body)
-                            .foregroundStyle(isCorrect ? Color.ma.correct : Color.ma.textPrimary)
+                            .foregroundStyle(isCorrect ? Color.ma.textCorrect : Color.ma.textPrimary)
                     }
                     Text(question.explanation.isEmpty ? "Explanation: missing" : "Explanation: \(question.explanation)")
                         .font(MAFont.caption)
@@ -155,7 +155,7 @@ struct QuestionReviewView: View {
                     HStack(spacing: MASpacing.md) {
                         Image(systemName: isOn ? "checkmark.square.fill" : "square")
                             .font(.title3)
-                            .foregroundStyle(isOn ? Color.ma.correct : Color.ma.textMuted)
+                            .foregroundStyle(isOn ? Color.ma.textCorrect : Color.ma.textMuted)
                         Text(check.rawValue)
                             .font(MAFont.body)
                             .foregroundStyle(Color.ma.textPrimary)
@@ -244,7 +244,7 @@ struct QuestionApprovedView: View {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     Label("Answer and explanation verified", systemImage: "checkmark.seal.fill")
                         .font(MAFont.section)
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                     Text("The question is approved; \(question.creatorName) is notified.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textPrimary)
@@ -282,7 +282,7 @@ struct QuestionRejectedView: View {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     Label("Status: Rejected · Revision needed", systemImage: "arrow.uturn.backward.circle.fill")
                         .font(MAFont.section)
-                        .foregroundStyle(Color.ma.wrong)
+                        .foregroundStyle(Color.ma.textError)
                     Text("Reason: \(question.feedback)")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textPrimary)

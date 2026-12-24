@@ -158,7 +158,7 @@ private struct BracketMatchCard: View {
             Spacer()
             if isWinner {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.ma.correct)
+                    .foregroundStyle(Color.ma.textCorrect)
                     .accessibilityLabel("Winner")
             }
         }

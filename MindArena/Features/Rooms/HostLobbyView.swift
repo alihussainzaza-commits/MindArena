@@ -204,7 +204,7 @@ struct HostLobbyView: View {
                 if model.everyoneReady {
                     Label("All ready", systemImage: "checkmark.circle.fill")
                         .font(MAFont.caption.weight(.semibold))
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                 }
             }
             if model.room.players.isEmpty {
@@ -267,7 +267,7 @@ struct ShareRoomCodeView: View {
                         Label(copied ? "Code copied" : "Tap to copy",
                               systemImage: copied ? "checkmark.circle.fill" : "doc.on.doc")
                             .font(MAFont.caption.weight(.semibold))
-                            .foregroundStyle(copied ? Color.ma.correct : Color.ma.textLink)
+                            .foregroundStyle(copied ? Color.ma.textCorrect : Color.ma.textLink)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(MASpacing.xl)

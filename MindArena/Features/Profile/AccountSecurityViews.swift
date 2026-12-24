@@ -56,7 +56,7 @@ struct ChangePasswordView: View {
                 if saved {
                     Label("Password changed", systemImage: "checkmark.circle.fill")
                         .font(MAFont.caption.weight(.medium))
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                 }
 
                 PrimaryButton(isSaving ? "Saving…" : "Change password",

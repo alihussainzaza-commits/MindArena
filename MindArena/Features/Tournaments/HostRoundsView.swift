@@ -231,7 +231,7 @@ struct HostRoundsView: View {
                 if let winner = match.winner {
                     Label("\(winner) advances", systemImage: "checkmark.circle.fill")
                         .font(MAFont.caption.weight(.semibold))
-                        .foregroundStyle(Color.ma.correct)
+                        .foregroundStyle(Color.ma.textCorrect)
                 } else if match.roomCode == nil && !model.missingPlayers(in: match).isEmpty {
                     Label("Waiting for \(model.missingPlayers(in: match).formatted()) to check in", systemImage: "clock")
                         .font(MAFont.caption)
@@ -280,7 +280,7 @@ struct HostRoundsView: View {
             VStack(alignment: .leading, spacing: MASpacing.sm) {
                 Label("Champion: \(champion)", systemImage: "crown.fill")
                     .font(MAFont.section)
-                    .foregroundStyle(Color.ma.accent)
+                    .foregroundStyle(Color.ma.highlight)
                 Text("\(model.tournament.rewardBadge) badge + \(model.tournament.rewardXP) bonus XP")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)

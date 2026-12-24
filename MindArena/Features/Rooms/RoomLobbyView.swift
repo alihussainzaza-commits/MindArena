@@ -319,7 +319,7 @@ struct RoomLobbyView: View {
             VStack(alignment: .leading, spacing: MASpacing.sm) {
                 Label("You're ready!", systemImage: "checkmark.seal.fill")
                     .font(MAFont.section)
-                    .foregroundStyle(Color.ma.correct)
+                    .foregroundStyle(Color.ma.textCorrect)
                 Text("\(model.readyCount) of \(model.players.count) players ready. All set. Let's play.")
                     .font(MAFont.body)
                     .foregroundStyle(Color.ma.textPrimary)
