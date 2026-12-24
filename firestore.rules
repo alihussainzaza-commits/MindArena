@@ -18,6 +18,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // Only quiz creators (and the admin) can add quizzes.
+    function canCreateQuiz() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+           in ['quizCreator', 'admin'];
+    }
+
     // Profiles. Users can't give themselves a role, only an admin can.
     match /users/{uid} {
       allow read: if signedIn();
@@ -170,7 +177,7 @@ service cloud.firestore {
       allow read: if signedIn()
         && (resource.data.status == 'published'
             || resource.data.creatorId == request.auth.uid || isAdmin());
-      allow create: if isAdmin() || (signedIn()
+      allow create: if isAdmin() || (canCreateQuiz()
         && request.resource.data.creatorId == request.auth.uid
         && request.resource.data.status in ['draft', 'inReview']);
       allow update: if isAdmin() || (signedIn()

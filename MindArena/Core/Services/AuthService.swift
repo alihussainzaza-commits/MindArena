@@ -37,6 +37,12 @@ enum AuthError: LocalizedError {
     }
 }
 
+// The role saved on the user's profile, and any request still waiting.
+struct RoleUpdate: Equatable, Sendable {
+    let role: UserRole
+    let pending: UserRole?
+}
+
 // Everything to do with signing in and out. The app talks to this, not to
 // Firebase directly, so we can swap the real version in later.
 protocol AuthServiceProtocol: Sendable {
@@ -52,6 +58,8 @@ protocol AuthServiceProtocol: Sendable {
     func deleteAccount(password: String) async throws
     func upgradeGuest(displayName: String, email: String, password: String) async throws -> AppUser
     func signOut() async
+    // Sends the role every time it changes on the server.
+    func roleUpdates(for uid: String) -> AsyncStream<RoleUpdate>
 }
 
 // Reads the categories and their quizzes.
@@ -147,6 +155,10 @@ struct MockAuthService: AuthServiceProtocol {
     }
 
     func signOut() async {}
+
+    func roleUpdates(for uid: String) -> AsyncStream<RoleUpdate> {
+        AsyncStream { $0.finish() }
+    }
 }
 
 // Returns the sample categories and quizzes.

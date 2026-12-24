@@ -127,7 +127,7 @@ struct FirestoreRoleRequestService: RoleRequestServiceProtocol {
         try await batch.commit()
         await NotificationSender.send(to: request.uid, icon: approved ? "checkmark.seal" : "xmark.seal",
                                       title: approved ? "You're now a \(request.requestedRole.displayName)" : "Role request declined",
-                                      body: approved ? "Sign out and back in to see your new tools."
+                                      body: approved ? "Go to your home screen to open your new dashboard."
                                                      : "You can keep playing and ask again later.")
     }
 }

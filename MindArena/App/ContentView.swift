@@ -33,6 +33,9 @@ struct RoleHomeView: View {
     var body: some View {
         @Bindable var session = session
         home
+            .safeAreaInset(edge: .top) {
+                if let role = session.grantedRole { newRoleBanner(role) }
+            }
             .fullScreenCover(item: $session.justRequestedRole) { role in
                 RolePendingView(requestedRole: role) {
                     session.justRequestedRole = nil
@@ -40,20 +43,41 @@ struct RoleHomeView: View {
             }
     }
 
+    // Each role only ever gets its own screens. Someone who joined as a guest
+    // stays in their room until they leave it, even after making an account.
     @ViewBuilder
     private var home: some View {
-        switch session.role {
-        case .player:
-            PlayerTabs()
-        case .quizCreator:
-            CreatorTabs()
-        case .challengeHost:
-            HostTabs()
-        case .admin:
-            AdminTabs()
-        case .guest:
+        if session.guestRoomCode != nil {
             GuestLobbyView()
+        } else {
+            switch session.role {
+            case .player:
+                PlayerTabs()
+            case .quizCreator:
+                CreatorTabs()
+            case .challengeHost:
+                HostTabs()
+            case .admin:
+                AdminTabs()
+            case .guest:
+                GuestLobbyView()
+            }
         }
+    }
+
+    private func newRoleBanner(_ role: UserRole) -> some View {
+        HStack(spacing: MASpacing.md) {
+            Label("You're now a \(role.displayName)", systemImage: "checkmark.seal.fill")
+                .font(MAFont.rowTitle)
+                .foregroundStyle(Color.ma.textPrimary)
+            Spacer()
+            Button("Open dashboard") { session.openGrantedRole() }
+                .font(MAFont.rowTitle)
+                .foregroundStyle(Color.ma.textLink)
+                .frame(minHeight: MASize.hitTarget)
+        }
+        .padding(.horizontal, MASpacing.page)
+        .background(Color.ma.bgSelected)
     }
 }
 
@@ -147,10 +171,12 @@ struct GuestLobbyView: View {
     var body: some View {
         if let code = session.guestRoomCode {
             NavigationStack {
-                GuestRoomView(code: code) { session.signOut() }
+                GuestRoomView(code: code) { session.leaveGuestRoom() }
                     .toolbar {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button("Create account") { showCreateAccount = true }
+                        if session.role == .guest {
+                            ToolbarItem(placement: .primaryAction) {
+                                Button("Create account") { showCreateAccount = true }
+                            }
                         }
                     }
             }
@@ -158,16 +184,17 @@ struct GuestLobbyView: View {
                 GuestCreateAccountView()
             }
         } else {
-            waitingView
+            noRoomView
         }
     }
 
-    private var waitingView: some View {
+    // Only for a guest whose room code isn't on this phone any more.
+    private var noRoomView: some View {
         VStack(spacing: MASpacing.lg) {
             Spacer()
-            EmptyStateView(icon: "hourglass",
-                           title: "You're in",
-                           message: "Waiting for the host to start the game.")
+            EmptyStateView(icon: "door.left.hand.open",
+                           title: "You're not in a room",
+                           message: "Leave and enter a game code to join again, or create an account.")
             VStack(spacing: MASpacing.sm) {
                 PrimaryButton("Create an account", icon: "person.badge.plus") {
                     showCreateAccount = true

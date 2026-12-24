@@ -185,6 +185,19 @@ final class FirebaseAuthService: AuthServiceProtocol {
         try? Auth.auth().signOut()
     }
 
+    // Cached copies are skipped because they can hold an old role.
+    func roleUpdates(for uid: String) -> AsyncStream<RoleUpdate> {
+        AsyncStream { continuation in
+            let listener = db.collection("users").document(uid).addSnapshotListener { snapshot, _ in
+                guard let snapshot, !snapshot.metadata.isFromCache, let data = snapshot.data(),
+                      let role = (data["role"] as? String).flatMap(UserRole.init) else { return }
+                let pending = (data["pendingRoleRequest"] as? String).flatMap(UserRole.init)
+                continuation.yield(RoleUpdate(role: role, pending: pending))
+            }
+            continuation.onTermination = { _ in listener.remove() }
+        }
+    }
+
     // MARK: Helpers
 
     // Firebase asks for the password again before sensitive changes.
