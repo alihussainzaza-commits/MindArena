@@ -32,7 +32,7 @@ struct PrimaryButton: View {
             }
             .frame(maxWidth: .infinity)
             .frame(minHeight: MASize.buttonLarge)
-            .foregroundStyle(Color.ma.textOnPrimary)
+            .foregroundStyle(isEnabled ? Color.ma.textOnPrimary : Color.ma.textMuted)
             .background(isEnabled ? Color.ma.primary : Color.ma.bgDisabled)
             .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
         }
