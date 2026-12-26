@@ -28,6 +28,7 @@ struct SegmentedTabs<T: Hashable>: View {
                         .background(isSelected ? Color.ma.primary : Color.clear)
                         .clipShape(RoundedRectangle(cornerRadius: MARadius.sm, style: .continuous))
                 }
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .padding(MASpacing.xs)
