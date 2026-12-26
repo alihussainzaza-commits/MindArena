@@ -39,13 +39,27 @@ struct BotSetupView: View {
                 Text("Challenge category")
                     .font(MAFont.caption.weight(.medium))
                     .foregroundStyle(Color.ma.textMuted)
-                Picker("Category", selection: $setup.category) {
-                    ForEach(SeedData.categories, id: \.token) { Text($0.name).tag($0.token) }
+                // Own label, so a long name isn't cut off when the text is very large.
+                Menu {
+                    Picker("Category", selection: $setup.category) {
+                        ForEach(SeedData.categories, id: \.token) { Text($0.name).tag($0.token) }
+                    }
+                } label: {
+                    HStack(spacing: MASpacing.xs) {
+                        Text(categoryName)
+                            .multilineTextAlignment(.leading)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption)
+                            .accessibilityHidden(true)
+                    }
+                    .font(.body)
+                    .foregroundStyle(Color.ma.textLink)
+                    .padding(.vertical, MASpacing.sm)
+                    .frame(minHeight: MASize.input)
                 }
-                .pickerStyle(.menu)
-                .tint(Color.ma.textLink)
-                .frame(minHeight: MASize.input)
-                .padding(.horizontal, MASpacing.sm)
+                .accessibilityLabel("Category")
+                .accessibilityValue(categoryName)
+                .padding(.horizontal, MASpacing.md)
                 .background(Color.ma.bgSurface)
                 .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous).stroke(Color.ma.borderInk, lineWidth: 1))
@@ -63,7 +77,7 @@ struct BotSetupView: View {
                     Text("\(setup.setTitle) · \(categoryName)")
                         .font(MAFont.rowTitle)
                         .foregroundStyle(Color.ma.textPrimary)
-                    Text("Practice set · \(setup.questionCount) questions · \(setup.timerSeconds) seconds each")
+                    Text("Practice set · Up to \(setup.questionCount) questions · \(setup.timerSeconds) seconds each")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                     Text("Starting difficulty: \(setup.start.title). Atlas adjusts as you play.")
@@ -103,4 +117,9 @@ extension BotSetup: Identifiable {
 #Preview("Bot setup · light") {
     NavigationStack { BotSetupView().botDestinations() }
         .preferredColorScheme(.light)
+}
+
+#Preview("Bot setup · large text") {
+    NavigationStack { BotSetupView().botDestinations() }
+        .dynamicTypeSize(.accessibility3)
 }

@@ -32,7 +32,9 @@ extension View {
 final class ProgressViewModel {
     private(set) var badges: [BadgeProgress] = []
     private(set) var history: [HistoryEntry] = []
-    private(set) var week: WeekSummary?
+    private(set) var state: LoadState = .loading
+
+    enum LoadState { case loading, ready, failed }
 
     private let service: ProgressServiceProtocol
 
@@ -40,6 +42,9 @@ final class ProgressViewModel {
         self.service = service ?? FirestoreProgressService()
     }
 
+    var week: WeekSummary { WeekSummary(history: history) }
+    var ranked: [HistoryEntry] { history.filter { !$0.mode.isPractice } }
+    var practice: [HistoryEntry] { history.filter(\.mode.isPractice) }
     var earnedCount: Int { badges.filter(\.isEarned).count }
 
     // This week's challenge, worked out from the saved history.
@@ -56,92 +61,195 @@ final class ProgressViewModel {
     // Returns any champion xp picked up, so the level card can move straight away.
     @discardableResult
     func load() async -> Int {
+        guard await refresh() else { return 0 }
         let championXP = await service.claimChampionRewards()
-        badges = await service.badges()
-        history = await service.history()
-        week = await service.weekSummary()
+        // The prize adds a badge and a history entry.
+        if championXP > 0 { await refresh() }
         return championXP
     }
+
+    func savedXP() async -> Int? { await service.totalXP() }
+
+    // Keeps what is already on screen if a later refresh fails.
+    @discardableResult
+    private func refresh() async -> Bool {
+        if state == .failed { state = .loading }
+        do {
+            let badges = try await service.badges()
+            history = try await service.history()
+            self.badges = badges
+            state = .ready
+            return true
+        } catch {
+            if state != .ready { state = .failed }
+            return false
+        }
+    }
+}
+
+// Shown instead of the content while it loads, or with a retry when it couldn't.
+struct ProgressStatusView: View {
+    let state: ProgressViewModel.LoadState
+    let onRetry: () -> Void
+
+    var body: some View {
+        if state == .failed {
+            VStack(spacing: MASpacing.sm) {
+                EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load your progress",
+                               message: "Check your connection and try again. Nothing is lost.")
+                PrimaryButton("Try again", icon: "arrow.clockwise", action: onRetry)
+            }
+        } else {
+            ProgressView("Loading your progress…")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, MASpacing.xl)
+        }
+    }
+}
+
+// Two columns on iPad only. iPhones keep one column, also in landscape.
+struct PadColumns<Leading: View, Trailing: View>: View {
+    @ViewBuilder let leading: () -> Leading
+    @ViewBuilder let trailing: () -> Trailing
+    @Environment(\.isPadLayout) private var isPad
+
+    var body: some View {
+        if isPad {
+            SideBySide(leading: leading, trailing: trailing)
+        } else {
+            leading()
+            trailing()
+        }
+    }
+}
+
+extension EnvironmentValues {
+    // Large iPhones are also "regular" wide in landscape, but never regular in both ways.
+    var isPadLayout: Bool { horizontalSizeClass == .regular && verticalSizeClass == .regular }
 }
 
 struct ProgressHomeView: View {
     @Environment(SessionStore.self) private var session
+    @Environment(\.isPadLayout) private var isPad
     @State private var model = ProgressViewModel()
 
     private var user: AppUser { session.currentUser ?? SeedData.player }
 
     var body: some View {
-        RoomScreen(navigationTitle: "Progress") {
+        RoomScreen(navigationTitle: "Progress", isWide: isPad) {
             ScreenHeader(contextLabel: "Player · \(user.displayName)", title: "Your progress")
 
-            CardView {
-                VStack(alignment: .leading, spacing: MASpacing.sm) {
-                    Text("Level \(user.level) · \(LevelSystem.title(forLevel: user.level))")
-                        .font(MAFont.section)
-                        .foregroundStyle(Color.ma.textPrimary)
-                    ProgressBarView(value: LevelSystem.progressInLevel(fromTotalXP: user.totalXP))
-                    Text(xpText)
-                        .font(MAFont.caption)
-                        .foregroundStyle(Color.ma.textMuted)
-                    if prestige > 0 {
-                        Label("Prestige \(prestige)", systemImage: "star.circle.fill")
-                            .font(MAFont.caption.weight(.semibold))
-                            .foregroundStyle(Color.ma.general)
+            if model.state == .ready {
+                PadColumns {
+                    levelCard
+                    challengeCard
+                    badgesCard
+                } trailing: {
+                    recentGames("Ranked matches", games: model.ranked, icon: "trophy",
+                                empty: "No ranked matches yet", hint: "Join a room or a tournament. Only these count for wins and the weekly rank.")
+                    recentGames("Practice", games: model.practice, icon: "figure.mind.and.body",
+                                empty: "No practice yet", hint: "Play Atlas or a mini-game to earn XP and badges.")
+
+                    NavigationLink(value: BotRoute.history) {
+                        ListRow(title: "Bot practice history", detail: "Your matches against Atlas",
+                                icon: "cpu", tint: Color.ma.creativity, trailing: "View")
                     }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                levelCard
+                ProgressStatusView(state: model.state) { load() }
+            }
+        }
+        .onAppear { load() }
+    }
+
+    private func load() {
+        Task {
+            let championXP = await model.load()
+            // The weekly challenge adds xp too, so the level card follows the saved total.
+            if let saved = await model.savedXP() {
+                session.addXP(saved - user.totalXP)
+            } else {
+                session.addXP(championXP)
+            }
+        }
+    }
+
+    private var levelCard: some View {
+        CardView {
+            VStack(alignment: .leading, spacing: MASpacing.sm) {
+                Text("Level \(user.level) · \(LevelSystem.title(forLevel: user.level))")
+                    .font(MAFont.section)
+                    .foregroundStyle(Color.ma.textPrimary)
+                ProgressBarView(value: LevelSystem.progressInLevel(fromTotalXP: user.totalXP))
+                Text(xpText)
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+                if prestige > 0 {
+                    Label("Prestige \(prestige)", systemImage: "star.circle.fill")
+                        .font(MAFont.caption.weight(.semibold))
+                        .foregroundStyle(Color.ma.general)
                 }
             }
-            .accessibilityElement(children: .combine)
+        }
+        .accessibilityElement(children: .combine)
+    }
 
-            challengeCard
-
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                RoomSectionHeader(title: "Achievement badges")
-                NavigationLink(value: ProgressRoute.badges) {
-                    CardView(fill: Color.ma.bgSurface) {
-                        VStack(alignment: .leading, spacing: MASpacing.sm) {
-                            Text("\(model.earnedCount) of \(BadgeID.allCases.count) earned")
-                                .font(MAFont.rowTitle)
-                                .foregroundStyle(Color.ma.textPrimary)
-                            HStack(spacing: MASpacing.sm) {
-                                ForEach(model.badges.filter(\.isEarned)) { BadgeIcon(progress: $0, size: 40) }
-                            }
-                            if let next = model.nextBadge {
-                                Text("Next badge: \(next.badge.title) · \(next.current)/\(next.target)")
-                                    .font(MAFont.caption)
-                                    .foregroundStyle(Color.ma.textLink)
-                            }
+    private var badgesCard: some View {
+        VStack(alignment: .leading, spacing: MASpacing.md) {
+            RoomSectionHeader(title: "Achievement badges")
+            NavigationLink(value: ProgressRoute.badges) {
+                CardView(fill: Color.ma.bgSurface) {
+                    VStack(alignment: .leading, spacing: MASpacing.sm) {
+                        Text("\(model.earnedCount) of \(BadgeID.allCases.count) earned")
+                            .font(MAFont.rowTitle)
+                            .foregroundStyle(Color.ma.textPrimary)
+                        // Wraps to a new line, all 12 badges don't fit in one row.
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 40, maximum: 40), spacing: MASpacing.sm)],
+                                  alignment: .leading, spacing: MASpacing.sm) {
+                            ForEach(model.badges.filter(\.isEarned)) { BadgeIcon(progress: $0, size: 40) }
+                        }
+                        if let next = model.nextBadge {
+                            Text("Next badge: \(next.badge.title) · \(next.current)/\(next.target)")
+                                .font(MAFont.caption)
+                                .foregroundStyle(Color.ma.textLink)
                         }
                     }
                 }
-                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Shows all badges")
             }
+            .buttonStyle(.plain)
+        }
+    }
 
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                HStack {
-                    RoomSectionHeader(title: "Recent history")
+    // The last 3 games of one kind, so practice and ranked never mix.
+    private func recentGames(_ title: String, games: [HistoryEntry], icon: String,
+                             empty: String, hint: String) -> some View {
+        VStack(alignment: .leading, spacing: MASpacing.md) {
+            HStack {
+                RoomSectionHeader(title: title)
+                if !games.isEmpty {
                     NavigationLink(value: ProgressRoute.history) {
                         Text("View all")
                             .font(MAFont.caption.weight(.medium))
                             .foregroundStyle(Color.ma.textLink)
                             .frame(minHeight: MASize.hitTarget)
                     }
+                    .accessibilityLabel("View all, \(title)")
                 }
+            }
+            if games.isEmpty {
+                EmptyStateView(icon: icon, title: empty, message: hint)
+            } else {
                 VStack(spacing: MASpacing.sm) {
-                    ForEach(model.history.prefix(3)) { entry in
+                    ForEach(games.prefix(3)) { entry in
                         NavigationLink(value: ProgressRoute.game(entry)) { HistoryRow(entry: entry) }
                             .buttonStyle(.plain)
                     }
                 }
             }
-
-            NavigationLink(value: BotRoute.history) {
-                ListRow(title: "Bot practice history", detail: "Your matches against Atlas",
-                        icon: "cpu", tint: Color.ma.creativity, trailing: "View")
-            }
-            .buttonStyle(.plain)
-        }
-        .onAppear {
-            Task { session.addXP(await model.load()) }
         }
     }
 
@@ -199,6 +307,7 @@ struct BadgeIcon: View {
 // One past game in a list.
 struct HistoryRow: View {
     let entry: HistoryEntry
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: MASpacing.md) {
@@ -213,21 +322,18 @@ struct HistoryRow: View {
                 Text(entry.title)
                     .font(MAFont.rowTitle)
                     .foregroundStyle(Color.ma.textPrimary)
-                Text("\(entry.placement) · \(entry.correct)/\(entry.total) correct · +\(entry.xp) XP")
+                Text(entry.isReward ? "\(entry.placement) · +\(entry.xp) XP"
+                     : "\(entry.placement) · \(entry.correct)/\(entry.total) correct · +\(entry.xp) XP")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
                 Text(entry.date.formatted(.relative(presentation: .named)))
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
+                // Under the text when it's very large, so they don't squeeze it.
+                if typeSize.isAccessibilitySize { HStack { marks } }
             }
             Spacer()
-            if entry.isPersonalBest {
-                Label("Personal best", systemImage: "star.fill")
-                    .font(MAFont.caption.weight(.semibold))
-                    .foregroundStyle(Color.ma.general)
-                    .labelStyle(.iconOnly)
-                    .accessibilityLabel("Personal best")
-            }
+            if !typeSize.isAccessibilitySize { marks }
         }
         .padding(MASpacing.md)
         .background(Color.ma.bgSurface)
@@ -237,6 +343,23 @@ struct HistoryRow: View {
                 .stroke(Color.ma.borderInk, lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
+    }
+
+    // A crown for a win and a star for a personal best.
+    @ViewBuilder
+    private var marks: some View {
+        if entry.isWin {
+            Image(systemName: "crown.fill")
+                .foregroundStyle(Color.ma.general)
+                .accessibilityLabel("Win")
+        }
+        if entry.isPersonalBest {
+            Label("Personal best", systemImage: "star.fill")
+                .font(MAFont.caption.weight(.semibold))
+                .foregroundStyle(Color.ma.general)
+                .labelStyle(.iconOnly)
+                .accessibilityLabel("Personal best")
+        }
     }
 }
 

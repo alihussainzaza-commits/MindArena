@@ -9,7 +9,8 @@ import SwiftUI
 
 struct BotResultsView: View {
     let result: BotMatchResult
-    let setup: BotSetup
+    let saveState: BotMatchViewModel.SaveState
+    let onRetrySave: () -> Void
     @Binding var path: [BotFlowRoute]
     let onPlayAgain: () -> Void
 
@@ -19,26 +20,30 @@ struct BotResultsView: View {
                          title: result.playerWon ? "You beat Atlas." : "Atlas wins this one.",
                          subtitle: "Practice makes progress")
 
-            HStack(spacing: MASpacing.md) {
+            AdaptiveStack {
                 MetricTile(value: result.playerScore.formatted(), label: "Your points", icon: "person")
                 MetricTile(value: result.atlasScore.formatted(), label: "Atlas points", icon: "cpu")
             }
-            HStack(spacing: MASpacing.md) {
+            AdaptiveStack {
                 MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct · \(result.accuracy)%", icon: "checkmark")
                 MetricTile(value: "+\(result.xpEarned)", label: "Practice XP", icon: "bolt")
             }
 
             CardView(fill: Color.ma.bgSelected) {
                 VStack(alignment: .leading, spacing: MASpacing.xs) {
-                    Label("Practice XP saved", systemImage: "checkmark.circle.fill")
+                    Label(saveTitle, systemImage: saveIcon)
                         .font(MAFont.rowTitle)
-                        .foregroundStyle(Color.ma.textCorrect)
-                    Text("Multiplayer rank unchanged.")
+                        .foregroundStyle(saveState == .failed ? Color.ma.textError : Color.ma.textCorrect)
+                    Text(saveState == .failed ? "Check your connection, then try again." : "Multiplayer rank unchanged.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 }
             }
             .accessibilityElement(children: .combine)
+
+            if saveState == .failed {
+                SecondaryButton("Save again", icon: "arrow.clockwise", action: onRetrySave)
+            }
 
             InfoNote(text: result.insight.isEmpty
                      ? "Adaptive insight: you finished on \(result.finalDifficulty.title). Fast, accurate answers raise the next difficulty. Two missed answers lower it. Practice at your own pace."
@@ -53,21 +58,39 @@ struct BotResultsView: View {
         }
         .navigationBarBackButtonHidden()
     }
+
+    private var saveTitle: String {
+        switch saveState {
+        case .saving: "Saving practice XP…"
+        case .saved: "Practice XP saved"
+        case .failed: "Practice XP not saved"
+        }
+    }
+
+    private var saveIcon: String {
+        switch saveState {
+        case .saving: "arrow.triangle.2.circlepath"
+        case .saved: "checkmark.circle.fill"
+        case .failed: "exclamationmark.triangle.fill"
+        }
+    }
 }
 
 // MARK: - Practice history
 
 struct BotHistoryView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var entries: [HistoryEntry] = []
+    @State private var model = ProgressViewModel()
 
-    private var practice: [HistoryEntry] { entries.filter { $0.mode == .bot } }
+    private var practice: [HistoryEntry] { model.history.filter { $0.mode == .bot } }
 
     var body: some View {
         RoomScreen(navigationTitle: "Practice history") {
             ScreenHeader(contextLabel: "Player · Solo practice only", title: "Your practice journey")
 
-            if practice.isEmpty {
+            if model.state != .ready {
+                ProgressStatusView(state: model.state) { Task { await model.load() } }
+            } else if practice.isEmpty {
                 EmptyStateView(icon: "cpu", title: "No bot matches yet",
                                message: "Play Atlas to start your practice history.")
             } else {
@@ -80,7 +103,7 @@ struct BotHistoryView: View {
 
             SecondaryButton("Start a new bot match", icon: "play.fill") { dismiss() }
         }
-        .task { entries = await FirestoreProgressService().history() }
+        .task { await model.load() }
     }
 }
 
@@ -88,7 +111,7 @@ struct BotHistoryView: View {
     NavigationStack {
         BotResultsView(result: BotMatchResult(playerScore: 1240, atlasScore: 980, correct: 8, total: 10,
                                               xpEarned: 60, finalDifficulty: .hard),
-                       setup: BotSetup(), path: .constant([])) {}
+                       saveState: .saved, onRetrySave: {}, path: .constant([])) {}
     }
     .preferredColorScheme(.light)
 }

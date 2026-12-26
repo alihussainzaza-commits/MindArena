@@ -11,20 +11,28 @@ import SwiftUI
 
 struct BadgesView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isPadLayout) private var isPad
     @State private var model = ProgressViewModel()
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: sizeClass == .regular ? 200 : 150), spacing: MASpacing.md)]
+        // One badge per row when the text is very large.
+        if typeSize.isAccessibilitySize { return [GridItem(.flexible())] }
+        return [GridItem(.adaptive(minimum: sizeClass == .regular ? 200 : 150), spacing: MASpacing.md)]
     }
 
     var body: some View {
-        RoomScreen(navigationTitle: "Badges") {
+        RoomScreen(navigationTitle: "Badges", isWide: isPad) {
             ScreenHeader(contextLabel: "Player · Achievements",
                          title: "Small wins. Big progress.",
-                         subtitle: "\(model.earnedCount) of \(BadgeID.allCases.count) earned")
+                         subtitle: model.state == .ready ? "\(model.earnedCount) of \(BadgeID.allCases.count) earned" : nil)
 
-            LazyVGrid(columns: columns, spacing: MASpacing.md) {
-                ForEach(model.badges) { BadgeCard(progress: $0) }
+            if model.state == .ready {
+                LazyVGrid(columns: columns, spacing: MASpacing.md) {
+                    ForEach(model.badges) { BadgeCard(progress: $0) }
+                }
+            } else {
+                ProgressStatusView(state: model.state) { Task { await model.load() } }
             }
 
             InfoNote(text: "Keep going after a badge: 3 times the goal makes it Silver and 5 times makes it Gold.",
@@ -60,20 +68,25 @@ private struct BadgeCard: View {
             // Before bronze it counts to the badge, after that to the next tier.
             if let goal = nextGoal, goal > 1 {
                 ProgressBarView(value: Double(progress.current) / Double(goal))
+                    // The empty part has the same colour as an earned card.
+                    .overlay(Capsule().stroke(Color.ma.borderInk, lineWidth: 1))
                 Text("\(progress.current)/\(goal)\(progress.isEarned ? " to \(nextTierName)" : "")")
                     .font(MAFont.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(Color.ma.textMuted)
             }
         }
         .padding(MASpacing.md)
-        .frame(maxWidth: .infinity, minHeight: 170, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 170, maxHeight: .infinity, alignment: .topLeading)
         .background(progress.isEarned ? Color.ma.bgSelected : Color.ma.bgSurface)
         .clipShape(RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous)
                 .stroke(Color.ma.borderInk, lineWidth: 1)
         )
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(progress.badge.title), \(statusText)")
+        .accessibilityValue(nextGoal.map { "\(progress.current) of \($0)" } ?? "Complete")
+        .accessibilityHint(progress.badge.requirement)
     }
 
     private var tier: BadgeTier? { BadgeEvaluator.tier(for: progress.badge, count: progress.current) }
@@ -93,11 +106,13 @@ private struct BadgeCard: View {
 // MARK: - Full history
 
 struct MatchHistoryView: View {
+    @Environment(\.isPadLayout) private var isPad
     @State private var model = ProgressViewModel()
-    @State private var showPractice = true
+    @State private var filter: Filter = .all
 
-    private var visible: [HistoryEntry] {
-        showPractice ? model.history : model.history.filter { !$0.mode.isPractice }
+    enum Filter: String, CaseIterable {
+        case all, ranked, practice
+        var title: String { rawValue.capitalized }
     }
 
     // Accuracy per category across all history, for the learning profile.
@@ -112,54 +127,93 @@ struct MatchHistoryView: View {
     }
 
     var body: some View {
-        RoomScreen(navigationTitle: "History") {
+        RoomScreen(navigationTitle: "History", isWide: isPad) {
             ScreenHeader(contextLabel: "Player · History", title: "Your arena history")
 
-            if let week = model.week {
-                VStack(alignment: .leading, spacing: MASpacing.sm) {
-                    RoomSectionHeader(title: "This week at a glance")
-                    HStack(spacing: MASpacing.sm) {
-                        MetricTile(value: "\(week.matches)", label: "Matches", icon: "gamecontroller")
-                        MetricTile(value: "\(week.winRate)%", label: "Win rate", icon: "trophy")
-                        MetricTile(value: "\(week.accuracy)%", label: "Accuracy", icon: "target")
-                    }
+            if model.state != .ready {
+                ProgressStatusView(state: model.state) { Task { await model.load() } }
+            } else if model.history.isEmpty {
+                EmptyStateView(icon: "clock", title: "No games yet",
+                               message: "Play a match or a practice game and it shows up here.")
+            } else if isPad {
+                SideBySide {
+                    weekSection
+                    profileSection
+                } trailing: {
+                    gamesSection
                 }
-            }
-
-            Toggle("Show bot practice", isOn: $showPractice)
-                .font(MAFont.body)
-                .foregroundStyle(Color.ma.textPrimary)
-                .tint(Color.ma.primary)
-
-            VStack(alignment: .leading, spacing: MASpacing.sm) {
-                RoomSectionHeader(title: "All matches")
-                if visible.isEmpty {
-                    EmptyStateView(icon: "clock", title: "No matches yet")
-                } else {
-                    ForEach(visible) { entry in
-                        NavigationLink(value: ProgressRoute.game(entry)) { HistoryRow(entry: entry) }
-                            .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            VStack(alignment: .leading, spacing: MASpacing.sm) {
-                RoomSectionHeader(title: "Your learning profile")
-                ForEach(profile, id: \.name) { item in
-                    VStack(alignment: .leading, spacing: MASpacing.xs) {
-                        HStack {
-                            Text(item.name).font(MAFont.rowTitle).foregroundStyle(Color.ma.textPrimary)
-                            Spacer()
-                            Text("\(item.accuracy)%").font(MAFont.caption.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(Color.ma.textMuted)
-                        }
-                        ProgressBarView(value: Double(item.accuracy) / 100)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+            } else {
+                weekSection
+                gamesSection
+                profileSection
             }
         }
         .task { await model.load() }
+    }
+
+    private var weekSection: some View {
+        let week = model.week
+        return VStack(alignment: .leading, spacing: MASpacing.sm) {
+            RoomSectionHeader(title: "Ranked this week")
+            AdaptiveStack(spacing: MASpacing.sm) {
+                MetricTile(value: "\(week.rankedMatches)", label: "Matches", icon: "gamecontroller")
+                MetricTile(value: "\(week.winRate)%", label: "Win rate", icon: "trophy")
+                MetricTile(value: "\(week.rankedAccuracy)%", label: "Accuracy", icon: "target")
+            }
+            RoomSectionHeader(title: "Practice this week")
+                .padding(.top, MASpacing.sm)
+            AdaptiveStack(spacing: MASpacing.sm) {
+                MetricTile(value: "\(week.practiceGames)", label: "Games", icon: "cpu")
+                MetricTile(value: "+\(week.practiceXP)", label: "XP", icon: "bolt")
+                MetricTile(value: "\(week.practiceAccuracy)%", label: "Accuracy", icon: "target")
+            }
+            Text("Practice never counts as a win and doesn't change your weekly rank.")
+                .font(MAFont.caption)
+                .foregroundStyle(Color.ma.textMuted)
+        }
+    }
+
+    @ViewBuilder
+    private var gamesSection: some View {
+        SegmentedTabs(options: Filter.allCases, titleFor: \.title, selection: $filter)
+        if filter != .practice {
+            games("Ranked matches", model.ranked, empty: "No ranked matches yet")
+        }
+        if filter != .ranked {
+            games("Practice games", model.practice, empty: "No practice games yet")
+        }
+    }
+
+    private func games(_ title: String, _ entries: [HistoryEntry], empty: String) -> some View {
+        VStack(alignment: .leading, spacing: MASpacing.sm) {
+            RoomSectionHeader(title: title)
+            if entries.isEmpty {
+                EmptyStateView(icon: "clock", title: empty)
+            } else {
+                ForEach(entries) { entry in
+                    NavigationLink(value: ProgressRoute.game(entry)) { HistoryRow(entry: entry) }
+                        .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var profileSection: some View {
+        VStack(alignment: .leading, spacing: MASpacing.sm) {
+            RoomSectionHeader(title: "Your learning profile")
+            ForEach(profile, id: \.name) { item in
+                VStack(alignment: .leading, spacing: MASpacing.xs) {
+                    HStack {
+                        Text(item.name).font(MAFont.rowTitle).foregroundStyle(Color.ma.textPrimary)
+                        Spacer()
+                        Text("\(item.accuracy)%").font(MAFont.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(Color.ma.textMuted)
+                    }
+                    ProgressBarView(value: Double(item.accuracy) / 100)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 
@@ -167,7 +221,8 @@ struct MatchHistoryView: View {
 
 struct PastGameDetailsView: View {
     let entry: HistoryEntry
-    @State private var review = MatchResultsViewModel(room: BotFlowView.practiceRoom)
+    // Only room matches keep their answers, so it stays nil for the rest.
+    @State private var review: MatchResultsViewModel?
     @State private var showReview = false
 
     var body: some View {
@@ -176,14 +231,15 @@ struct PastGameDetailsView: View {
                          title: "\(entry.title) recap",
                          subtitle: "\(entry.placement) · \(entry.date.formatted(date: .abbreviated, time: .shortened))")
 
-            HStack(spacing: MASpacing.sm) {
-                MetricTile(value: entry.points.formatted(), label: "Points", icon: "star")
-                MetricTile(value: "\(entry.correct)/\(entry.total)", label: "Correct", icon: "checkmark")
+            AdaptiveStack(spacing: MASpacing.sm) {
+                if !entry.isReward {
+                    MetricTile(value: entry.points.formatted(), label: "Points", icon: "star")
+                    MetricTile(value: "\(entry.correct)/\(entry.total)", label: "Correct", icon: "checkmark")
+                }
                 MetricTile(value: "+\(entry.xp)", label: "XP", icon: "bolt")
             }
 
-            InfoNote(text: "Your best skill: number sequences. Try logic puzzles next to improve your accuracy.",
-                     icon: "lightbulb")
+            InfoNote(text: tip, icon: "lightbulb")
 
             if !entry.standings.isEmpty {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
@@ -193,7 +249,9 @@ struct PastGameDetailsView: View {
             }
 
             VStack(spacing: MASpacing.sm) {
-                SecondaryButton("Review answers and explanations", icon: "list.bullet.clipboard") { showReview = true }
+                if review != nil {
+                    SecondaryButton("Review answers and explanations", icon: "list.bullet.clipboard") { showReview = true }
+                }
                 if entry.mode == .multiplayer, let rival = entry.standings.first(where: { !$0.isCurrentUser }) {
                     ShareLink(item: "Rematch on MindArena? I'm ready for \(entry.title) again.") {
                         ButtonLabel(title: "Invite \(rival.name.split(separator: " ").first.map(String.init) ?? rival.name) for a rematch",
@@ -203,8 +261,26 @@ struct PastGameDetailsView: View {
                 }
             }
         }
-        .navigationDestination(isPresented: $showReview) { AnswerReviewView(model: review) }
-        .task { await review.load() }
+        .navigationDestination(isPresented: $showReview) {
+            if let review { AnswerReviewView(model: review) }
+        }
+        .task { await loadReview() }
+    }
+
+    // The history entry of a room match has the room's id.
+    private func loadReview() async {
+        guard review == nil, !entry.mode.isPractice, !entry.isReward else { return }
+        let service = FirestoreRoomService()
+        guard let room = await service.room(withID: entry.id) else { return }
+        let answers = await service.answerReview(for: room)
+        if !answers.isEmpty { review = MatchResultsViewModel(room: room, review: answers) }
+    }
+
+    private var tip: String {
+        if entry.isReward { return "You won the whole tournament. The XP and the Campus Champion badge are yours." }
+        let rank = entry.mode.isPractice ? "This was practice, so it doesn't count as a win or change your rank."
+            : "This was a ranked match, so its XP counts for your weekly rank."
+        return "\(entry.accuracy)% correct. \(rank)"
     }
 }
 

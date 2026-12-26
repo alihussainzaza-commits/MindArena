@@ -99,7 +99,7 @@ final class MemoryGameViewModel {
             try? await Task.sleep(for: .milliseconds(800))
             board.hideUnmatched()
         }
-        if board.isFinished { await finish() }
+        if board.isFinished && result == nil { await finish() }
     }
 
     var resultDetail: String {

@@ -14,31 +14,37 @@ final class MatchResultsViewModel {
     let room: GameRoom
     private(set) var result: MatchResult?
     private(set) var review: [AnswerReviewItem] = []
-    // XP saved by this load. 0 if the match was already saved before.
-    private(set) var xpSaved = 0
 
     private let service: RoomServiceProtocol
     private let progress: ProgressServiceProtocol
 
-    init(room: GameRoom, service: RoomServiceProtocol? = nil, progress: ProgressServiceProtocol? = nil) {
+    init(room: GameRoom, review: [AnswerReviewItem] = [], service: RoomServiceProtocol? = nil,
+         progress: ProgressServiceProtocol? = nil) {
         self.room = room
+        self.review = review
         self.service = service ?? FirestoreRoomService()
         self.progress = progress ?? FirestoreProgressService()
     }
 
     var isLive: Bool { service.syncsLive }
 
-    func load() async {
+    // Returns the xp saved by this load, 0 if the match was already saved before.
+    @discardableResult
+    func load() async -> Int {
         var loaded = await service.result(for: room)
         // Saves the xp, history and badges, then shows the first badge it unlocked.
         let unlocked = await progress.saveRoomMatch(loaded, room: room)
-        xpSaved = unlocked == nil ? 0 : loaded.xpEarned
         if let first = unlocked?.first {
             loaded.badgeTitle = first.badge.title
             loaded.badgeDetail = first.badge.requirement
+        } else {
+            // Already saved, so keep showing the badge from the first load.
+            loaded.badgeTitle = result?.badgeTitle
+            loaded.badgeDetail = result?.badgeDetail
         }
         result = loaded
         review = await service.answerReview(for: room)
+        return unlocked == nil ? 0 : loaded.xpEarned
     }
 }
 
@@ -79,15 +85,20 @@ struct MatchFlowView: View {
                         MatchResultsView(model: model) { dismiss() }
                             .task {
                                 let isFirstTime = model.result == nil
-                                await model.load()
+                                let xpSaved = await model.load()
                                 if isFirstTime { SoundPlayer.shared.play(.finished) }
                                 // The service saved the xp, this moves the level card straight away.
-                                session?.addXP(model.xpSaved)
+                                session?.addXP(xpSaved)
                             }
                     case .answerReview:
                         AnswerReviewView(model: model)
                     }
                 }
+        }
+        // Saves the match when it ends, even if the player never opens the results.
+        .onChange(of: link.isEnded) { _, isEnded in
+            guard isEnded, link.isLive, !link.room.removedIDs.contains(link.playerID) else { return }
+            Task { session?.addXP(await model.load()) }
         }
     }
 }

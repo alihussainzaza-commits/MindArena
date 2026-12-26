@@ -22,12 +22,15 @@ struct SegmentedTabs<T: Hashable>: View {
                 } label: {
                     Text(titleFor(option))
                         .font(MAFont.caption.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, MASpacing.sm)
                         .foregroundStyle(isSelected ? Color.ma.textOnPrimary : Color.ma.textMuted)
                         .background(isSelected ? Color.ma.primary : Color.clear)
                         .clipShape(RoundedRectangle(cornerRadius: MARadius.sm, style: .continuous))
                 }
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .padding(MASpacing.xs)

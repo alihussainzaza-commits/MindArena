@@ -56,7 +56,7 @@ final class CreativityGameViewModel {
     }
 
     func submit() async {
-        guard canSubmit else { return }
+        guard canSubmit, result == nil else { return }
         await finish()
     }
 

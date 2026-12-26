@@ -20,7 +20,6 @@ struct BotFlowView: View {
     @Environment(SessionStore.self) private var session
     @State private var model: BotMatchViewModel
     @State private var path: [BotFlowRoute] = []
-    @State private var review = MatchResultsViewModel(room: BotFlowView.practiceRoom)
 
     init(setup: BotSetup) {
         _model = State(initialValue: BotMatchViewModel(setup: setup))
@@ -28,7 +27,7 @@ struct BotFlowView: View {
 
     // The answer review screen expects a room, so the practice set is described as one.
     static let practiceRoom = GameRoom(id: "bot-practice", code: "", name: "Atlas practice",
-                                       hostName: "Atlas", quizTitle: "Mind Sprint", category: .reasoning,
+                                       hostName: "Atlas", quizTitle: "Atlas practice", category: .reasoning,
                                        questionCount: 10, timerSeconds: 20, maxPlayers: 2)
 
     var body: some View {
@@ -43,23 +42,26 @@ struct BotFlowView: View {
                     switch route {
                     case .results:
                         if let result = model.result {
-                            BotResultsView(result: result, setup: model.setup, path: $path) { dismiss() }
+                            BotResultsView(result: result, saveState: model.saveState,
+                                           onRetrySave: { Task { await model.save() } },
+                                           path: $path) { dismiss() }
                         }
                     case .review:
-                        AnswerReviewView(model: review)
+                        AnswerReviewView(model: MatchResultsViewModel(room: Self.practiceRoom, review: model.review))
                     case .history:
                         BotHistoryView()
                     }
                 }
         }
         .onChange(of: model.result) { _, result in
-            guard let result else { return }
-            // The service saved the xp, this moves the level card straight away.
-            session.addXP(result.xpEarned)
+            guard result != nil else { return }
             SoundPlayer.shared.play(.finished)
             path = [.results]
         }
-        .task { await review.load() }
+        .onChange(of: model.saveState) { _, state in
+            // The service saved the xp, this moves the level card straight away.
+            if state == .saved, let result = model.result { session.addXP(result.xpEarned) }
+        }
     }
 }
 
@@ -86,7 +88,7 @@ struct BotMatchView: View {
                          title: "\(playerName) vs. Atlas")
                 .id(AnswerMoments.topID)
 
-            HStack(spacing: MASpacing.sm) {
+            AdaptiveStack(spacing: MASpacing.sm) {
                 MetricTile(value: model.playerScore.formatted(), label: "Your score", icon: "person")
                 MetricTile(value: model.atlasScore.formatted(), label: "Atlas score", icon: "cpu")
                 MetricTile(value: "\(model.timeLeft)s", label: "Time left", icon: "clock")
@@ -130,6 +132,13 @@ struct BotMatchView: View {
 
                 VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(for: question) }
                     .id(AnswerMoments.feedbackID)
+            } else if model.isLoading {
+                ProgressView("Atlas is picking questions…")
+                    .frame(maxWidth: .infinity)
+            } else {
+                EmptyStateView(icon: "questionmark.folder", title: "No \(categoryName) questions",
+                               message: "Check your connection and try again, or leave practice and choose another category.")
+                PrimaryButton("Try again", icon: "arrow.clockwise") { Task { await model.prepare() } }
             }
 
             Label("Practice mode · No impact on multiplayer rank", systemImage: "info.circle")
