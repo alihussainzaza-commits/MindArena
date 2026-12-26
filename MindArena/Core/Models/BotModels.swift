@@ -55,17 +55,21 @@ struct BotSetup: Hashable {
     var questionCount = 10
     var timerSeconds = 20
 
-    var setTitle: String { "Mind Sprint" }
+    var setTitle: String { "Atlas" }
 }
 
 // The outcome of a finished bot match.
 struct BotMatchResult: Hashable {
+    // Made once per match, so the same match can't be saved twice.
+    var id = UUID().uuidString
     var playerScore: Int
     var atlasScore: Int
     var correct: Int
     var total: Int
     var xpEarned: Int
     var finalDifficulty: Difficulty
+    // Correct answers given in under 10 seconds, for Quick Thinker.
+    var quickCorrect = 0
     // What Atlas learned about the player this match.
     var insight: String = ""
 

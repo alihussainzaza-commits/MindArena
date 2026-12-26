@@ -24,11 +24,10 @@ struct FirestoreProgressService: ProgressServiceProtocol {
 
     // MARK: Reading
 
-    func badges() async -> [BadgeProgress] {
+    func badges() async throws -> [BadgeProgress] {
         guard isFirebaseReady, let userRef else { return await MockProgressService.shared.badges() }
-        let snapshot = try? await userRef.collection("badges").getDocuments()
         var saved: [String: Int] = [:]
-        for document in snapshot?.documents ?? [] {
+        for document in try await load(userRef.collection("badges")) {
             saved[document.documentID] = document.data()["current"] as? Int ?? 0
         }
         // Badges with no doc yet are just at 0.
@@ -37,43 +36,40 @@ struct FirestoreProgressService: ProgressServiceProtocol {
         }
     }
 
-    func history() async -> [HistoryEntry] {
+    func history() async throws -> [HistoryEntry] {
         guard isFirebaseReady, let userRef else { return await MockProgressService.shared.history() }
-        let snapshot = try? await userRef.collection("history")
+        let latest = userRef.collection("history")
             .order(by: "date", descending: true)
             .limit(to: 50)
-            .getDocuments()
-        return (snapshot?.documents ?? []).compactMap { Self.decode($0.data(), id: $0.documentID) }
+        return try await load(latest).compactMap { Self.decode($0.data(), id: $0.documentID) }
     }
 
-    // Worked out from the last 7 days of history. Practice games don't count as wins.
-    func weekSummary() async -> WeekSummary {
-        guard isFirebaseReady else { return await MockProgressService.shared.weekSummary() }
-        let weekAgo = Date.now.addingTimeInterval(-7 * 24 * 3600)
-        let week = await history().filter { $0.date >= weekAgo }
-        let ranked = week.filter { !$0.mode.isPractice }
-        let wins = ranked.filter { $0.placement.hasPrefix("1st") }.count
-        let correct = week.reduce(0) { $0 + $1.correct }
-        let total = week.reduce(0) { $0 + $1.total }
-        return WeekSummary(matches: week.count,
-                           winRate: ranked.isEmpty ? 0 : Int((Double(wins) / Double(ranked.count) * 100).rounded()),
-                           accuracy: total == 0 ? 0 : Int((Double(correct) / Double(total) * 100).rounded()))
+    // Offline, Firestore answers with an empty list instead of an error.
+    private func load(_ query: Query) async throws -> [QueryDocumentSnapshot] {
+        let snapshot = try await query.getDocuments()
+        if snapshot.documents.isEmpty && snapshot.metadata.isFromCache { throw URLError(.notConnectedToInternet) }
+        return snapshot.documents
     }
 
     // MARK: Saving
 
-    func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async {
+    func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async -> Bool {
         guard isFirebaseReady, let userRef else {
             return await MockProgressService.shared.saveBotMatch(result, category: category)
         }
-        let entry = HistoryEntry(id: UUID().uuidString, title: "Atlas bot", mode: .bot,
+        let entry = HistoryEntry(id: result.id, title: "Atlas bot", mode: .bot,
                                  category: category, placement: "Practice",
                                  points: result.playerScore, correct: result.correct,
                                  total: result.total, xp: result.xpEarned, date: .now)
         let event = GameEvent(mode: .bot, category: category, correct: result.correct, total: result.total,
-                              finalDifficulty: result.finalDifficulty)
+                              quickCorrect: result.quickCorrect, finalDifficulty: result.finalDifficulty)
         // Practice xp stays out of weeklyXP, so the weekly rank doesn't change.
-        await GameRecorder(userRef: userRef).record(entry, event: event, countsForWeek: false)
+        do {
+            _ = try await GameRecorder(userRef: userRef).save(entry, event: event, countsForWeek: false)
+            return true
+        } catch {
+            return false
+        }
     }
 
     // Saves a multiplayer or tournament match once, using the room id, so coming

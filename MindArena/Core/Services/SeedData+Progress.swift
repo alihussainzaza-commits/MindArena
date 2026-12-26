@@ -61,6 +61,4 @@ extension SeedData {
                      placement: "1st of 4", points: 1100, correct: 9, total: 10, xp: 200,
                      date: daysAgo(6))
     ]
-
-    static let weekSummary = WeekSummary(matches: 12, winRate: 67, accuracy: 78)
 }

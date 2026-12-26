@@ -132,12 +132,42 @@ struct HistoryEntry: Identifiable, Hashable {
     var isPersonalBest = false
     var standings: [MatchStanding] = []
 
+    // The tournament prize is saved in the history too, but it isn't a match.
+    var isReward: Bool { mode == .tournament && total == 0 }
+    // Only multiplayer and tournament matches can be won. Practice never counts.
+    var isWin: Bool { !mode.isPractice && !isReward && placement.hasPrefix("1st") }
+
     var accuracy: Int { total == 0 ? 0 : Int((Double(correct) / Double(total) * 100).rounded()) }
 }
 
-// The numbers at the top of the history screen.
+// The last 7 days at the top of the history screen. Ranked matches and
+// practice are counted apart, so practice can't change the win rate.
 struct WeekSummary: Hashable {
-    var matches: Int
-    var winRate: Int
-    var accuracy: Int
+    let rankedMatches: Int
+    let wins: Int
+    let rankedAccuracy: Int
+    let practiceGames: Int
+    let practiceAccuracy: Int
+    let practiceXP: Int
+
+    init(history: [HistoryEntry], now: Date = .now) {
+        let weekAgo = now.addingTimeInterval(-7 * 24 * 3600)
+        let week = history.filter { $0.date >= weekAgo && !$0.isReward }
+        let ranked = week.filter { !$0.mode.isPractice }
+        let practice = week.filter(\.mode.isPractice)
+        rankedMatches = ranked.count
+        wins = ranked.filter(\.isWin).count
+        rankedAccuracy = Self.accuracy(of: ranked)
+        practiceGames = practice.count
+        practiceAccuracy = Self.accuracy(of: practice)
+        practiceXP = practice.reduce(0) { $0 + $1.xp }
+    }
+
+    var winRate: Int { rankedMatches == 0 ? 0 : Int((Double(wins) / Double(rankedMatches) * 100).rounded()) }
+
+    private static func accuracy(of games: [HistoryEntry]) -> Int {
+        let correct = games.reduce(0) { $0 + $1.correct }
+        let total = games.reduce(0) { $0 + $1.total }
+        return total == 0 ? 0 : Int((Double(correct) / Double(total) * 100).rounded())
+    }
 }

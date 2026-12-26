@@ -108,7 +108,7 @@ final class LanguageGameViewModel {
     }
 
     func next() async {
-        guard feedback == .correct else { return }
+        guard feedback == .correct, result == nil else { return }
         if isLastRound {
             let finished = MiniGameResult(kind: .language, difficulty: difficulty,
                                           correct: firstTry, total: rounds.count,

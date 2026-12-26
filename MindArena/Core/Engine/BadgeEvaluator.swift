@@ -142,7 +142,7 @@ enum BadgeEvaluator {
     }
 
     static func weeklyChallenge(weekID: String, history: [HistoryEntry]) -> WeeklyChallenge {
-        let week = history.filter { $0.date.weekID == weekID }
+        let week = history.filter { $0.date.weekID == weekID && !$0.isReward }
         let number = Int(weekID.split(separator: "W").last ?? "") ?? 0
         let progress: Int
         let title: String

@@ -18,17 +18,37 @@ struct GameRecorder {
     // Win streak and played categories, which the badge docs can't hold.
     private var stateRef: DocumentReference { userRef.collection("progress").document("badgeState") }
 
+    // Saves run one after another, so two at the same time can't both add the xp.
+    private static var lastSave: Task<[BadgeUnlock]?, Error>?
+
     // Returns the badges unlocked by this game, or nil if nothing was saved.
-    // Saving the same id twice does nothing, so opening the results screen
-    // again won't give the xp again.
     @discardableResult
     func record(_ entry: HistoryEntry, event: GameEvent, countsForWeek: Bool) async -> [BadgeUnlock]? {
-        let historyDoc = userRef.collection("history").document(entry.id)
-        guard let existing = try? await historyDoc.getDocument(), !existing.exists else { return nil }
+        try? await save(entry, event: event, countsForWeek: countsForWeek)
+    }
 
-        let before = await loadState()
+    // Same, but throws if the save failed. nil means the game was already saved,
+    // so opening the results screen again won't give the xp again.
+    func save(_ entry: HistoryEntry, event: GameEvent, countsForWeek: Bool) async throws -> [BadgeUnlock]? {
+        let previous = Self.lastSave
+        // Its own task, so leaving the screen doesn't stop a save halfway.
+        let task = Task {
+            _ = try? await previous?.value
+            return try await write(entry, event: event, countsForWeek: countsForWeek)
+        }
+        Self.lastSave = task
+        return try await task.value
+    }
+
+    private func write(_ entry: HistoryEntry, event: GameEvent, countsForWeek: Bool) async throws -> [BadgeUnlock]? {
+        let historyDoc = userRef.collection("history").document(entry.id)
+        guard try await !historyDoc.getDocument().exists else { return nil }
+
+        let before = try await loadState()
+        let user = try await userRef.getDocument()
         let (after, unlocked) = BadgeEvaluator.apply(event, to: before)
 
+        // One batch, so the history, badges and xp are saved together or not at all.
         let batch = userRef.firestore.batch()
         batch.setData(FirestoreProgressService.encode(entry), forDocument: historyDoc)
         for badge in BadgeID.allCases where after.count(badge) != before.count(badge) {
@@ -36,28 +56,29 @@ struct GameRecorder {
         }
         batch.setData(["winStreak": after.winStreak, "categories": after.categories.map(\.rawValue)],
                       forDocument: stateRef)
-        do {
-            try await batch.commit()
-        } catch {
-            return nil
+        if let data = user.data(), entry.xp > 0 {
+            batch.updateData(Self.xpFields(saved: data, adding: entry.xp, category: entry.category,
+                                           countsForWeek: countsForWeek, week: Date.now.weekID),
+                             forDocument: userRef)
         }
+        try await batch.commit()
 
-        await addXP(entry.xp, category: entry.category, countsForWeek: countsForWeek)
-        await checkWeeklyChallenge()
         for unlock in unlocked { await notify(unlock) }
+        await checkWeeklyChallenge()
         return unlocked
     }
 
     // MARK: Helpers
 
-    private func loadState() async -> BadgeState {
+    // Throws if the badges can't be read, so they are never saved again from 0.
+    private func loadState() async throws -> BadgeState {
         var state = BadgeState()
-        for document in (try? await badgesRef.getDocuments())?.documents ?? [] {
+        for document in try await badgesRef.getDocuments(source: .server).documents {
             if let badge = BadgeID(rawValue: document.documentID) {
                 state.counts[badge] = document.data()["current"] as? Int ?? 0
             }
         }
-        let saved = (try? await stateRef.getDocument())?.data() ?? [:]
+        let saved = try await stateRef.getDocument().data() ?? [:]
         state.winStreak = saved["winStreak"] as? Int ?? 0
         state.categories = Set((saved["categories"] as? [String] ?? []).compactMap(CategoryToken.init))
         return state
@@ -65,19 +86,18 @@ struct GameRecorder {
 
     // Ranked xp also goes into weeklyXP and the category's xp for the leaderboards.
     // Practice xp doesn't.
-    private func addXP(_ xp: Int, category: CategoryToken, countsForWeek: Bool) async {
-        guard xp > 0 else { return }
-        let data = (try? await userRef.getDocument())?.data() ?? [:]
-        let total = (data["totalXP"] as? Int ?? 0) + xp
-        var update: [String: Any] = ["totalXP": total, "level": LevelSystem.level(for: total)]
+    static func xpFields(saved: [String: Any], adding xp: Int, category: CategoryToken,
+                         countsForWeek: Bool, week: String) -> [String: Any] {
+        let total = (saved["totalXP"] as? Int ?? 0) + xp
+        var fields: [String: Any] = ["totalXP": total, "level": LevelSystem.level(for: total)]
         if countsForWeek {
-            let week = Date.now.weekID
-            update["weeklyXP"] = Self.weeklyXP(saved: data["weeklyXP"] as? Int ?? 0,
-                                               savedWeek: data["weekId"] as? String, adding: xp, week: week)
-            update["weekId"] = week
-            update["categoryXP.\(category.rawValue)"] = FieldValue.increment(Int64(xp))
+            fields["weeklyXP"] = weeklyXP(saved: saved["weeklyXP"] as? Int ?? 0,
+                                          savedWeek: saved["weekId"] as? String, adding: xp, week: week)
+            fields["weekId"] = week
+            let categoryXP = (saved["categoryXP"] as? [String: Any])?[category.rawValue] as? Int ?? 0
+            fields["categoryXP.\(category.rawValue)"] = categoryXP + xp
         }
-        try? await userRef.updateData(update)
+        return fields
     }
 
     // The first ranked game of a new week starts again from 0. That's the weekly reset.
@@ -90,7 +110,8 @@ struct GameRecorder {
         let week = Date.now.weekID
         let data = (try? await userRef.getDocument())?.data() ?? [:]
         guard data["challengeWeek"] as? String != week else { return }
-        let challenge = BadgeEvaluator.weeklyChallenge(weekID: week, history: await FirestoreProgressService().history())
+        guard let history = try? await FirestoreProgressService().history() else { return }
+        let challenge = BadgeEvaluator.weeklyChallenge(weekID: week, history: history)
         guard challenge.isComplete else { return }
         let reward = BadgeEvaluator.WeeklyChallenge.rewardXP
         let total = (data["totalXP"] as? Int ?? 0) + reward
