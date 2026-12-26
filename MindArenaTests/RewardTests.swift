@@ -37,6 +37,8 @@ private final class SpyProgressService: ProgressServiceProtocol {
         defer { championXP = 0 }
         return championXP
     }
+
+    func totalXP() async -> Int? { nil }
 }
 
 // Counts the saves of a mini-game.
@@ -168,6 +170,14 @@ struct RewardTests {
         questions = SeedData.liveQuestions
         await model.prepare()
         #expect(model.question != nil)
+    }
+
+    @Test func sameQuestionFromTwoQuizzesIsAskedOnce() {
+        var copy = SeedData.liveQuestions[0]
+        copy = LiveQuestion(id: "other", text: copy.text.uppercased(), options: copy.options,
+                            correctIndex: copy.correctIndex, explanation: "")
+        let questions = BotQuestions.unique(Array(SeedData.liveQuestions.prefix(2)) + [copy])
+        #expect(questions.map(\.id) == ["ms1", "ms2"])
     }
 
     // MARK: Mini-games

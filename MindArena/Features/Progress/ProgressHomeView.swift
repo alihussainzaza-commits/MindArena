@@ -68,6 +68,8 @@ final class ProgressViewModel {
         return championXP
     }
 
+    func savedXP() async -> Int? { await service.totalXP() }
+
     // Keeps what is already on screen if a later refresh fails.
     @discardableResult
     private func refresh() async -> Bool {
@@ -163,7 +165,15 @@ struct ProgressHomeView: View {
     }
 
     private func load() {
-        Task { session.addXP(await model.load()) }
+        Task {
+            let championXP = await model.load()
+            // The weekly challenge adds xp too, so the level card follows the saved total.
+            if let saved = await model.savedXP() {
+                session.addXP(saved - user.totalXP)
+            } else {
+                session.addXP(championXP)
+            }
+        }
     }
 
     private var levelCard: some View {
@@ -297,6 +307,7 @@ struct BadgeIcon: View {
 // One past game in a list.
 struct HistoryRow: View {
     let entry: HistoryEntry
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: MASpacing.md) {
@@ -318,20 +329,11 @@ struct HistoryRow: View {
                 Text(entry.date.formatted(.relative(presentation: .named)))
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
+                // Under the text when it's very large, so they don't squeeze it.
+                if typeSize.isAccessibilitySize { HStack { marks } }
             }
             Spacer()
-            if entry.isWin {
-                Image(systemName: "crown.fill")
-                    .foregroundStyle(Color.ma.general)
-                    .accessibilityLabel("Win")
-            }
-            if entry.isPersonalBest {
-                Label("Personal best", systemImage: "star.fill")
-                    .font(MAFont.caption.weight(.semibold))
-                    .foregroundStyle(Color.ma.general)
-                    .labelStyle(.iconOnly)
-                    .accessibilityLabel("Personal best")
-            }
+            if !typeSize.isAccessibilitySize { marks }
         }
         .padding(MASpacing.md)
         .background(Color.ma.bgSurface)
@@ -341,6 +343,23 @@ struct HistoryRow: View {
                 .stroke(Color.ma.borderInk, lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
+    }
+
+    // A crown for a win and a star for a personal best.
+    @ViewBuilder
+    private var marks: some View {
+        if entry.isWin {
+            Image(systemName: "crown.fill")
+                .foregroundStyle(Color.ma.general)
+                .accessibilityLabel("Win")
+        }
+        if entry.isPersonalBest {
+            Label("Personal best", systemImage: "star.fill")
+                .font(MAFont.caption.weight(.semibold))
+                .foregroundStyle(Color.ma.general)
+                .labelStyle(.iconOnly)
+                .accessibilityLabel("Personal best")
+        }
     }
 }
 

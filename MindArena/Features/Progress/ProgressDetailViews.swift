@@ -68,13 +68,15 @@ private struct BadgeCard: View {
             // Before bronze it counts to the badge, after that to the next tier.
             if let goal = nextGoal, goal > 1 {
                 ProgressBarView(value: Double(progress.current) / Double(goal))
+                    // The empty part has the same colour as an earned card.
+                    .overlay(Capsule().stroke(Color.ma.borderInk, lineWidth: 1))
                 Text("\(progress.current)/\(goal)\(progress.isEarned ? " to \(nextTierName)" : "")")
                     .font(MAFont.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(Color.ma.textMuted)
             }
         }
         .padding(MASpacing.md)
-        .frame(maxWidth: .infinity, minHeight: 170, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 170, maxHeight: .infinity, alignment: .topLeading)
         .background(progress.isEarned ? Color.ma.bgSelected : Color.ma.bgSurface)
         .clipShape(RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous))
         .overlay(

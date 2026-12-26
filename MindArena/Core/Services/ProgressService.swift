@@ -22,6 +22,8 @@ protocol ProgressServiceProtocol: Sendable {
     // Gives the champion reward for any tournament the player won. Returns the xp added.
     @discardableResult
     func claimChampionRewards() async -> Int
+    // The xp saved on the profile, or nil if it couldn't be read.
+    func totalXP() async -> Int?
 }
 
 // MARK: - Test version
@@ -51,4 +53,6 @@ final class MockProgressService: ProgressServiceProtocol {
     func saveRoomMatch(_ result: MatchResult, room: GameRoom) async -> [BadgeUnlock]? { nil }
 
     func claimChampionRewards() async -> Int { 0 }
+
+    func totalXP() async -> Int? { nil }
 }

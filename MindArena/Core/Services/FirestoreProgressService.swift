@@ -115,6 +115,11 @@ struct FirestoreProgressService: ProgressServiceProtocol {
         return claimed
     }
 
+    func totalXP() async -> Int? {
+        guard isFirebaseReady, let userRef else { return nil }
+        return try? await userRef.getDocument(source: .server).data()?["totalXP"] as? Int
+    }
+
     // MARK: Room answers
 
     private struct RoomAnswer {

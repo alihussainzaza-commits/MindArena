@@ -215,10 +215,16 @@ enum BotQuestions {
                                 quizTitle: quiz.title, category: category, questionCount: quiz.questionCount,
                                 timerSeconds: quiz.timePerQuestion, maxPlayers: 2)
             room.quizId = quiz.id
-            questions += await rooms.questions(for: room)
+            questions = unique(questions + (await rooms.questions(for: room)))
             // Enough to pick from without reading every quiz.
             if questions.count >= 30 { break }
         }
         return questions.shuffled()
+    }
+
+    // Two quizzes can have the same question with different ids.
+    static func unique(_ questions: [LiveQuestion]) -> [LiveQuestion] {
+        var seen: Set<String> = []
+        return questions.filter { seen.insert($0.text.lowercased()).inserted }
     }
 }

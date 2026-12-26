@@ -22,6 +22,8 @@ struct SegmentedTabs<T: Hashable>: View {
                 } label: {
                     Text(titleFor(option))
                         .font(MAFont.caption.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, MASpacing.sm)
                         .foregroundStyle(isSelected ? Color.ma.textOnPrimary : Color.ma.textMuted)

@@ -37,7 +37,7 @@ enum BadgeID: String, CaseIterable, Identifiable {
         case .quickThinker: "5 correct answers, each under 10 seconds."
         case .curiousMind: "Complete 5 practice matches."
         case .tenWins: "Win 10 multiplayer matches."
-        case .perfectRound: "Answer all 10 quiz questions correctly."
+        case .perfectRound: "Answer every question in a quiz correctly."
         case .onARoll: "Win 3 multiplayer matches in a row."
         case .memoryMaster: "Complete a memory set without a mismatch."
         case .wordWizard: "Win 5 language challenges."
