@@ -63,7 +63,7 @@ struct BotSetupView: View {
                     Text("\(setup.setTitle) · \(categoryName)")
                         .font(MAFont.rowTitle)
                         .foregroundStyle(Color.ma.textPrimary)
-                    Text("Practice set · \(setup.questionCount) questions · \(setup.timerSeconds) seconds each")
+                    Text("Practice set · Up to \(setup.questionCount) questions · \(setup.timerSeconds) seconds each")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                     Text("Starting difficulty: \(setup.start.title). Atlas adjusts as you play.")
