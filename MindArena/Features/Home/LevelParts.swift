@@ -80,7 +80,7 @@ struct LockedRow: View {
         NavigationLink {
             LevelsInfoView()
         } label: {
-            ListRow(title: reward.unlockTitle, detail: "Reach level \(reward.level) to unlock",
+            ListRow(title: reward.unlockTitle, detail: nil,
                     icon: "lock.fill", tint: Color.ma.bgDisabled, trailing: "Level \(reward.level)")
         }
         .buttonStyle(.pressable)

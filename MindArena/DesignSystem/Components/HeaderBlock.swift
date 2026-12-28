@@ -7,14 +7,26 @@
 
 import SwiftUI
 
+extension EnvironmentValues {
+    // True on a page that was opened from a card on Play home.
+    @Entry var opensFromCard = false
+}
+
 // The coloured block at the top of a page, with round corners at the bottom.
 // It's drawn behind the header and reaches the edges of the screen and the top.
 struct HeaderBlock: ViewModifier {
     let fill: Color
     let edge: Color
     let glow: Color
+    // The circle is behind the character, or in the corner when there is none.
+    var hasCharacter = false
     // More than any screen, so there's no gap when the page is pulled down.
     private let above: CGFloat = 1000
+
+    @Environment(\.opensFromCard) private var opensFromCard
+    @ReducedMotion private var reduceMotion
+    // The card's colour fills the header first and then shrinks to the circle.
+    @State private var hasShrunk = false
 
     func body(content: Content) -> some View {
         content
@@ -24,21 +36,29 @@ struct HeaderBlock: ViewModifier {
                     // Outside a scroll view it only adds the page padding.
                     let page = geo.bounds(of: .scrollView)?.width ?? geo.size.width + MASpacing.page * 2
                     let left = geo.bounds(of: .scrollView) == nil ? MASpacing.page : geo.frame(in: .scrollView).minX
-                    block(height: geo.size.height + above)
+                    let center = hasCharacter ? CGPoint(x: left + geo.size.width - 48, y: above + 44)
+                                              : CGPoint(x: page - 38, y: above - 56)
+                    block(circle: center)
                         .frame(width: page, height: geo.size.height + above)
                         .offset(x: -left, y: -above)
                 }
                 .accessibilityHidden(true)
             }
+            .onAppear {
+                withAnimation(.spring(duration: 0.5, bounce: 0.1).delay(0.15)) { hasShrunk = true }
+            }
     }
 
-    private func block(height: CGFloat) -> some View {
+    private var isFilled: Bool { opensFromCard && hasCharacter && !hasShrunk && !reduceMotion }
+
+    private func block(circle center: CGPoint) -> some View {
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30, style: .continuous)
         return shape.fill(fill)
-            .overlay(alignment: .topTrailing) {
+            .overlay {
                 Circle().fill(glow)
-                    .frame(width: 230, height: 230)
-                    .offset(x: 80, y: above - 170)
+                    .frame(width: hasCharacter ? 150 : 230, height: hasCharacter ? 150 : 230)
+                    .scaleEffect(isFilled ? 9 : 1)
+                    .position(center)
             }
             .clipShape(shape)
             .background(shape.fill(edge).offset(y: MASize.edge))
@@ -46,13 +66,14 @@ struct HeaderBlock: ViewModifier {
 }
 
 extension View {
-    func headerBlock() -> some View {
-        modifier(HeaderBlock(fill: Color.ma.bgSurface, edge: Color.ma.edge, glow: Color.ma.headerGlow))
+    func headerBlock(character: CharacterKind? = nil) -> some View {
+        modifier(HeaderBlock(fill: Color.ma.bgSurface, edge: Color.ma.edge,
+                             glow: character?.color ?? Color.ma.headerGlow, hasCharacter: character != nil))
     }
 
     // The coloured header with the player's level.
     func levelHeaderBlock() -> some View {
-        modifier(HeaderBlock(fill: Color.ma.levelHeader, edge: .clear, glow: Color.ma.textOnHeader.opacity(0.1)))
+        modifier(HeaderBlock(fill: Color.ma.levelHeader, edge: .clear, glow: Color.ma.textOnHeader.opacity(0.1), hasCharacter: true))
     }
 
     // The page's name. The bar only shows it after the big title has scrolled away,

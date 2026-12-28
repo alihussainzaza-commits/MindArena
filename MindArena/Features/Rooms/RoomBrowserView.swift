@@ -80,6 +80,23 @@ final class RoomBrowserViewModel {
         }
     }
 
+    // Play home calls this when its card is tapped, so the page doesn't wait for the animation.
+    private var early: Task<Void, Never>?
+
+    func loadEarly() {
+        early = Task { await load() }
+    }
+
+    // Uses what was already started, otherwise loads again.
+    func appear() async {
+        if let early {
+            self.early = nil
+            await early.value
+        } else {
+            await load()
+        }
+    }
+
     func load() async {
         isLoading = true
         rooms = await service.openRooms()
@@ -88,30 +105,17 @@ final class RoomBrowserViewModel {
 }
 
 struct RoomBrowserView: View {
-    @State private var model = RoomBrowserViewModel()
+    @State private var model: RoomBrowserViewModel
+
+    init(model: RoomBrowserViewModel? = nil) {
+        _model = State(initialValue: model ?? RoomBrowserViewModel())
+    }
 
     var body: some View {
         @Bindable var model = model
         RoomScreen(navigationTitle: "Multiplayer", isWide: true) {
-            ScreenHeader(contextLabel: "Player · Multiplayer",
-                         title: "Find your next match")
-
-            VStack(alignment: .leading, spacing: MASpacing.sm) {
-                MATextField(title: "Room code or name", text: $model.searchText,
-                            placeholder: "e.g. K7PQ2M", icon: "magnifyingglass")
-                    .submitLabel(.join)
-                    .onSubmit { Task { await model.join() } }
-                if let code = model.typedCode {
-                    PrimaryButton(model.isJoining ? "Joining…" : "Join room \(code)", icon: "arrow.right.circle",
-                                  isEnabled: !model.isJoining) {
-                        Task { await model.join() }
-                    }
-                }
-                if let error = model.joinError {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .font(MAFont.caption)
-                        .foregroundStyle(Color.ma.textError)
-                }
+            ScreenHeader(title: "Find a game", character: .players) {
+                search
             }
 
             FriendRoomSection()
@@ -127,8 +131,29 @@ struct RoomBrowserView: View {
 
         }
         .navigationDestination(item: $model.joinedRoom) { RoomLobbyView(room: $0) }
-        .task { await model.load() }
+        .task { await model.appear() }
         .refreshable { await model.load() }
+    }
+
+    private var search: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: MASpacing.sm) {
+            MATextField(title: "Code or name", text: $model.searchText,
+                        placeholder: "e.g. K7PQ2M", icon: "magnifyingglass", isInHeader: true)
+                .submitLabel(.join)
+                .onSubmit { Task { await model.join() } }
+            if let code = model.typedCode {
+                PrimaryButton(model.isJoining ? "Joining…" : "Join \(code)", icon: "arrow.right.circle",
+                              isEnabled: !model.isJoining) {
+                    Task { await model.join() }
+                }
+            }
+            if let error = model.joinError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textError)
+            }
+        }
     }
 
     @ViewBuilder
@@ -140,7 +165,7 @@ struct RoomBrowserView: View {
         } else if model.visibleRooms.isEmpty {
             EmptyStateView(icon: "magnifyingglass",
                            title: "No open rooms",
-                           message: "Ask your host for the 6-character code, or pull down to refresh.")
+                           message: "Ask your host for a code.")
         } else {
             CardGrid {
                 ForEach(model.visibleRooms) { room in

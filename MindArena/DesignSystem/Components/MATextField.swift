@@ -16,6 +16,8 @@ struct MATextField: View {
     var isSecure: Bool = false
     var keyboard: UIKeyboardType = .default
     var textContentType: UITextContentType?
+    // On the white header the field is darker and flat.
+    var isInHeader = false
 
     @State private var revealed = false
     @FocusState private var focused: Bool
@@ -40,7 +42,7 @@ struct MATextField: View {
             }
             .padding(.horizontal, MASpacing.md)
             .frame(height: MASize.input)
-            .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
+            .cardSurface(isInHeader ? Color.ma.bgHighlight : Color.ma.bgSurface, edge: isInHeader ? .clear : Color.ma.edge)
         }
     }
 

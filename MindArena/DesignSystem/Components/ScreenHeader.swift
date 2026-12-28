@@ -12,10 +12,33 @@ struct ScreenHeader<Extra: View>: View {
     var contextLabel: String?
     let title: String
     var subtitle: String?
+    // The same character as on the card that opened the page.
+    var character: CharacterKind?
     // Things that belong in the header, like tabs or a character.
     @ViewBuilder var extra: () -> Extra
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    // Very large text needs the whole width.
+    private var shownCharacter: CharacterKind? { typeSize.isAccessibilitySize ? nil : character }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: MASpacing.md) {
+            HStack(alignment: .center) {
+                titles
+                if let shownCharacter {
+                    Spacer(minLength: MASpacing.sm)
+                    CharacterView(kind: shownCharacter, size: 88)
+                        .padding(.trailing, MASpacing.xs)
+                }
+            }
+            extra()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .headerBlock(character: shownCharacter)
+    }
+
+    private var titles: some View {
         VStack(alignment: .leading, spacing: MASpacing.xs) {
             if let contextLabel {
                 Text(contextLabel)
@@ -31,16 +54,29 @@ struct ScreenHeader<Extra: View>: View {
                     .font(MAFont.body)
                     .foregroundStyle(Color.ma.textMuted)
             }
-            extra()
         }
+        .modifier(AppearsAfterColor())
         .frame(maxWidth: .infinity, alignment: .leading)
-        .headerBlock()
     }
 }
 
 extension ScreenHeader where Extra == EmptyView {
-    init(contextLabel: String? = nil, title: String, subtitle: String? = nil) {
-        self.init(contextLabel: contextLabel, title: title, subtitle: subtitle) { EmptyView() }
+    init(contextLabel: String? = nil, title: String, subtitle: String? = nil, character: CharacterKind? = nil) {
+        self.init(contextLabel: contextLabel, title: title, subtitle: subtitle, character: character) { EmptyView() }
+    }
+}
+
+// The title comes in when the card's colour has left, so it's always easy to read.
+private struct AppearsAfterColor: ViewModifier {
+    @Environment(\.opensFromCard) private var opensFromCard
+    @State private var isVisible = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isVisible || !opensFromCard ? 1 : 0)
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.2).delay(0.3)) { isVisible = true }
+            }
     }
 }
 

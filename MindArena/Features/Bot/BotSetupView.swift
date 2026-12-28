@@ -17,28 +17,12 @@ struct BotSetupView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Bot opponent") {
-            ScreenHeader(contextLabel: "Player · Solo challenge", title: "Meet your AI rival")
-
-            CardView {
-                HStack(spacing: MASpacing.md) {
-                    AtlasView(mood: .neutral)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Outsmart the bot.")
-                            .font(MAFont.section)
-                            .foregroundStyle(Color.ma.textPrimary)
-                        Text("Atlas adapts to every answer you give.")
-                            .font(MAFont.caption)
-                            .foregroundStyle(Color.ma.textMuted)
-                    }
-                    Spacer()
-                }
-            }
-            .accessibilityElement(children: .combine)
+            ScreenHeader(title: "Play Atlas", subtitle: "He adapts to you.", character: .atlas)
 
             VStack(alignment: .leading, spacing: MASpacing.sm) {
-                Text("Challenge category")
-                    .font(MAFont.caption.weight(.medium))
-                    .foregroundStyle(Color.ma.textMuted)
+                Text("Category")
+                    .font(MAFont.section)
+                    .foregroundStyle(Color.ma.textPrimary)
                 // Own label, so a long name isn't cut off when the text is very large.
                 Menu {
                     Picker("Category", selection: $setup.category) {
@@ -64,33 +48,18 @@ struct BotSetupView: View {
             }
 
             VStack(alignment: .leading, spacing: MASpacing.sm) {
-                Text("Starting difficulty")
-                    .font(MAFont.caption.weight(.medium))
-                    .foregroundStyle(Color.ma.textMuted)
+                Text("Difficulty")
+                    .font(MAFont.section)
+                    .foregroundStyle(Color.ma.textPrimary)
                 SegmentedTabs(options: BotStart.allCases, titleFor: \.title, selection: $setup.start)
             }
 
-            CardView(fill: Color.ma.bgSurface) {
-                VStack(alignment: .leading, spacing: MASpacing.xs) {
-                    Text("\(setup.setTitle) · \(categoryName)")
-                        .font(MAFont.rowTitle)
-                        .foregroundStyle(Color.ma.textPrimary)
-                    Text("Practice set · Up to \(setup.questionCount) questions · \(setup.timerSeconds) seconds each")
-                        .font(MAFont.caption)
-                        .foregroundStyle(Color.ma.textMuted)
-                    Text("Starting difficulty: \(setup.start.title). Atlas adjusts as you play.")
-                        .font(MAFont.caption)
-                        .foregroundStyle(Color.ma.textMuted)
-                }
-            }
-            .accessibilityElement(children: .combine)
-
-            InfoNote(text: "Practice XP and accuracy badges are separate from multiplayer rankings.", icon: "info.circle")
+            InfoNote(text: "Up to \(setup.questionCount) questions · \(setup.timerSeconds)s each. Doesn't change your rank.")
 
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Start bot challenge", icon: "play.fill") { matchSetup = setup }
+                PrimaryButton("Play", icon: "play.fill") { matchSetup = setup }
                 NavigationLink(value: BotRoute.history) {
-                    ButtonLabel(title: "View previous bot matches", icon: "clock.arrow.circlepath", style: .secondary)
+                    ButtonLabel(title: "Past games", icon: "clock.arrow.circlepath", style: .secondary)
                 }
                 .buttonStyle(.pressable)
             }

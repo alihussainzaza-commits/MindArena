@@ -43,7 +43,15 @@ enum GameMode: String, Identifiable {
 // and the next event.
 struct PlayerHomeView: View {
     @Environment(SessionStore.self) private var session
+    @ReducedMotion private var reduceMotion
+    @Namespace private var cards
     @State private var path = NavigationPath()
+    // The card that is opening or whose page is open.
+    @State private var openCard: String?
+    // Loading that starts on the tap, before the page is there.
+    @State private var rooms: RoomBrowserViewModel?
+    @State private var tournaments: TournamentListViewModel?
+    @State private var quizzes: Task<[QuizSummary], Never>?
     @State private var nextEvent: Tournament?
     @State private var model = CatalogViewModel()
 
@@ -69,9 +77,10 @@ struct PlayerHomeView: View {
                     section("Practice") {
                         CardRows(items: model.categories) { category, isWide in
                             CharacterCard(title: category.name, line: category.token.shortLine, button: "Play",
-                                          kind: CharacterKind(category: category.token), isWide: isWide, isOpen: false) {
-                                path.append(HomeRoute.category(category))
+                                          kind: CharacterKind(category: category.token), isWide: isWide, isOpen: openCard == category.id) {
+                                open(category.id, .category(category))
                             }
+                            .matchedTransitionSource(id: category.id, in: cards)
                         }
                     }
 
@@ -90,6 +99,10 @@ struct PlayerHomeView: View {
             .maScreenBackground()
             .screenTitle("Play", darkHeader: true)
             .navigationDestination(for: HomeRoute.self) { destination(for: $0) }
+            // Back on this page, also after a swipe. A cancelled swipe doesn't change the path.
+            .onChange(of: path.isEmpty) { _, isHome in
+                if isHome { openCard = nil }
+            }
             .roomDestinations()
             .tournamentDestinations()
             .botDestinations()
@@ -103,8 +116,41 @@ struct PlayerHomeView: View {
 
     private func modeCard(_ mode: GameMode, isMain: Bool = false, isWide: Bool = false) -> some View {
         CharacterCard(title: mode.title, button: mode == .tournaments ? "View" : "Play", kind: mode.kind,
-                      isWide: isWide, isMain: isMain, isOpen: false) {
-            path.append(HomeRoute.mode(mode))
+                      isWide: isWide, isMain: isMain, isOpen: openCard == mode.id) {
+            open(mode.id, .mode(mode))
+        }
+        .matchedTransitionSource(id: mode.id, in: cards)
+    }
+
+    // The colour grows for a moment and then the page zooms out of the card.
+    private func open(_ card: String, _ route: HomeRoute) {
+        // A second tap does nothing while the first one is opening.
+        guard openCard == nil, path.isEmpty else { return }
+        openCard = card
+        startLoading(route)
+        guard !reduceMotion else {
+            path.append(route)
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(0.22))
+            guard openCard == card, path.isEmpty else { return }
+            path.append(route)
+        }
+    }
+
+    private func startLoading(_ route: HomeRoute) {
+        switch route {
+        case .mode(.multiplayer):
+            rooms = RoomBrowserViewModel()
+            rooms?.loadEarly()
+        case .mode(.tournaments):
+            tournaments = TournamentListViewModel()
+            tournaments?.loadEarly()
+        case .category(let category):
+            quizzes = Task { await model.quizzes(for: category.token) }
+        default:
+            break
         }
     }
 
@@ -145,13 +191,17 @@ struct PlayerHomeView: View {
     private func destination(for route: HomeRoute) -> some View {
         switch route {
         case .mode(let mode):
-            switch mode {
-            case .multiplayer: RoomBrowserView()
-            case .atlas: BotSetupView()
-            case .tournaments: TournamentListingView()
+            Group {
+                switch mode {
+                case .multiplayer: RoomBrowserView(model: rooms)
+                case .atlas: BotSetupView()
+                case .tournaments: TournamentListingView(model: tournaments)
+                }
             }
+            .opensFromCard(id: mode.id, in: cards)
         case .category(let category):
-            CategoryQuizzesView(category: category)
+            CategoryQuizzesView(category: category, early: quizzes)
+                .opensFromCard(id: category.id, in: cards)
         case .levelsInfo:
             LevelsInfoView()
         case .miniGame(let kind, let difficulty):

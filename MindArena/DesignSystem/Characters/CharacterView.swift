@@ -78,7 +78,7 @@ extension CharacterKind {
 
     // A small bounce when the player comes back to the card.
     static let landing: [MotionStep<CharacterPose>] = [
-        .init(.init(jump: 10, squash: 1.06), 0.14), .init(.init(squash: 0.88), 0.12), .init(.init(), 0.25)
+        .init(.init(), 0.35), .init(.init(jump: 10, squash: 1.06), 0.14), .init(.init(squash: 0.88), 0.12), .init(.init(), 0.25)
     ]
 }
 

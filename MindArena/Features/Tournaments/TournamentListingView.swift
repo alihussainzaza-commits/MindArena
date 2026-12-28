@@ -46,6 +46,23 @@ final class TournamentListViewModel {
         }
     }
 
+    // Play home calls this when its card is tapped, so the page doesn't wait for the animation.
+    private var early: Task<Void, Never>?
+
+    func loadEarly() {
+        early = Task { await load() }
+    }
+
+    // Uses what was already started, otherwise loads again.
+    func appear() async {
+        if let early {
+            self.early = nil
+            await early.value
+        } else {
+            await load()
+        }
+    }
+
     func load() async {
         isLoading = true
         tournaments = await service.tournaments()
@@ -54,12 +71,16 @@ final class TournamentListViewModel {
 }
 
 struct TournamentListingView: View {
-    @State private var model = TournamentListViewModel()
+    @State private var model: TournamentListViewModel
+
+    init(model: TournamentListViewModel? = nil) {
+        _model = State(initialValue: model ?? TournamentListViewModel())
+    }
 
     var body: some View {
         @Bindable var model = model
         RoomScreen(navigationTitle: "Tournaments", isWide: true) {
-            ScreenHeader(contextLabel: "Player · Tournaments", title: "Play for the title")
+            ScreenHeader(title: "Tournaments", character: .trophy)
 
             SegmentedTabs(options: TournamentTab.allCases, titleFor: \.title, selection: $model.tab)
 
@@ -93,7 +114,7 @@ struct TournamentListingView: View {
 
             InfoNote(text: "All event times are shown in your local timezone.", icon: "clock")
         }
-        .task { await model.load() }
+        .task { await model.appear() }
         .refreshable { await model.load() }
     }
 

@@ -25,8 +25,28 @@ struct CornerCircle: Shape {
 }
 
 // The card of a game mode or a category. All of them use this one.
-// When it opens, the corner colour grows over it while the character does its move.
 struct CharacterCard: View {
+    let title: String
+    var line: String?
+    let button: String
+    let kind: CharacterKind
+    var isWide = false
+    var isMain = false
+    let isOpen: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            CharacterCardFace(title: title, line: line, button: button, kind: kind,
+                              isWide: isWide, isMain: isMain, isOpen: isOpen)
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+// The look of the card, also for normal links. When it opens, the corner colour
+// grows over it while the character does its move.
+struct CharacterCardFace: View {
     let title: String
     var line: String?
     let button: String
@@ -35,8 +55,7 @@ struct CharacterCard: View {
     var isWide = false
     var isMain = false
     // Set by the page: true while this card is opening or its page is open.
-    let isOpen: Bool
-    let action: () -> Void
+    var isOpen = false
 
     @ReducedMotion private var reduceMotion
     @State private var pose = CharacterPose()
@@ -49,29 +68,27 @@ struct CharacterCard: View {
     private var radius: CGFloat { isMain ? 160 : isWide ? 116 : 92 }
 
     var body: some View {
-        Button(action: action) {
-            texts(title: Color.ma.textPrimary, line: Color.ma.textMuted)
-                .background { CornerCircle(radius: radius, growth: growth).fill(kind.color) }
-                // The same text in dark, only where the colour is, so it can always be read.
-                .overlay {
-                    texts(title: kind.textColor, line: kind.textColor)
-                        .mask { CornerCircle(radius: radius, growth: growth) }
-                        .accessibilityHidden(true)
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    CharacterView(kind: kind, size: characterSize, pose: pose)
-                        .padding(.trailing, isMain ? MASpacing.lg : MASpacing.md)
-                        .padding(.bottom, isMain ? 0 : MASpacing.md)
-                }
-                .cardSurface(radius: MARadius.lg)
-        }
-        .buttonStyle(.pressable)
+        texts(title: Color.ma.textPrimary, line: Color.ma.textMuted)
+            .background { CornerCircle(radius: radius, growth: growth).fill(kind.color) }
+            // The same text in dark, only where the colour is, so it can always be read.
+            .overlay {
+                texts(title: kind.textColor, line: kind.textColor)
+                    .mask { CornerCircle(radius: radius, growth: growth) }
+                    .accessibilityHidden(true)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                CharacterView(kind: kind, size: characterSize, pose: pose)
+                    .padding(.trailing, isMain ? MASpacing.lg : MASpacing.md)
+                    .padding(.bottom, isMain ? 0 : MASpacing.md)
+            }
+            .cardSurface(radius: MARadius.lg)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([title, line].compactMap(\.self).joined(separator: ". "))
         .accessibilityAddTraits(.isButton)
         .onChange(of: isOpen) { _, isOpen in
             guard !reduceMotion else { return }
-            withAnimation(isOpen ? .easeIn(duration: 0.25) : .spring(duration: 0.45, bounce: 0.15)) {
+            // Coming back, it waits until the page has zoomed into the card.
+            withAnimation(isOpen ? .easeIn(duration: 0.25) : .spring(duration: 0.45, bounce: 0.15).delay(0.25)) {
                 growth = isOpen ? 1 : 0
             }
             moves = isOpen ? kind.move : CharacterKind.landing
@@ -113,6 +130,31 @@ struct CharacterCard: View {
 extension CharacterKind {
     // Text on the character's colour. The players' colour is soft, so it keeps the normal text.
     var textColor: Color { self == .players ? Color.ma.textPrimary : Color.ma.textOnPrimary }
+}
+
+extension View {
+    // For the page behind a card: it zooms out of the card, and back into it.
+    func opensFromCard(id: String, in namespace: Namespace.ID) -> some View {
+        modifier(CardPageTransition(id: id, namespace: namespace))
+    }
+}
+
+private struct CardPageTransition: ViewModifier {
+    let id: String
+    let namespace: Namespace.ID
+    @ReducedMotion private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if !reduceMotion {
+            content
+                .environment(\.opensFromCard, true)
+                .navigationTransition(.zoom(sourceID: id, in: namespace))
+        } else if #available(iOS 27.0, *) {
+            content.navigationTransition(.crossFade)
+        } else {
+            content
+        }
+    }
 }
 
 // Two cards next to each other. The last one is wide when it's alone.
