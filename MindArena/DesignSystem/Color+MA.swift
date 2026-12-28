@@ -16,12 +16,12 @@ extension Color {
 // All the named colours for the app. Every colour has a light and a dark value
 // so the app works in both appearances.
 struct MAPalette {
-    // Backgrounds
-    let bgBase      = Color(light: 0xFFF6E6, dark: 0x0C1F1D)
-    let bgSurface   = Color(light: 0xFFFFFF, dark: 0x15332F)
-    let bgHighlight = Color(light: 0xF3EAD8, dark: 0x1E4540)
-    let bgSelected  = Color(light: 0xE3EFEA, dark: 0x24504A)
-    let bgDisabled  = Color(light: 0xECE6DA, dark: 0x1A3632)
+    // Backgrounds, from the one the user picked in the settings
+    let bgBase      = Color(themed: \.base)
+    let bgSurface   = Color(themed: \.surface)
+    let bgHighlight = Color(themed: \.highlight)
+    let bgSelected  = Color(themed: \.selected)
+    let bgDisabled  = Color(themed: \.disabled)
 
     // Brand
     let primary   = Color(light: 0xE8552A, dark: 0xFF6A3D)
@@ -40,8 +40,8 @@ struct MAPalette {
     let highlight     = Color(light: 0x4F6E00, dark: 0xD9F45B)
 
     // Borders
-    let borderInk  = Color(light: 0xD6CDBB, dark: 0x2E5E57)
-    let borderSoft = Color(light: 0xE6DED0, dark: 0x24504A)
+    let borderInk  = Color(themed: \.border)
+    let borderSoft = Color(themed: \.softBorder)
 
     // Right / wrong answer feedback
     let correct = Color(light: 0x1E8E4A, dark: 0x4ADE80)
@@ -56,6 +56,15 @@ struct MAPalette {
 }
 
 extension Color {
+    // A shade of the chosen background, for light or dark mode.
+    init(themed shade: KeyPath<AppBackground.Shades, UInt>) {
+        self.init(uiColor: UIColor { traits in
+            let background = traits.appBackground
+            let shades = traits.userInterfaceStyle == .dark ? background.dark : background.light
+            return UIColor(rgb: shades[keyPath: shade])
+        })
+    }
+
     // Picks the dark value in dark mode and the light value otherwise.
     init(light: UInt, dark: UInt) {
         self.init(uiColor: UIColor { traits in

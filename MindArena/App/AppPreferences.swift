@@ -13,6 +13,9 @@ enum AppPreferences {
     static let soundOn = "pref.soundOn"
     static let textSize = "pref.textSize"
     static let ageRange = "pref.ageRange"
+    // These two stay on the phone.
+    static let appearance = "pref.appearance"
+    static let background = "pref.background"
 
     // Signing in brings the user's own settings to this phone.
     static func save(_ prefs: UserPrefs, to defaults: UserDefaults = .standard) {
@@ -38,15 +41,19 @@ extension TextSizePref {
     }
 }
 
-// Applies the text size and reduced motion settings to the whole app.
+// Applies the background, text size and reduced motion settings to the whole app.
 struct AppPreferencesModifier: ViewModifier {
     @Environment(\.dynamicTypeSize) private var systemSize
     @AppStorage(AppPreferences.textSize) private var textSizeRaw = TextSizePref.medium.rawValue
+    @AppStorage(AppPreferences.appearance) private var appearance = AppAppearance.system.rawValue
+    @AppStorage(AppPreferences.background) private var background = 0
     @ReducedMotion private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .dynamicTypeSize((TextSizePref(rawValue: textSizeRaw) ?? .medium).applied(to: systemSize))
+            .environment(\.appBackground, background)
+            .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
             .transaction { transaction in
                 if reduceMotion { transaction.animation = nil }
             }
