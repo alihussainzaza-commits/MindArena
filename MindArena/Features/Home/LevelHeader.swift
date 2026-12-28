@@ -12,6 +12,9 @@ struct LevelHeader: View {
     let user: AppUser
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    // The xp the header shows. After a game it moves to the new number when the page is back.
+    @State private var shownXP: Int?
+
     private var isTopLevel: Bool { user.level >= LevelReward.allCases.count }
 
     var body: some View {
@@ -34,10 +37,14 @@ struct LevelHeader: View {
                 }
             }
 
-            XPBar(value: LevelSystem.progressInLevel(fromTotalXP: user.totalXP))
+            XPBar(value: LevelSystem.progressInLevel(fromTotalXP: shownXP ?? user.totalXP))
 
             AdaptiveStack {
-                Text("\(user.totalXP.formatted()) XP")
+                HStack(spacing: 4) {
+                    CountingText(value: Double(shownXP ?? user.totalXP))
+                    Text("XP")
+                }
+                .accessibilityElement(children: .combine)
                 Spacer()
                 if !isTopLevel {
                     Text("\(LevelSystem.xpToNextLevel(fromTotalXP: user.totalXP).formatted()) XP to Level \(user.level + 1)")
@@ -69,6 +76,16 @@ struct LevelHeader: View {
         }
         .foregroundStyle(Color.ma.textOnHeader)
         .levelHeaderBlock()
+        .onAppear { showXP() }
+        .onChange(of: user.totalXP) { showXP() }
+    }
+
+    private func showXP() {
+        guard shownXP != nil else {
+            shownXP = user.totalXP
+            return
+        }
+        withAnimation(.easeOut(duration: 0.9).delay(0.4)) { shownXP = user.totalXP }
     }
 }
 
@@ -85,7 +102,6 @@ private struct XPBar: View {
                 }
         }
         .frame(height: 14)
-        .motion(.spring(duration: 0.8), value: value)
         .accessibilityElement()
         .accessibilityLabel("Level progress")
         .accessibilityValue("\(Int(value * 100)) percent")

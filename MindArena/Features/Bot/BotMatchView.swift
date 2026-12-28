@@ -83,7 +83,7 @@ struct BotMatchView: View {
     }
 
     private var matchContent: some View {
-        RoomScreen(navigationTitle: "Atlas") {
+        RoomScreen(navigationTitle: "Atlas", spacing: MASpacing.lg) {
             VersusHeader(playerName: playerName, playerColor: session.currentUser?.avatarTint ?? Color.ma.primary, model: model)
                 .id(AnswerMoments.topID)
 
@@ -163,17 +163,17 @@ private struct VersusHeader: View {
     let model: BotMatchViewModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MASpacing.lg) {
+        VStack(alignment: .leading, spacing: MASpacing.md) {
             Text("\(playerName) vs. Atlas")
                 .font(MAFont.pageTitle)
                 .foregroundStyle(Color.ma.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: MASpacing.md) {
                 side(score: model.playerScore, name: "You", alignment: .leading) {
-                    PlayerBlob(color: playerColor, size: 54, height: 50, isOpen: true)
+                    PlayerBlob(color: playerColor, size: 50, height: 44, isOpen: true)
                 }
                 side(score: model.atlasScore, name: "Atlas", alignment: .trailing) {
-                    AtlasView(mood: model.mood, size: 66)
+                    AtlasView(mood: model.mood, size: 58)
                 }
             }
             .overlay {
@@ -202,7 +202,7 @@ private struct VersusHeader: View {
         }
         .padding(.horizontal, MASpacing.md)
         .padding(.top, MASpacing.md)
-        .frame(maxWidth: .infinity, minHeight: 138, alignment: Alignment(horizontal: alignment, vertical: .top))
+        .frame(maxWidth: .infinity, minHeight: 116, alignment: Alignment(horizontal: alignment, vertical: .top))
         .background(Color.ma.bgHighlight, in: RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
         .accessibilityElement(children: .combine)
     }

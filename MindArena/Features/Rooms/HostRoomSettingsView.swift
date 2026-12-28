@@ -46,7 +46,7 @@ final class HostRoomSettingsViewModel {
         do {
             return try await service.createRoom(settings, hostName: hostName)
         } catch {
-            errorMessage = "We couldn't create the room. Please try again."
+            errorMessage = "Couldn't create the room. Try again."
             return nil
         }
     }
@@ -105,7 +105,7 @@ struct HostRoomSettingsView: View {
                     }
                     .pickerStyle(.segmented)
                 } else {
-                    note("Private. Friends join with the room code, and you play too.")
+                    note("Friends join with the code.")
                     if playerLimits.last != 8 { lockedNote(.puzzleBreaker) }
                 }
             }
@@ -135,7 +135,7 @@ struct HostRoomSettingsView: View {
         .scrollContentBackground(.hidden)
         // Always in reach, without scrolling to the end of the form.
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(model.isCreating ? "Creating…" : "Create room & open lobby",
+            PrimaryButton(model.isCreating ? "Creating…" : "Create room",
                           icon: "plus.circle",
                           isEnabled: model.settings.isValid && !model.isCreating) {
                 Task {

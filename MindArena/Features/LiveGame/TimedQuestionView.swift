@@ -73,7 +73,7 @@ struct TimedQuestionView<FinishButton: View>: View {
     }
 
     private var questionContent: some View {
-        RoomScreen(navigationTitle: model.room.name) {
+        RoomScreen(navigationTitle: model.room.name, spacing: MASpacing.lg) {
             QuestionHeader(index: min(model.index, max(model.questions.count, 1) - 1), count: max(model.questions.count, 1),
                            score: model.score, secondsLeft: model.hasTimer ? model.timeLeft : nil,
                            totalSeconds: model.timerSeconds, isStopped: model.isFrozen || model.phase != .choosing)
@@ -193,7 +193,7 @@ struct AnswerOptionButton: View {
                         Spacer(minLength: 0)
                         words
                     }
-                    .frame(maxWidth: .infinity, minHeight: 92, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, minHeight: 74, maxHeight: .infinity, alignment: .topLeading)
                 } else {
                     HStack(spacing: MASpacing.md) {
                         letterBox

@@ -36,14 +36,18 @@ struct QuestionPickerSection: View {
     }
 
     var body: some View {
-        Section("Questions") {
-            if !quizzes.isEmpty {
-                Picker("Questions", selection: source) {
-                    Text("Random mix").tag(false)
-                    Text("A quiz").tag(true)
-                }
-                .pickerStyle(.segmented)
+        if !quizzes.isEmpty {
+            Section("Questions") {
+                OptionCards(options: [
+                    .init(title: "Random mix", character: .dice, isSelected: !usesQuiz) { source.wrappedValue = false },
+                    .init(title: "A quiz", character: .book, isSelected: usesQuiz) { source.wrappedValue = true }
+                ])
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
+        }
+        Section(quizzes.isEmpty ? "Questions" : "") {
             Picker("Category", selection: pickedCategory) {
                 ForEach(categories) { Text($0.name).tag($0.token) }
             }
@@ -55,12 +59,12 @@ struct QuestionPickerSection: View {
                     note("\(quiz.questionCount) questions · \(quiz.difficulty.title) · by \(quiz.creatorName)")
                 }
             } else {
-                Picker("Number of questions", selection: Binding(
+                Picker("Questions", selection: Binding(
                     get: { count }, set: { quiz = .randomMix(category, count: $0) }
                 )) {
                     ForEach(QuizSummary.poolCounts, id: \.self) { Text("\($0)").tag($0) }
                 }
-                note("Different questions every game, from the category's pool.")
+                note("New questions every game.")
             }
         }
         .listRowBackground(Color.ma.bgSurface)
@@ -81,17 +85,18 @@ struct HostRoleSection: View {
 
     var body: some View {
         Section("Your role") {
-            Picker("Your role", selection: $hostPlays) {
-                Text("Play").tag(true)
-                Text("Monitor").tag(false)
-            }
-            .pickerStyle(.segmented)
-            Text(hostPlays ? "You answer like everyone else and earn XP. You don't see the right answers."
-                           : "You don't play. You see who has answered, and you can pause, skip and remove players.")
+            OptionCards(options: [
+                .init(title: "Play", character: .players, isSelected: hostPlays) { hostPlays = true },
+                .init(title: "Monitor", isSelected: !hostPlays) { hostPlays = false }
+            ])
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            Text(hostPlays ? "You play and earn XP."
+                           : "You run the game and see the answers.")
                 .font(MAFont.caption)
                 .foregroundStyle(Color.ma.textMuted)
         }
-        .listRowBackground(Color.ma.bgSurface)
+        .listRowBackground(Color.clear)
         .onAppear { hostPlays = lastChoice }
         .onChange(of: hostPlays) { _, plays in lastChoice = plays }
     }

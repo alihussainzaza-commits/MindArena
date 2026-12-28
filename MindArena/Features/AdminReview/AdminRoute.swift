@@ -82,6 +82,6 @@ struct AdminTabs: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .tint(Color.ma.primary)
+        .tint(Color.ma.textAccent)
     }
 }

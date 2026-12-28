@@ -14,6 +14,8 @@ struct AtlasActor: View {
     var actID = 0
     var size: CGFloat = 110
     var isAlive = true
+    // Off where the words are already next to him.
+    var showsBubble = true
     var onFinish: () -> Void = {}
 
     @ReducedMotion private var reduceMotion
@@ -70,7 +72,7 @@ struct AtlasActor: View {
 
     // The bubble is gone after about 2 seconds.
     private func say() async {
-        guard let words = act?.bubble else {
+        guard showsBubble, let words = act?.bubble else {
             bubble = nil
             return
         }

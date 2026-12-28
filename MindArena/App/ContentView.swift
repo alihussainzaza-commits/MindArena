@@ -101,7 +101,7 @@ struct PlayerTabs: View {
         }
         // Turns into a sidebar on iPad.
         .tabViewStyle(.sidebarAdaptable)
-        .tint(Color.ma.primary)
+        .tint(Color.ma.textAccent)
     }
 }
 

@@ -14,7 +14,7 @@ struct TournamentPlayView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            RoomScreen(navigationTitle: model.tournament.name) {
+            RoomScreen(navigationTitle: model.tournament.name, spacing: MASpacing.lg) {
                 if let question = model.question, let play = model.play {
                     header(play)
                     QuestionCard(question: question)

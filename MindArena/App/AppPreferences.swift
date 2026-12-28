@@ -72,6 +72,8 @@ struct AppPreferencesModifier: ViewModifier {
         content
             .dynamicTypeSize((TextSizePref(rawValue: textSizeRaw) ?? .medium).applied(to: systemSize))
             .fontDesign(.rounded)
+            // Bar buttons and menus. Plain orange is too light to read on white.
+            .tint(Color.ma.textAccent)
             .environment(\.appBackground, allowedBackground)
             .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
             .transaction { transaction in

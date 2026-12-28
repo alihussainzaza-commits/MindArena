@@ -110,15 +110,16 @@ struct QuizPracticeResultView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: MASpacing.lg) {
-            ScreenHeader(contextLabel: "\(result.quiz.title) · \(result.difficulty.title)",
-                         title: result.isPerfect ? "Perfect round!" : "Quiz complete",
-                         subtitle: "You got \(result.correct) of \(result.total) right.")
+            ScreenHeader(title: result.isPerfect ? "Perfect!" : "Well done!", subtitle: "\(result.correct) of \(result.total) right") {
+                AtlasActor(act: result.isPerfect ? .win : .happyLook, actID: 1, size: 120, showsBubble: false)
+                    .frame(maxWidth: .infinity)
+            }
             LevelUpCard()
             HStack(spacing: MASpacing.md) {
-                MetricTile(value: result.points.formatted(), label: "Points", icon: "star")
-                MetricTile(value: "+\(result.xp)", label: "Practice XP", icon: "bolt")
+                MetricTile(count: result.points, label: "Points", icon: "star")
+                MetricTile(count: result.xp, sign: "+", label: "XP", icon: "bolt")
             }
-            InfoNote(text: "Practice XP doesn't change your multiplayer rank.")
+            InfoNote(text: "Rank unchanged")
             PrimaryButton("Play again", icon: "arrow.clockwise", action: onPlayAgain)
             SecondaryButton("Done", action: onDone)
         }

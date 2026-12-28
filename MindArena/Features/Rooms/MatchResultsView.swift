@@ -118,7 +118,7 @@ struct LiveMatchView: View {
     var body: some View {
         TimedQuestionView(room: room, link: link, onLeave: { dismiss() }) {
             NavigationLink(value: MatchRoute.results) {
-                ButtonLabel(title: "Continue to match summary", icon: "flag.checkered")
+                ButtonLabel(title: "Results", icon: "flag.checkered")
             }
             .buttonStyle(.pressable)
         }
@@ -130,55 +130,29 @@ struct LiveMatchView: View {
 struct MatchResultsView: View {
     let model: MatchResultsViewModel
     let onPlayAgain: () -> Void
+    @Environment(SessionStore.self) private var session: SessionStore?
+
+    private var myColor: Color { session?.currentUser?.avatarTint ?? Color.ma.primary }
 
     var body: some View {
         RoomScreen(navigationTitle: "Results", isWide: true) {
-            ScreenHeader(contextLabel: "Player · \(model.room.quizTitle) results",
-                         title: "Your match results")
-
-            LevelUpCard()
-
             if let result = model.result {
-                AdaptiveStack {
-                    MetricTile(value: result.points.formatted(), label: "Points", icon: "star")
-                    MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct", icon: "checkmark")
-                    MetricTile(value: "+\(result.xpEarned)", label: "XP earned", icon: "bolt")
-                }
+                ResultsHeader(title: "Results", subtitle: result.quizTitle, standings: result.standings, myColor: myColor)
 
-                if let badge = result.badgeTitle {
-                    CardView(fill: Color.ma.bgSelected) {
-                        HStack(alignment: .top, spacing: MASpacing.md) {
-                            Image(systemName: "medal.fill")
-                                .font(.title2)
-                                .foregroundStyle(Color.ma.highlight)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: MASpacing.xs) {
-                                Text("Achievement unlocked: \(badge)")
-                                    .font(MAFont.rowTitle)
-                                    .foregroundStyle(Color.ma.textPrimary)
-                                if let detail = result.badgeDetail {
-                                    Text(detail)
-                                        .font(MAFont.caption)
-                                        .foregroundStyle(Color.ma.textMuted)
-                                }
-                            }
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
+                LevelUpCard()
+
+                if let badge = result.badgeTitle { NewBadgeCard(title: badge, detail: result.badgeDetail) }
+
+                AdaptiveStack {
+                    MetricTile(count: result.points, label: "Points", icon: "star")
+                    MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct", icon: "checkmark")
+                    MetricTile(count: result.xpEarned, sign: "+", label: "XP", icon: "bolt")
                 }
 
                 SideBySide {
-                    VStack(alignment: .leading, spacing: MASpacing.md) {
-                        RoomSectionHeader(title: "Final standings")
-                        VStack(spacing: MASpacing.sm) {
-                            ForEach(result.standings) { standing in
-                                StandingRow(standing: standing)
-                            }
-                        }
-                    }
+                    OtherPlaces(standings: result.standings)
+                    note(result)
                 } trailing: {
-                    InfoNote(text: result.strengthTip, icon: "lightbulb")
-
                     VStack(spacing: MASpacing.sm) {
                         // A live room is over after one match, so there's nothing to go back to.
                         PrimaryButton(model.isLive ? "Done" : "Play again",
@@ -190,11 +164,49 @@ struct MatchResultsView: View {
                     }
                 }
             } else {
-                ProgressView("Loading results…")
+                ProgressView("Loading…")
                     .frame(maxWidth: .infinity)
             }
         }
         .navigationBarBackButtonHidden()
+    }
+
+    // Only one Atlas moves, so he stands still here when a new level or badge is celebrated above.
+    private func note(_ result: MatchResult) -> some View {
+        let hasWon = result.standings.first?.isCurrentUser ?? false
+        let isCelebrating = session?.newLevel != nil || result.badgeTitle != nil
+        return AtlasNote(act: isCelebrating ? nil : hasWon ? .win : .loss,
+                         title: hasWon ? "You won!" : "So close!", text: result.strengthTip)
+    }
+}
+
+// A badge the player just got.
+struct NewBadgeCard: View {
+    let title: String
+    let detail: String?
+    @Environment(SessionStore.self) private var session: SessionStore?
+
+    var body: some View {
+        CardView {
+            HStack(spacing: MASpacing.md) {
+                VStack(alignment: .leading, spacing: MASpacing.xs) {
+                    Label("New badge", systemImage: "medal.fill")
+                        .font(MAFont.caption.weight(.bold))
+                        .foregroundStyle(Color.ma.textLink)
+                    Text(title)
+                        .font(MAFont.section)
+                        .foregroundStyle(Color.ma.textPrimary)
+                    if let detail {
+                        Text(detail)
+                            .font(MAFont.caption)
+                            .foregroundStyle(Color.ma.textMuted)
+                    }
+                }
+                Spacer(minLength: 0)
+                AtlasActor(act: session?.newLevel == nil ? .celebrate : nil, actID: 1, size: 84, showsBubble: false)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -217,7 +229,7 @@ struct StandingRow: View {
                 .font(MAFont.rowTitle)
                 .foregroundStyle(Color.ma.textPrimary)
             Spacer()
-            Text("\(standing.points.formatted()) pts")
+            Text("\(standing.points.formatted()) points")
                 .font(MAFont.caption.weight(.semibold).monospacedDigit())
                 .foregroundStyle(Color.ma.textMuted)
         }
@@ -239,9 +251,7 @@ struct AnswerReviewView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Answer review") {
-            ScreenHeader(contextLabel: "Player · Answer review",
-                         title: "Learn from every round",
-                         subtitle: "\(model.room.quizTitle) · Review the correct answers and explanations.")
+            ScreenHeader(title: "Your answers", subtitle: model.room.quizTitle)
 
             VStack(spacing: MASpacing.md) {
                 ForEach(model.review) { item in
@@ -249,18 +259,11 @@ struct AnswerReviewView: View {
                 }
             }
 
-            InfoNote(text: "Review is for learning. It does not change your saved result.")
-
-            TextLink("Back to results") { dismiss() }
+            TextLink("Back") { dismiss() }
                 .frame(maxWidth: .infinity, minHeight: MASize.hitTarget)
         }
-        .confirmationDialog("What's wrong with this question?", isPresented: Binding(
-            get: { reporting != nil },
-            set: { if !$0 { reporting = nil } }
-        ), titleVisibility: .visible, presenting: reporting) { item in
-            ForEach(QuestionReport.Reason.allCases) { reason in
-                Button(reason.rawValue) { Task { await send(reason, about: item) } }
-            }
+        .sheet(item: $reporting) { item in
+            ReportSheet { reason in Task { await send(reason, about: item) } }
         }
         .alert(message ?? "", isPresented: Binding(
             get: { message != nil },
@@ -277,57 +280,103 @@ struct AnswerReviewView: View {
                                     reporterName: session?.currentUser?.displayName ?? "Player", date: .now)
         do {
             try await FirestoreReviewService().report(report)
-            message = "Thanks! An admin will check this question."
+            message = "Thanks! We'll check it."
         } catch {
-            message = "The report couldn't be sent. Check your connection and try again."
+            message = "Couldn't send it. Check your connection."
         }
     }
 }
 
-// One reviewed question: your answer and the correct one, each with an icon and text.
+// Atlas listens while the player says what's wrong with a question.
+private struct ReportSheet: View {
+    let onPick: (QuestionReport.Reason) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: MASpacing.md) {
+                AtlasActor(act: .listen, actID: 1, size: 100)
+                Text("What's wrong?")
+                    .font(MAFont.pageTitle)
+                    .foregroundStyle(Color.ma.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(QuestionReport.Reason.allCases) { reason in
+                    SecondaryButton(reason.rawValue) {
+                        dismiss()
+                        onPick(reason)
+                    }
+                }
+                TextLink("Cancel") { dismiss() }
+            }
+            .padding(MASpacing.page)
+            .maReadableWidth()
+        }
+        .maScreenBackground()
+        .presentationDetents([.height(520), .large])
+        .presentationCornerRadius(30)
+    }
+}
+
+// One reviewed question. The coloured top says how it went, with an icon and words.
 private struct ReviewCard: View {
     let item: AnswerReviewItem
     let onReport: () -> Void
 
     var body: some View {
-        CardView(fill: Color.ma.bgSurface) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Question \(item.number)")
+                Spacer()
+                Label(statusText, systemImage: statusIcon)
+            }
+            .font(MAFont.rowTitle)
+            .foregroundStyle(statusColor)
+            .padding(.horizontal, MASpacing.lg)
+            .padding(.vertical, MASpacing.md)
+            .background(statusTint)
+
             VStack(alignment: .leading, spacing: MASpacing.sm) {
-                HStack {
-                    Text("Question \(item.number)")
-                        .font(MAFont.contextLabel)
-                        .textCase(.uppercase)
-                        .foregroundStyle(Color.ma.textMuted)
-                    Spacer()
-                    Label(statusText, systemImage: statusIcon)
-                        .font(MAFont.caption.weight(.semibold))
-                        .foregroundStyle(item.isCorrect ? Color.ma.textCorrect : Color.ma.textError)
-                }
                 Text(item.question)
-                    .font(MAFont.rowTitle)
+                    .font(MAFont.section)
                     .foregroundStyle(Color.ma.textPrimary)
                 if let chosen = item.chosenIndex, !item.isCorrect {
                     Text("Your answer: \(item.options[chosen])")
-                        .font(MAFont.caption)
-                        .foregroundStyle(Color.ma.textMuted)
+                        .font(MAFont.body)
+                        .foregroundStyle(Color.ma.textPrimary)
                 }
                 Text("Correct answer: \(item.options[item.correctIndex])")
-                    .font(MAFont.caption.weight(.semibold))
-                    .foregroundStyle(Color.ma.textPrimary)
+                    .font(MAFont.rowTitle)
+                    .foregroundStyle(Color.ma.textCorrect)
                 Text(item.explanation)
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
-                Button("Report a problem", systemImage: "flag", action: onReport)
-                    .font(MAFont.caption.weight(.semibold))
+                Button("Report", systemImage: "flag", action: onReport)
+                    .font(MAFont.rowTitle)
                     .foregroundStyle(Color.ma.textLink)
                     .frame(minHeight: MASize.hitTarget)
             }
+            .padding(.horizontal, MASpacing.lg)
+            .padding(.top, MASpacing.md)
+            .padding(.bottom, MASpacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .cardSurface()
         .accessibilityElement(children: .contain)
     }
 
+    private var statusColor: Color {
+        if item.chosenIndex == nil { return Color.ma.textWarning }
+        return item.isCorrect ? Color.ma.textCorrect : Color.ma.textError
+    }
+
+    private var statusTint: Color {
+        if item.chosenIndex == nil { return Color.ma.warningTint }
+        return item.isCorrect ? Color.ma.correctTint : Color.ma.wrongTint
+    }
+
     private var statusText: String {
-        if item.chosenIndex == nil { return "Time ran out" }
-        return item.isCorrect ? "Correct" : "Incorrect"
+        if item.chosenIndex == nil { return "Time's up" }
+        return item.isCorrect ? "Correct" : "Wrong"
     }
 
     private var statusIcon: String {

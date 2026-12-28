@@ -16,19 +16,20 @@ struct BotResultsView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Results") {
-            ScreenHeader(contextLabel: "Player · Practice complete",
-                         title: result.playerWon ? "You beat Atlas." : "Atlas wins this one.",
-                         subtitle: "Practice makes progress")
+            ScreenHeader(title: result.playerWon ? "You won!" : "So close!") {
+                AtlasActor(act: result.playerWon ? .win : .loss, actID: 1, size: 130, showsBubble: false)
+                    .frame(maxWidth: .infinity)
+            }
 
             LevelUpCard()
 
             AdaptiveStack {
-                MetricTile(value: result.playerScore.formatted(), label: "Your points", icon: "person")
-                MetricTile(value: result.atlasScore.formatted(), label: "Atlas points", icon: "cpu")
+                MetricTile(count: result.playerScore, label: "You", icon: "person")
+                MetricTile(count: result.atlasScore, label: "Atlas", icon: "cpu")
             }
             AdaptiveStack {
                 MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct · \(result.accuracy)%", icon: "checkmark")
-                MetricTile(value: "+\(result.xpEarned)", label: "Practice XP", icon: "bolt")
+                MetricTile(count: result.xpEarned, sign: "+", label: "XP", icon: "bolt")
             }
 
             CardView(fill: Color.ma.bgSelected) {
@@ -36,7 +37,7 @@ struct BotResultsView: View {
                     Label(saveTitle, systemImage: saveIcon)
                         .font(MAFont.rowTitle)
                         .foregroundStyle(saveState == .failed ? Color.ma.textError : Color.ma.textCorrect)
-                    Text(saveState == .failed ? "Check your connection, then try again." : "Multiplayer rank unchanged.")
+                    Text(saveState == .failed ? "Check your connection." : "Rank unchanged.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 }
@@ -48,14 +49,14 @@ struct BotResultsView: View {
             }
 
             InfoNote(text: result.insight.isEmpty
-                     ? "Adaptive insight: you finished on \(result.finalDifficulty.title). Fast, accurate answers raise the next difficulty. Two missed answers lower it. Practice at your own pace."
-                     : "Adaptive insight: \(result.insight)",
+                     ? "You finished on \(result.finalDifficulty.title)."
+                     : result.insight,
                      icon: "lightbulb")
 
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Another bot challenge", icon: "arrow.clockwise", action: onPlayAgain)
+                PrimaryButton("Play again", icon: "arrow.clockwise", action: onPlayAgain)
                 SecondaryButton("Review answers", icon: "list.bullet.clipboard") { path.append(.review) }
-                SecondaryButton("View practice history", icon: "clock.arrow.circlepath") { path.append(.history) }
+                SecondaryButton("Past games", icon: "clock.arrow.circlepath") { path.append(.history) }
             }
         }
         .navigationBarBackButtonHidden()
@@ -63,9 +64,9 @@ struct BotResultsView: View {
 
     private var saveTitle: String {
         switch saveState {
-        case .saving: "Saving practice XP…"
-        case .saved: "Practice XP saved"
-        case .failed: "Practice XP not saved"
+        case .saving: "Saving…"
+        case .saved: "XP saved"
+        case .failed: "XP not saved"
         }
     }
 
@@ -88,22 +89,22 @@ struct BotHistoryView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Practice history") {
-            ScreenHeader(contextLabel: "Player · Solo practice only", title: "Your practice journey")
+            ScreenHeader(title: "Past games", character: .atlas)
 
             if model.state != .ready {
                 ProgressStatusView(state: model.state) { Task { await model.load() } }
             } else if practice.isEmpty {
-                EmptyStateView(icon: "cpu", title: "No bot matches yet",
-                               message: "Play Atlas to start your practice history.")
+                EmptyStateView(icon: "cpu", title: "No games yet",
+                               message: "Play Atlas first.")
             } else {
                 VStack(spacing: MASpacing.sm) {
                     ForEach(practice) { HistoryRow(entry: $0) }
                 }
             }
 
-            InfoNote(text: "Practice XP and accuracy badges are separate from multiplayer rankings.", icon: "info.circle")
+            InfoNote(text: "These games don't change your rank.", icon: "info.circle")
 
-            SecondaryButton("Start a new bot match", icon: "play.fill") { dismiss() }
+            SecondaryButton("Play Atlas", icon: "play.fill") { dismiss() }
         }
         .task { await model.load() }
     }

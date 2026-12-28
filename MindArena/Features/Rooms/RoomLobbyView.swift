@@ -70,7 +70,7 @@ final class RoomLobbyViewModel {
             exitMessage = "\(error.errorDescription ?? "") \(error.advice)"
             return
         } catch {
-            exitMessage = "We couldn't join this room. Check your connection and try again."
+            exitMessage = "Couldn't join. Check your connection."
             return
         }
         listener = service.listen(to: room) { [weak self] updated in
@@ -165,7 +165,7 @@ final class RoomLobbyViewModel {
             hasPlayedThisMatch = false
             // The host's phone frees the seat of a player who is gone for more than 45 s.
             if syncsLive && listener != nil && me == nil {
-                stopWithMessage("You were away for more than 45 seconds, so your seat was given up. Join again to play.")
+                stopWithMessage("You were away for over 45 seconds and lost your seat. Join again.")
             }
         }
     }
@@ -205,25 +205,20 @@ struct RoomLobbyView: View {
     var body: some View {
         @Bindable var model = model
         RoomScreen(navigationTitle: "Room lobby", isWide: true) {
-            ScreenHeader(contextLabel: "Player · Room lobby", title: model.room.name)
+            ScreenHeader(title: model.room.name) { roomInfo }
 
             SideBySide {
-                roomInfoCard
-
                 if model.everyoneReady {
                     readyCard
                 }
 
                 VStack(alignment: .leading, spacing: MASpacing.md) {
                     RoomSectionHeader(title: "Players \(model.players.count)/\(model.room.maxPlayers)")
-                    VStack(spacing: MASpacing.sm) {
-                        ForEach(model.players) { player in
-                            LobbyPlayerRow(player: player, isCurrentUser: player.id == model.currentUserID)
-                        }
-                    }
+                    SeatGrid(players: model.players, seats: model.room.maxPlayers, myID: model.currentUserID,
+                             myColor: session.currentUser?.avatarTint ?? Color.ma.primary)
                 }
             } trailing: {
-                InfoNote(text: "Ready? \(model.room.hostName) starts when everyone is set. If you switch apps we'll send you a notification when the game starts. If disconnected, your spot is held for 45 seconds.",
+                InfoNote(text: "\(model.room.hostName) starts the game. If you disconnect, your seat is saved for 45 seconds.",
                          icon: "wifi")
 
                 VStack(spacing: MASpacing.sm) {
@@ -232,7 +227,7 @@ struct RoomLobbyView: View {
                                   icon: isReady ? "xmark.circle" : "checkmark.circle") {
                         model.toggleReady()
                     }
-                    SecondaryButton("Leave room", icon: "rectangle.portrait.and.arrow.forward") {
+                    SecondaryButton("Leave", icon: "rectangle.portrait.and.arrow.forward") {
                         Task {
                             await model.leave()
                             exit()
@@ -241,7 +236,7 @@ struct RoomLobbyView: View {
                 }
             }
         }
-        // Leaving has to go through "Leave room" so the seat is freed.
+        // Leaving has to go through "Leave" so the seat is freed.
         .navigationBarBackButtonHidden(true)
         .task { await model.enter(as: session.currentUser) }
         // Restarts whenever the ready state changes, so un-readying cancels the countdown.
@@ -271,48 +266,23 @@ struct RoomLobbyView: View {
         }
     }
 
-    private var roomInfoCard: some View {
-        CardView {
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Room code")
-                            .font(MAFont.contextLabel)
-                            .textCase(.uppercase)
-                            .foregroundStyle(Color.ma.textMuted)
-                        Text(model.room.code)
-                            .font(.title2.weight(.bold).monospaced())
-                            .foregroundStyle(Color.ma.textPrimary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    Spacer()
-                    Button {
-                        UIPasteboard.general.string = model.room.code
-                        copied = true
-                    } label: {
-                        Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-                            .font(MAFont.caption.weight(.semibold))
-                            .foregroundStyle(Color.ma.textLink)
-                            .frame(minHeight: MASize.hitTarget)
-                    }
-                    .accessibilityLabel(copied ? "Room code copied" : "Copy room code")
-                    ShareLink(item: "Join my MindArena room \"\(model.room.name)\" with code \(model.room.code)") {
-                        Label("Invite", systemImage: "square.and.arrow.up")
-                            .font(MAFont.caption.weight(.semibold))
-                            .foregroundStyle(Color.ma.textLink)
-                            .frame(minHeight: MASize.hitTarget)
-                    }
+    private var roomInfo: some View {
+        VStack(alignment: .leading, spacing: MASpacing.md) {
+            RoomSummary(room: model.room, showsName: false)
+            CodeTiles(code: model.room.code)
+            HStack(spacing: MASpacing.xl) {
+                Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                    UIPasteboard.general.string = model.room.code
+                    copied = true
                 }
-                HStack(spacing: MASpacing.sm) {
-                    CategoryIconTile(category: model.room.category, size: 28)
-                    Text("Hosted by \(model.room.hostName) · \(model.room.categoryName)")
-                        .font(MAFont.rowTitle)
-                        .foregroundStyle(Color.ma.textPrimary)
+                .accessibilityLabel(copied ? "Room code copied" : "Copy room code")
+                ShareLink(item: "Join my MindArena room \"\(model.room.name)\" with code \(model.room.code)") {
+                    Label("Invite", systemImage: "square.and.arrow.up")
                 }
-                Text("\(model.room.questionCount) questions · \(model.room.timerText) · Up to \(model.room.maxPlayers) players")
-                    .font(MAFont.caption)
-                    .foregroundStyle(Color.ma.textMuted)
             }
+            .font(MAFont.rowTitle)
+            .foregroundStyle(Color.ma.textLink)
+            .frame(maxWidth: .infinity, minHeight: MASize.hitTarget)
         }
     }
 
@@ -323,12 +293,12 @@ struct RoomLobbyView: View {
                 Label("You're ready!", systemImage: "checkmark.seal.fill")
                     .font(MAFont.section)
                     .foregroundStyle(Color.ma.textCorrect)
-                Text("\(model.readyCount) of \(model.players.count) players ready. All set. Let's play.")
+                Text("\(model.readyCount) of \(model.players.count) ready")
                     .font(MAFont.body)
                     .foregroundStyle(Color.ma.textPrimary)
                 Text(model.syncsLive
-                     ? "Waiting for \(model.room.hostName) to start the match."
-                     : "\(model.room.hostName) is starting the match. It starts automatically in \(model.countdown) seconds.")
+                     ? "Waiting for \(model.room.hostName)…"
+                     : "Starting in \(model.countdown) seconds.")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
                     .contentTransition(.numericText())

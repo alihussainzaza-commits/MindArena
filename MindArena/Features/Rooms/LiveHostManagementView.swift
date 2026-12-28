@@ -513,35 +513,28 @@ struct HostMatchResultsView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Results", isWide: true) {
-            ScreenHeader(contextLabel: "\(router.isFriendRoom ? "Friend room" : "Challenge Host") · \(room.name)",
-                         title: "Match complete",
-                         subtitle: "\(room.quizTitle) · \(room.players.count) players")
+            ResultsHeader(title: "Game over", subtitle: "\(room.quizTitle) · \(room.players.count) players", standings: standings,
+                          myColor: session?.currentUser?.avatarTint ?? Color.ma.primary)
 
             LevelUpCard()
 
             if let result = mine.result {
+                if let badge = result.badgeTitle { NewBadgeCard(title: badge, detail: result.badgeDetail) }
+
                 AdaptiveStack {
-                    MetricTile(value: result.points.formatted(), label: "Your points", icon: "star")
+                    MetricTile(count: result.points, label: "Points", icon: "star")
                     MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct", icon: "checkmark")
-                    MetricTile(value: "+\(result.xpEarned)", label: "XP earned", icon: "bolt")
+                    MetricTile(count: result.xpEarned, sign: "+", label: "XP", icon: "bolt")
                 }
             }
 
             SideBySide {
-                VStack(alignment: .leading, spacing: MASpacing.md) {
-                    RoomSectionHeader(title: "Final standings")
-                    if standings.isEmpty {
-                        EmptyStateView(icon: "person.2", title: "No players", message: "Nobody joined this match.")
-                    } else {
-                        VStack(spacing: MASpacing.sm) {
-                            ForEach(standings) { StandingRow(standing: $0) }
-                        }
-                    }
+                if standings.isEmpty {
+                    EmptyStateView(icon: "person.2", title: "No players")
                 }
+                OtherPlaces(standings: standings)
+                InfoNote(text: "Scores and XP are saved.", icon: "checkmark.seal")
             } trailing: {
-                InfoNote(text: "Scores are saved. Players receive match XP and eligible badges; early-ended matches award only earned points.",
-                         icon: "checkmark.seal")
-
                 VStack(spacing: MASpacing.sm) {
                     if router.isFriendRoom {
                         PrimaryButton("Done", icon: "checkmark") { router.popToRoot() }
@@ -555,7 +548,7 @@ struct HostMatchResultsView: View {
                         SecondaryButton("Review answers", icon: "list.bullet.clipboard") { showReview = true }
                     }
                     if !router.isFriendRoom {
-                        SecondaryButton("Back to hosting hub", icon: "chevron.left") {
+                        SecondaryButton("Back", icon: "chevron.left") {
                             router.popToRoot()
                         }
                     }

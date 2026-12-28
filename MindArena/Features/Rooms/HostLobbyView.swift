@@ -69,7 +69,7 @@ final class HostLobbyViewModel {
         do {
             room = try await service.join(room, as: me)
         } catch {
-            errorMessage = "You couldn't get a seat in your own game. Go back and open the lobby again."
+            errorMessage = "You didn't get a seat. Open the lobby again."
         }
     }
 
@@ -144,25 +144,24 @@ struct HostLobbyView: View {
     var body: some View {
         @Bindable var model = model
         RoomScreen(navigationTitle: "Host lobby", isWide: true) {
-            ScreenHeader(contextLabel: router.isFriendRoom ? "Friend room · Lobby" : "Challenge Host · Lobby", title: "Your room is ready")
+            ScreenHeader(title: "Your room is ready") { roomInfo }
 
             SideBySide {
-                roomCard
                 playerList
             } trailing: {
-                InfoNote(text: model.room.hostPlays ? "You play too, so you need at least 1 more player. If you disconnect, the game pauses for 45 seconds."
-                              : "Minimum 2 players. If the host disconnects, the game pauses for 45 seconds; if they do not return, it ends with earned scores saved.",
-                         icon: "exclamationmark.shield")
+                InfoNote(text: model.room.hostPlays ? "You need 1 more player."
+                              : "You need 2 players. If you leave for 45 seconds, the game ends.",
+                         icon: "person.2")
 
                 VStack(spacing: MASpacing.sm) {
-                    PrimaryButton("Start game", icon: "play.fill", isEnabled: model.canStart) {
+                    PrimaryButton("Start", icon: "play.fill", isEnabled: model.canStart) {
                         startGame()
                     }
-                    SecondaryButton(router.isFriendRoom ? "Leave the lobby open" : "Back to hosting hub", icon: "chevron.left") {
+                    SecondaryButton(router.isFriendRoom ? "Leave open" : "Back", icon: "chevron.left") {
                         model.stopListening()
                         router.popToRoot()
                     }
-                    TextLink("Close room for everyone") {
+                    TextLink("Close room") {
                         Task {
                             await model.close()
                             router.popToRoot()
@@ -194,29 +193,14 @@ struct HostLobbyView: View {
         }
     }
 
-    private var roomCard: some View {
-        CardView {
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                HStack(spacing: MASpacing.md) {
-                    CategoryIconTile(category: model.room.category)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(model.room.name)
-                            .font(MAFont.section)
-                            .foregroundStyle(Color.ma.textPrimary)
-                        Text("\(model.room.categoryName) · \(model.room.questionCount) questions · \(model.room.timerText)")
-                            .font(MAFont.caption)
-                            .foregroundStyle(Color.ma.textMuted)
-                    }
-                }
-                HStack {
-                    Text(model.room.code)
-                        .font(.title.weight(.bold).monospaced())
-                        .foregroundStyle(Color.ma.textPrimary)
-                        .accessibilityLabel("Room code \(model.room.code)")
-                    Spacer()
-                    TextLink("Copy code / invite") { showShare = true }
-                }
-            }
+    private var roomInfo: some View {
+        VStack(alignment: .leading, spacing: MASpacing.md) {
+            RoomSummary(room: model.room)
+            CodeTiles(code: model.room.code)
+            Button("Invite", systemImage: "square.and.arrow.up") { showShare = true }
+                .font(MAFont.rowTitle)
+                .foregroundStyle(Color.ma.textLink)
+                .frame(maxWidth: .infinity, minHeight: MASize.hitTarget)
         }
     }
 
@@ -225,33 +209,13 @@ struct HostLobbyView: View {
             HStack {
                 RoomSectionHeader(title: "Players \(model.room.players.count)/\(model.room.maxPlayers)")
                 if model.everyoneReady {
-                    Label("All ready", systemImage: "checkmark.circle.fill")
-                        .font(MAFont.caption.weight(.semibold))
+                    Label("All ready", systemImage: "checkmark")
+                        .font(MAFont.rowTitle)
                         .foregroundStyle(Color.ma.textCorrect)
                 }
             }
-            if model.room.players.isEmpty {
-                EmptyStateView(icon: "person.2", title: "Waiting for players",
-                               message: "Share the room code so players can join.")
-            } else {
-                VStack(spacing: MASpacing.sm) {
-                    ForEach(model.room.players) { player in
-                        HStack(spacing: MASpacing.sm) {
-                            LobbyPlayerRow(player: player, isCurrentUser: player.id == model.room.hostId)
-                            if player.id != model.room.hostId {
-                                Button {
-                                    model.playerToRemove = player
-                                } label: {
-                                    Image(systemName: "person.badge.minus")
-                                        .foregroundStyle(Color.ma.textError)
-                                        .frame(width: MASize.hitTarget, height: MASize.hitTarget)
-                                }
-                                .accessibilityLabel("Remove \(player.nickname)")
-                            }
-                        }
-                    }
-                }
-            }
+            SeatGrid(players: model.room.players, seats: model.room.maxPlayers, myID: model.room.hostId,
+                     myColor: session?.currentUser?.avatarTint ?? Color.ma.primary) { model.playerToRemove = $0 }
         }
     }
 
@@ -278,8 +242,7 @@ struct ShareRoomCodeView: View {
     var body: some View {
         NavigationStack {
             RoomScreen(navigationTitle: "Share code") {
-                ScreenHeader(contextLabel: "\(room.name) · Invite", title: "Bring your people",
-                             subtitle: "Share this code with your friends. They can enter it on the welcome screen and join as guests.")
+                ScreenHeader(title: "Invite friends", subtitle: "Friends can join without an account.")
 
                 Button {
                     UIPasteboard.general.string = room.code
@@ -303,7 +266,7 @@ struct ShareRoomCodeView: View {
                 .accessibilityLabel(copied ? "Room code \(room.code), copied" : "Room code \(room.code). Double tap to copy")
 
                 ShareLink(item: inviteText) {
-                    ButtonLabel(title: "Share invite", icon: "square.and.arrow.up")
+                    ButtonLabel(title: "Share", icon: "square.and.arrow.up")
                 }
                 .buttonStyle(.pressable)
 
@@ -312,7 +275,7 @@ struct ShareRoomCodeView: View {
                     InfoNote(text: inviteText, icon: "envelope")
                 }
 
-                SecondaryButton("Return to lobby", icon: "chevron.left") { dismiss() }
+                SecondaryButton("Back", icon: "chevron.left") { dismiss() }
             }
         }
         .presentationDetents([.large])
@@ -336,11 +299,10 @@ struct RemovePlayerSheet: View {
     var body: some View {
         NavigationStack {
             RoomScreen(navigationTitle: "Remove player") {
-                ScreenHeader(contextLabel: "Challenge Host · Manage players",
-                             title: "Remove this player?",
+                ScreenHeader(title: "Remove \(firstName)?",
                              subtitle: isLive
-                                ? "Removing \(firstName) takes them out of the match. Their earned points stay in the standings."
-                                : "Removing \(firstName) frees a seat before play.")
+                                ? "Their points stay."
+                                : nil)
 
                 LobbyPlayerRow(player: player)
 
@@ -353,7 +315,7 @@ struct RemovePlayerSheet: View {
                     .tint(Color.ma.textLink)
                 }
 
-                InfoNote(text: "The player is notified and cannot rejoin this room. Other players keep playing.",
+                InfoNote(text: "They can't come back.",
                          icon: "bell")
 
                 VStack(spacing: MASpacing.sm) {
@@ -361,10 +323,10 @@ struct RemovePlayerSheet: View {
                         onConfirm(reason)
                         dismiss()
                     } label: {
-                        ButtonLabel(title: "Confirm removal", icon: "person.badge.minus", style: .destructive)
+                        ButtonLabel(title: "Remove", icon: "person.badge.minus", style: .destructive)
                     }
                     .buttonStyle(.pressable)
-                    SecondaryButton("Keep player") { dismiss() }
+                    SecondaryButton("Cancel") { dismiss() }
                 }
             }
         }

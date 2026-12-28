@@ -110,7 +110,7 @@ struct HostTabs: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .tint(Color.ma.primary)
+        .tint(Color.ma.textAccent)
     }
 }
 
@@ -122,7 +122,7 @@ struct CreateChallengeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenHeader(contextLabel: "Challenge Host · Event settings", title: "Set up a challenge") {
+            ScreenHeader(title: "New game") {
                 SegmentedTabs(options: [Kind.room, .tournament],
                               titleFor: { $0 == .room ? "Game room" : "Tournament" },
                               selection: $kind)

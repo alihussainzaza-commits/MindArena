@@ -17,24 +17,25 @@ struct MiniGameResultView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: MASpacing.lg) {
-            ScreenHeader(contextLabel: "\(result.kind.title) · \(result.difficulty.title)",
-                         title: result.isPerfect ? "Perfect run!" : "Challenge complete",
-                         subtitle: detail)
+            ScreenHeader(title: result.isPerfect ? "Perfect!" : "Well done!", subtitle: detail) {
+                AtlasActor(act: result.isPerfect ? .win : .happyLook, actID: 1, size: 120, showsBubble: false)
+                    .frame(maxWidth: .infinity)
+            }
 
             LevelUpCard()
 
             HStack(spacing: MASpacing.md) {
-                MetricTile(value: "+\(result.xp)", label: "Practice XP", icon: "bolt")
+                MetricTile(count: result.xp, sign: "+", label: "XP", icon: "bolt")
                 MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct", icon: "checkmark.circle")
             }
 
             if result.isPerfect {
-                Label("No mistakes. That's the full \(XPEngine.miniGamePerfect) XP.", systemImage: "star.fill")
+                Label("No mistakes!", systemImage: "star.fill")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textCorrect)
             }
 
-            InfoNote(text: "Practice XP saved · Multiplayer rank unchanged")
+            InfoNote(text: "Rank unchanged")
 
             PrimaryButton("Play again", icon: "arrow.clockwise", action: onPlayAgain)
             SecondaryButton("Done", action: onDone)

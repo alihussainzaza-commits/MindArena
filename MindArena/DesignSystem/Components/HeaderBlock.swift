@@ -20,6 +20,7 @@ struct HeaderBlock: ViewModifier {
     let glow: Color
     // The circle is behind the character, or in the corner when there is none.
     var hasCharacter = false
+    var bottomPadding: CGFloat = MASpacing.lg
     // More than any screen, so there's no gap when the page is pulled down.
     private let above: CGFloat = 1000
 
@@ -30,7 +31,7 @@ struct HeaderBlock: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(.bottom, MASpacing.lg)
+            .padding(.bottom, bottomPadding)
             .background {
                 GeometryReader { geo in
                     // Outside a scroll view it only adds the page padding.
@@ -66,9 +67,10 @@ struct HeaderBlock: ViewModifier {
 }
 
 extension View {
-    func headerBlock(character: CharacterKind? = nil) -> some View {
+    func headerBlock(character: CharacterKind? = nil, bottomPadding: CGFloat = MASpacing.lg) -> some View {
         modifier(HeaderBlock(fill: Color.ma.bgSurface, edge: Color.ma.edge,
-                             glow: character?.color ?? Color.ma.headerGlow, hasCharacter: character != nil))
+                             glow: character?.color ?? Color.ma.headerGlow, hasCharacter: character != nil,
+                             bottomPadding: bottomPadding))
     }
 
     // The coloured header with the player's level.
