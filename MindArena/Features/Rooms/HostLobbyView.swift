@@ -200,7 +200,7 @@ struct HostLobbyView: View {
             Button("Invite", systemImage: "square.and.arrow.up") { showShare = true }
                 .font(MAFont.rowTitle)
                 .foregroundStyle(Color.ma.textLink)
-                .frame(maxWidth: .infinity, minHeight: MASize.hitTarget)
+                .frame(maxWidth: 420, minHeight: MASize.hitTarget)
         }
     }
 

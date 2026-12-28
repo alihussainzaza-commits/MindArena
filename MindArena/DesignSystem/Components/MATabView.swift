@@ -126,14 +126,14 @@ struct MATabBar: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                // One element for each tab, without the name of its icon.
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(tab.title)
-                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
                 // The bar can't grow, so a long press shows the tab big for people who need it.
                 .accessibilityShowsLargeContentViewer {
                     Label(tab.title, systemImage: tab.icon)
                 }
+                // One element for each tab, without the name of its icon.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             }
         }
         .padding(6)

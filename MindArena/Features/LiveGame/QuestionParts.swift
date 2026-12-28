@@ -42,6 +42,8 @@ struct RingTimer: View {
         }
         .frame(width: size, height: size)
         .padding(size * 0.06)
+        // Keeps the ring easy to see on the soft circle of the header.
+        .background(Color.ma.bgSurface, in: Circle())
         .scaleEffect(isPulsing ? 1.06 : 1)
         .onChange(of: secondsLeft) {
             guard isLastSeconds, !reduceMotion else { return }

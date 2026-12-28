@@ -31,10 +31,11 @@ struct LevelHeader: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                // Very large text needs the whole width.
-                if !typeSize.isAccessibilitySize {
-                    AtlasStage(name: user.displayName.split(separator: " ").first.map(String.init) ?? "")
-                }
+                if !typeSize.isAccessibilitySize { atlas(size: 124) }
+            }
+            // Very large text needs the whole width, so Atlas is smaller and in the corner.
+            .overlay(alignment: .topTrailing) {
+                if typeSize.isAccessibilitySize { atlas(size: 88) }
             }
 
             XPBar(value: LevelSystem.progressInLevel(fromTotalXP: shownXP ?? user.totalXP))
@@ -78,6 +79,10 @@ struct LevelHeader: View {
         .levelHeaderBlock()
         .onAppear { showXP() }
         .onChange(of: user.totalXP) { showXP() }
+    }
+
+    private func atlas(size: CGFloat) -> some View {
+        AtlasStage(name: user.displayName.split(separator: " ").first.map(String.init) ?? "", size: size)
     }
 
     private func showXP() {
