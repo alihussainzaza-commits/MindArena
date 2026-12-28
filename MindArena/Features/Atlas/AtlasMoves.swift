@@ -1,0 +1,158 @@
+//
+//  AtlasMoves.swift
+//  MindArena
+//
+//  Created by Yousif Husain Kadhem on 28/12/2026.
+//
+
+import SwiftUI
+
+// The steps of every act. Each line is where Atlas goes next and how many seconds it takes.
+extension AtlasAct {
+    typealias Step = MotionStep<AtlasPose>
+
+    // His face when motion is reduced. Then nothing else moves.
+    var face: AtlasFace {
+        switch self {
+        case .hello, .happyLook, .juggle, .dance, .win, .online, .celebrate: .happy
+        case .asleep, .nap: .asleep
+        case .wakeUp, .knock, .antennaPop, .backflip: .surprised
+        case .search, .nothingFound: .thinking
+        case .giggle, .hide: .laughing
+        case .spin, .okayOkay: .dizzy
+        case .funnyFace: .silly
+        case .loss, .listen: .kind
+        case .offline: .defeated
+        }
+    }
+
+    var steps: [Step] {
+        let rest = Step(AtlasPose(face: .happy), 0.35)
+        switch self {
+        case .hello:
+            // Peeks up from the bottom of the header, then waves.
+            return [Step(AtlasPose(face: .surprised, y: 170), 0.05, .linear(duration: 0.01)),
+                    Step(AtlasPose(face: .surprised, look: up, y: 105), 0.45),
+                    Step(AtlasPose(face: .happy, y: 0), 0.4),
+                    wave(165), wave(125), wave(165), wave(125), wave(165), rest]
+        case .happyLook:
+            return [Step(AtlasPose(face: .laughing, antenna: 14, headTilt: 6, y: -8), 0.25),
+                    Step(AtlasPose(face: .happy, antenna: -8, headTilt: -4), 0.25), rest]
+        case .asleep:
+            // Stays like this until the next touch. Nothing keeps moving, to save battery.
+            return [Step(AtlasPose(face: .asleep, antenna: 24, headTilt: 9, headDrop: 10, squash: 0.97, prop: .sleep), 5)]
+        case .wakeUp:
+            return [Step(AtlasPose(face: .surprised, leftArm: 120, rightArm: 120, antenna: -14, y: -18), 0.25),
+                    Step(AtlasPose(face: .surprised, squash: 0.92), 0.2), rest]
+
+        case .knock:
+            // Comes closer and knocks on the glass.
+            let near = AtlasPose(face: .surprised, rightArm: 95, scale: 1.18)
+            var knock = near
+            knock.rightArm = 128
+            knock.headTilt = 3
+            return [Step(near, 0.35), Step(knock, 0.13), Step(near, 0.13), Step(knock, 0.13), Step(near, 0.13), Step(knock, 0.13),
+                    Step(near, 0.4), Step(AtlasPose(face: .wink), 0.5), rest]
+        case .nap:
+            return [Step(AtlasPose(face: .neutral, headTilt: 5, headDrop: 6), 0.7),
+                    Step(AtlasPose(face: .asleep, antenna: 24, headTilt: 10, headDrop: 12, prop: .sleep), 2.4),
+                    Step(AtlasPose(face: .surprised, leftArm: 140, rightArm: 140, antenna: -18, y: -20), 0.25),
+                    Step(AtlasPose(face: .surprised, look: left), 0.35), Step(AtlasPose(face: .surprised, look: right), 0.35), rest]
+        case .juggle:
+            var a = AtlasPose(face: .happy, look: up, leftArm: 130, rightArm: 110, prop: .juggle)
+            var b = a
+            b.leftArm = 110; b.rightArm = 130; b.headTilt = 3
+            a.headTilt = -3
+            return [Step(a, 0.4), Step(b, 0.4), Step(a, 0.4), Step(b, 0.4), Step(a, 0.4), Step(b, 0.4), rest]
+        case .search:
+            return [Step(AtlasPose(face: .thinking, look: left, rightArm: 110, headTilt: -8, prop: .magnifier), 0.8),
+                    Step(AtlasPose(face: .thinking, look: right, rightArm: 110, headTilt: 8, prop: .magnifier), 0.9),
+                    Step(AtlasPose(face: .surprised, rightArm: 110, scale: 1.12, prop: .magnifier), 0.7), rest]
+        case .dance:
+            return danceSteps(face: .happy) + [rest]
+
+        case .giggle:
+            return [shake(-5), shake(5), shake(-5), shake(5), shake(-4), shake(4), rest]
+        case .spin:
+            return [Step(AtlasPose(face: .surprised, turn: 360), 0.5, .easeInOut(duration: 0.5)),
+                    Step(AtlasPose(face: .dizzy, headTilt: 8, turn: 360, prop: .stars), 0.5),
+                    Step(AtlasPose(face: .dizzy, headTilt: -8, turn: 360, prop: .stars), 0.5),
+                    Step(AtlasPose(face: .kind, turn: 360), 0.4),
+                    Step(AtlasPose(face: .happy), 0.02, .linear(duration: 0))]
+        case .hide:
+            return [Step(AtlasPose(face: .surprised, y: 170), 0.3), Step(AtlasPose(face: .thinking, y: 170), 0.5),
+                    Step(AtlasPose(face: .surprised, look: up, y: 100), 0.4), Step(AtlasPose(face: .thinking, look: left, y: 100), 0.4),
+                    Step(AtlasPose(face: .laughing, leftArm: 150, rightArm: 150, y: -10), 0.4), rest]
+        case .antennaPop:
+            // The antenna flies up, he looks at it and catches it.
+            return [Step(AtlasPose(face: .surprised, look: up, antennaLift: 74), 0.35),
+                    Step(AtlasPose(face: .surprised, look: up, leftArm: 165, rightArm: 165, antenna: 40, antennaLift: 58), 0.45),
+                    Step(AtlasPose(face: .laughing, leftArm: 165, rightArm: 165, y: -10), 0.25),
+                    Step(AtlasPose(face: .happy, antenna: -10, squash: 0.94), 0.2), rest]
+        case .funnyFace:
+            return [Step(AtlasPose(face: .silly, leftArm: 140, rightArm: 140, antenna: 20, headTilt: -10), 0.5),
+                    Step(AtlasPose(face: .silly, leftArm: 140, rightArm: 140, antenna: -20, headTilt: 10), 0.5),
+                    Step(AtlasPose(face: .wink), 0.4), rest]
+        case .backflip:
+            return [Step(AtlasPose(face: .surprised, squash: 0.85), 0.18),
+                    Step(AtlasPose(face: .happy, leftArm: 150, rightArm: 150, y: -46, flip: 200), 0.26, .easeOut(duration: 0.26)),
+                    Step(AtlasPose(face: .happy, flip: 360), 0.24, .easeIn(duration: 0.24)),
+                    Step(AtlasPose(face: .laughing, leftArm: 120, rightArm: 120, flip: 360, squash: 0.88), 0.2),
+                    Step(AtlasPose(face: .happy, flip: 360), 0.3),
+                    Step(AtlasPose(face: .happy), 0.02, .linear(duration: 0))]
+        case .okayOkay:
+            // Too many taps: he gets dizzy and sits down.
+            let sitting = AtlasPose(face: .dizzy, headDrop: 14, y: 34, squash: 0.92, prop: .stars)
+            var tired = sitting
+            tired.face = .kind
+            tired.prop = .none
+            tired.leftArm = 70
+            tired.rightArm = 70
+            return [Step(AtlasPose(face: .dizzy, headTilt: -14, prop: .stars), 0.25), Step(AtlasPose(face: .dizzy, headTilt: 14, prop: .stars), 0.25),
+                    Step(sitting, 0.9), Step(tired, 1.2), rest]
+
+        case .celebrate:
+            return [Step(AtlasPose(face: .laughing, leftArm: 160, rightArm: 160, y: -34, prop: .confetti), 0.3),
+                    Step(AtlasPose(face: .laughing, leftArm: 120, rightArm: 120, squash: 0.9, prop: .confetti), 0.2),
+                    Step(AtlasPose(face: .laughing, leftArm: 160, rightArm: 160, y: -24, prop: .confetti), 0.3),
+                    Step(AtlasPose(face: .happy, prop: .confetti), 1.6), rest]
+        case .win:
+            return danceSteps(face: .laughing) + danceSteps(face: .happy) + [rest]
+        case .loss:
+            return [Step(AtlasPose(face: .kind, headTilt: -8), 0.6), Step(AtlasPose(face: .kind, rightArm: 70, headTilt: -8), 0.8),
+                    Step(AtlasPose(face: .kind), 0.4)]
+        case .nothingFound:
+            return [Step(AtlasPose(face: .thinking, look: left, rightArm: 110, headTilt: -8, prop: .magnifier), 0.7),
+                    Step(AtlasPose(face: .thinking, look: right, rightArm: 110, headTilt: 8, prop: .magnifier), 0.7),
+                    // A shrug.
+                    Step(AtlasPose(face: .kind, leftArm: 75, rightArm: 75, headTilt: 6, y: -4), 0.8),
+                    Step(AtlasPose(face: .kind), 0.4)]
+        case .offline:
+            return [Step(AtlasPose(face: .surprised, leftArm: 75, rightArm: 75, prop: .cable), 0.6),
+                    Step(AtlasPose(face: .defeated, leftArm: 75, rightArm: 75, headTilt: 5, prop: .cable), 0.4)]
+        case .online:
+            return [Step(AtlasPose(face: .surprised, leftArm: 60, rightArm: 60, prop: .cablePluggedIn), 0.5),
+                    Step(AtlasPose(face: .laughing, leftArm: 150, rightArm: 150, y: -14, prop: .cablePluggedIn), 0.4), rest]
+        case .listen:
+            let nod = AtlasPose(face: .kind, headDrop: 9)
+            return [Step(AtlasPose(face: .kind, headTilt: 9), 0.6), Step(nod, 0.22), Step(AtlasPose(face: .kind), 0.22),
+                    Step(nod, 0.22), Step(AtlasPose(face: .kind), 0.3)]
+        }
+    }
+
+    private var up: CGSize { CGSize(width: 0, height: -1) }
+    private var left: CGSize { CGSize(width: -1, height: 0) }
+    private var right: CGSize { CGSize(width: 1, height: 0) }
+
+    private func wave(_ angle: Double) -> Step { Step(AtlasPose(face: .happy, rightArm: angle, headTilt: 3), 0.19) }
+
+    private func shake(_ x: Double) -> Step {
+        Step(AtlasPose(face: .laughing, leftArm: 50, rightArm: 50, antenna: x * 3, x: x), 0.11)
+    }
+
+    private func danceSteps(face: AtlasFace) -> [Step] {
+        let a = AtlasPose(face: face, leftArm: 150, rightArm: 60, antenna: 12, headTilt: -8, x: -12, turn: -5)
+        let b = AtlasPose(face: face, leftArm: 60, rightArm: 150, antenna: -12, headTilt: 8, x: 12, turn: 5)
+        return [Step(a, 0.28), Step(b, 0.28), Step(a, 0.28), Step(b, 0.28)]
+    }
+}

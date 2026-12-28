@@ -32,7 +32,7 @@ struct MAPalette {
     // Behind something that is chosen, like an answer.
     let primaryTint = Color(light: 0xFFE6DC, dark: 0x4A2B22)
     // The soft circle in the page headers.
-    let headerGlow  = Color(light: 0xFFE6DC, dark: 0x2B3345)
+    let headerGlow  = Color(light: 0xFFE6DC, darkShade: \.highlight)
     let accent    = Color(light: 0xD9F45B, dark: 0xD9F45B)
 
     // Text
@@ -86,6 +86,14 @@ extension Color {
             let background = traits.appBackground
             let shades = traits.userInterfaceStyle == .dark ? background.dark : background.light
             return UIColor(rgb: shades[keyPath: shade])
+        })
+    }
+
+    // One fixed colour for light mode, and a shade of the background for dark mode.
+    init(light: UInt, darkShade: KeyPath<AppBackground.Shades, UInt>) {
+        self.init(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(rgb: traits.appBackground.dark[keyPath: darkShade])
+                                               : UIColor(rgb: light)
         })
     }
 

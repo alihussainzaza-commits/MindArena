@@ -54,6 +54,7 @@ struct PlayerHomeView: View {
     @State private var quizzes: Task<[QuizSummary], Never>?
     @State private var nextEvent: Tournament?
     @State private var model = CatalogViewModel()
+    @Environment(AtlasDirector.self) private var atlas: AtlasDirector?
 
     private var user: AppUser { session.currentUser ?? SeedData.player }
 
@@ -95,6 +96,11 @@ struct PlayerHomeView: View {
                 .padding(.bottom, MASpacing.xl)
                 .frame(maxWidth: MASpacing.readableWidth)
                 .frame(maxWidth: .infinity)
+            }
+            // Every touch and scroll tells Atlas that someone is there.
+            .simultaneousGesture(TapGesture().onEnded { atlas?.touched() })
+            .onScrollPhaseChange { _, phase in
+                if phase != .idle { atlas?.touched() }
             }
             .maScreenBackground()
             .screenTitle("Play", darkHeader: true)

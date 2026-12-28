@@ -41,6 +41,18 @@ extension TextSizePref {
     }
 }
 
+extension Transaction {
+    @Entry var isFade = false
+}
+
+// A short fade that also works with reduced motion.
+@MainActor
+func withFade(_ change: () -> Void) {
+    var transaction = Transaction(animation: .easeInOut(duration: 0.2))
+    transaction.isFade = true
+    withTransaction(transaction, change)
+}
+
 // Applies the background, text size and reduced motion settings to the whole app.
 struct AppPreferencesModifier: ViewModifier {
     @Environment(\.dynamicTypeSize) private var systemSize
@@ -63,7 +75,8 @@ struct AppPreferencesModifier: ViewModifier {
             .environment(\.appBackground, allowedBackground)
             .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
             .transaction { transaction in
-                if reduceMotion { transaction.animation = nil }
+                // A simple fade is fine, everything else is switched off.
+                if reduceMotion && !transaction.isFade { transaction.animation = nil }
             }
     }
 }

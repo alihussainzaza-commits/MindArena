@@ -30,7 +30,7 @@ struct LevelHeader: View {
                 Spacer(minLength: 0)
                 // Very large text needs the whole width.
                 if !typeSize.isAccessibilitySize {
-                    AtlasView(mood: .happy, size: 124)
+                    AtlasStage(name: user.displayName.split(separator: " ").first.map(String.init) ?? "")
                 }
             }
 
