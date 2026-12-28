@@ -77,7 +77,7 @@ extension View {
     }
 }
 
-// The Quiz Creator's tab bar: Quizzes · Events · Insights · Profile.
+// The Quiz Creator's tab bar: Quizzes · Play · Profile.
 struct CreatorTabs: View {
     @State private var router = CreatorRouter()
 
@@ -89,11 +89,8 @@ struct CreatorTabs: View {
                 }
                 .environment(router)
             }
-            Tab("Events", systemImage: "calendar") {
-                NavigationStack { SectionPlaceholder(role: .quizCreator, title: "Events") }
-            }
-            Tab("Insights", systemImage: "chart.bar") {
-                NavigationStack { SectionPlaceholder(role: .quizCreator, title: "Insights") }
+            Tab("Play", systemImage: "gamecontroller") {
+                NavigationStack { PlayerHomeView() }
             }
             Tab("Profile", systemImage: "person.crop.circle") {
                 NavigationStack { ProfileView(role: .quizCreator) }

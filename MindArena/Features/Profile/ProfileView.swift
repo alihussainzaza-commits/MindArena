@@ -11,7 +11,6 @@ import SwiftUI
 enum ProfileRoute: Hashable {
     case accountDetails
     case accessibility
-    case placeholder(title: String)
 }
 
 // The profile screen. Shows the user's card and settings, plus a few extra
@@ -21,7 +20,8 @@ struct ProfileView: View {
     @Environment(SessionStore.self) private var session
     // The creator's quizzes, nil until they load.
     @State private var myQuizzes: [CreatorQuiz]?
-    @State private var seedMessage = "Writes the categories to Firestore"
+    @State private var cleanMessage = "Old rooms, test quizzes and empty drafts"
+    @State private var seedMessage = "Deletes test data and writes the demo data"
 
     private var user: AppUser {
         session.currentUser ?? SeedData.allPersonas.first { $0.role == role } ?? SeedData.player
@@ -32,7 +32,8 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
                 userCard
 
-                if role == .player {
+                // Creators and hosts can play too.
+                if role != .admin {
                     progressSection
                 }
 
@@ -134,29 +135,20 @@ struct ProfileView: View {
                     MetricTile(value: count(.inReview), label: "In review", icon: "hourglass")
                 }
             }
-        case .challengeHost:
-            section("Hosting") {
-                NavigationLink(value: ProfileRoute.placeholder(title: "Hosting defaults")) {
-                    ListRow(title: "Hosting defaults",
-                            detail: "Default timer, player limit and visibility",
-                            icon: "slider.horizontal.3", tint: Color.ma.creativity, trailing: "Edit")
-                }
-                .buttonStyle(.plain)
-            }
         case .admin:
             section("Administration") {
                 VStack(spacing: MASpacing.sm) {
                     NavigationLink { RoleRequestsView() } label: {
                         ListRow(title: "Users & roles", icon: "person.2", tint: Color.ma.reasoning, trailing: "Manage")
                     }
-                    NavigationLink(value: ProfileRoute.placeholder(title: "Security & 2FA")) {
-                        ListRow(title: "Security & 2FA", icon: "lock", tint: Color.ma.general, trailing: "Open")
-                    }
-                    NavigationLink(value: ProfileRoute.placeholder(title: "Active sessions")) {
-                        ListRow(title: "Active sessions", icon: "checkmark.shield", tint: Color.ma.language, trailing: "View")
-                    }
                     #if DEBUG
-                    // Only in debug builds, fills Firestore with the starting categories.
+                    // Only in debug builds, for the demo data.
+                    Button {
+                        Task { await cleanUp() }
+                    } label: {
+                        ListRow(title: "Delete test data", detail: cleanMessage,
+                                icon: "trash", tint: Color.ma.creativity, trailing: "Run")
+                    }
                     Button {
                         Task { await seedDemoData() }
                     } label: {
@@ -167,7 +159,7 @@ struct ProfileView: View {
                 }
                 .buttonStyle(.plain)
             }
-        case .player, .guest:
+        case .player, .challengeHost, .guest:
             EmptyView()
         }
     }
@@ -180,9 +172,9 @@ struct ProfileView: View {
                             icon: "person.text.rectangle", tint: Color.ma.reasoning, trailing: "Edit")
                 }
                 NavigationLink(value: ProfileRoute.accessibility) {
-                    ListRow(title: "Accessibility & preferences",
-                            detail: "Motion, sound, text size, age range",
-                            icon: "accessibility", tint: Color.ma.creativity, trailing: "Open")
+                    ListRow(title: "Appearance & preferences",
+                            detail: "Background, text size, sound, motion",
+                            icon: "paintpalette", tint: Color.ma.creativity, trailing: "Open")
                 }
                 NavigationLink {
                     NotificationCentreView(role: role)
@@ -201,14 +193,27 @@ struct ProfileView: View {
         }
     }
 
+    private func cleanUp() async {
+        cleanMessage = "Deleting…"
+        do {
+            let deleted = try await DemoSeeder.cleanUp()
+            print("Deleted test data:\n\(deleted.joined(separator: "\n"))")
+            cleanMessage = deleted.isEmpty ? "Nothing to delete" : "Deleted \(deleted.count) items"
+        } catch {
+            cleanMessage = "Couldn't finish: \(error.localizedDescription)"
+        }
+    }
+
     private func seedDemoData() async {
         seedMessage = "Seeding…"
         // Step name goes in the error so we know which part failed.
         var step = "categories"
         do {
             try await DemoSeeder.seedCategories()
-            step = "rooms"
-            try await DemoSeeder.seedRoomsAndTournaments()
+            step = "clean-up"
+            _ = try await DemoSeeder.cleanUp()
+            step = "tournaments"
+            try await DemoSeeder.seedTournaments()
             step = "review"
             try await DemoSeeder.seedReviewAndNotifications()
             step = "quizzes"
@@ -239,8 +244,6 @@ struct ProfileView: View {
             AccountDetailsView()
         case .accessibility:
             AccessibilitySettingsView()
-        case .placeholder(let title):
-            SectionPlaceholder(role: role, title: title)
         }
     }
 }

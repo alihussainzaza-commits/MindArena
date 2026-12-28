@@ -9,13 +9,10 @@ import SwiftUI
 
 // Screens the player home can push to.
 enum HomeRoute: Hashable {
-    case allCategories
     case category(Category)
-    case difficulty(Category, QuizSummary)
     case levelsInfo
     case miniGame(MiniGameKind, Difficulty)
     case quiz(QuizSummary, Difficulty)
-    case placeholder(title: String)
 }
 
 // The player's main screen: their level card, the game modes, the categories
@@ -59,7 +56,7 @@ struct PlayerHomeView: View {
                     .buttonStyle(.plain)
                 }
 
-                section("Categories", trailing: ("View all", HomeRoute.allCategories)) {
+                section("Practice by category") {
                     LazyVGrid(columns: columns, spacing: MASpacing.md) {
                         ForEach(model.categories) { category in
                             NavigationLink(value: HomeRoute.category(category)) {
@@ -70,14 +67,13 @@ struct PlayerHomeView: View {
                     }
                 }
 
-                if let nextEvent { nextEventCard(nextEvent) }
-
-                NavigationLink(value: HomeRoute.placeholder(title: "Friends & challenges")) {
-                    ListRow(title: "Friends & direct challenges",
-                            detail: "Challenge a friend to a quick match",
-                            icon: "person.2.badge.plus", tint: Color.ma.language, trailing: "Open")
+                if let nextEvent {
+                    NavigationLink(value: nextEvent.isRegistered ? TournamentRoute.details(nextEvent) : .registration(nextEvent)) {
+                        nextEventCard(nextEvent)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+
             }
             .padding(.horizontal, MASpacing.page)
             .padding(.vertical, MASpacing.lg)
@@ -193,12 +189,8 @@ struct PlayerHomeView: View {
     @ViewBuilder
     private func destination(for route: HomeRoute) -> some View {
         switch route {
-        case .allCategories:
-            AllCategoriesView()
         case .category(let category):
             CategoryQuizzesView(category: category)
-        case .difficulty(let category, let quiz):
-            ChallengeDifficultyView(category: category, quiz: quiz)
         case .levelsInfo:
             LevelsInfoView()
         case .miniGame(let kind, let difficulty):
@@ -209,8 +201,6 @@ struct PlayerHomeView: View {
             }
         case .quiz(let quiz, let difficulty):
             QuizPracticeView(quiz: quiz, difficulty: difficulty)
-        case .placeholder(let title):
-            SectionPlaceholder(role: .player, title: title)
         }
     }
 }
