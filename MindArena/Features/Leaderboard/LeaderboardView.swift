@@ -15,6 +15,9 @@ final class LeaderboardViewModel {
     var category: CategoryToken?
     private(set) var entries: [LeaderboardEntry] = []
     private(set) var mine: MyRanking?
+    private(set) var isLoading = true
+    // Category xp is never reset, so a category always shows all time.
+    var isWeekly: Bool { scope == .weekly && category == nil }
 
     private let service: QuizServiceProtocol
 
@@ -30,6 +33,7 @@ final class LeaderboardViewModel {
     func load() async {
         entries = await service.leaderboard(scope: scope, category: category)
         mine = await service.myRanking(scope: scope, category: category)
+        isLoading = false
     }
 }
 
@@ -66,7 +70,9 @@ struct LeaderboardView: View {
                 .accessibilityLabel("Filter by category, \(model.categoryName)")
             }
 
-            if model.entries.isEmpty {
+            if model.isLoading {
+                LoadingView()
+            } else if model.entries.isEmpty {
                 EmptyStateView(icon: "chart.bar", title: "No rankings yet",
                                message: "Play a multiplayer game.")
             } else {
@@ -83,7 +89,7 @@ struct LeaderboardView: View {
     private func myCard(_ mine: MyRanking) -> some View {
         CardView(fill: Color.ma.bgSelected) {
             VStack(alignment: .leading, spacing: MASpacing.xs) {
-                Text(model.scope == .allTime ? "All time" : "This week")
+                Text(model.isWeekly ? "This week" : "All time")
                     .font(MAFont.contextLabel)
                     .textCase(.uppercase)
                     .foregroundStyle(Color.ma.textMuted)
@@ -94,7 +100,7 @@ struct LeaderboardView: View {
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
                 if mine.xp > 0 && mine.rank > 1 {
-                    Text("\(mine.xpToNext.formatted()) XP to reach #\(mine.rank - 1)")
+                    Text("\(mine.xpToNext.formatted()) XP to move up")
                         .font(MAFont.caption.weight(.semibold))
                         .foregroundStyle(Color.ma.textLink)
                 }
@@ -105,7 +111,7 @@ struct LeaderboardView: View {
 
     @ViewBuilder
     private var footer: some View {
-        if model.scope == .weekly {
+        if model.isWeekly {
             InfoNote(text: "Resets Sunday at midnight.", icon: "clock")
         } else {
             InfoNote(text: "Every completed ranked match contributes. Updated after each match.", icon: "clock")

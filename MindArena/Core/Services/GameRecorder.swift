@@ -44,6 +44,8 @@ struct GameRecorder {
         let historyDoc = userRef.collection("history").document(entry.id)
         guard try await !historyDoc.getDocument().exists else { return nil }
 
+        var entry = entry
+        entry.isPersonalBest = await isPersonalBest(entry)
         let before = try await loadState()
         let user = try await userRef.getDocument()
         let (after, unlocked) = BadgeEvaluator.apply(event, to: before)
@@ -54,8 +56,8 @@ struct GameRecorder {
         for badge in BadgeID.allCases where after.count(badge) != before.count(badge) {
             batch.setData(["current": after.count(badge)], forDocument: badgesRef.document(badge.rawValue), merge: true)
         }
-        batch.setData(["winStreak": after.winStreak, "categories": after.categories.map(\.rawValue)],
-                      forDocument: stateRef)
+        let games = Dictionary(uniqueKeysWithValues: after.categoryGames.map { ($0.key.rawValue, $0.value) })
+        batch.setData(["winStreak": after.winStreak, "categoryGames": games], forDocument: stateRef)
         if let data = user.data(), entry.xp > 0 {
             batch.updateData(Self.xpFields(saved: data, adding: entry.xp, category: entry.category,
                                            countsForWeek: countsForWeek, week: Date.now.weekID),
@@ -81,8 +83,35 @@ struct GameRecorder {
         }
         let saved = try await stateRef.getDocument().data() ?? [:]
         state.winStreak = saved["winStreak"] as? Int ?? 0
-        state.categories = Set((saved["categories"] as? [String] ?? []).compactMap(CategoryToken.init))
+        state.categoryGames = Self.categoryGames(saved)
         return state
+    }
+
+    // Before the tiers only the names of the categories were saved, so those count as one game.
+    static func categoryGames(_ saved: [String: Any]) -> [CategoryToken: Int] {
+        var games: [CategoryToken: Int] = [:]
+        for name in saved["categories"] as? [String] ?? [] {
+            if let category = CategoryToken(rawValue: name) { games[category] = 1 }
+        }
+        for (name, count) in saved["categoryGames"] as? [String: Int] ?? [:] {
+            if let category = CategoryToken(rawValue: name) { games[category] = count }
+        }
+        return games
+    }
+
+    // More points than in every earlier game of the same kind and category.
+    private func isPersonalBest(_ entry: HistoryEntry) async -> Bool {
+        let earlier = try? await userRef.collection("history")
+            .whereField("mode", isEqualTo: entry.mode.rawValue)
+            .whereField("category", isEqualTo: entry.category.rawValue)
+            .getDocuments()
+        return Self.isBest(entry.points, earlier: (earlier?.documents ?? []).map { $0.data()["points"] as? Int ?? 0 })
+    }
+
+    // The first game isn't a record yet.
+    static func isBest(_ points: Int, earlier: [Int]) -> Bool {
+        guard let best = earlier.max() else { return false }
+        return points > best
     }
 
     // Ranked xp also goes into weeklyXP and the category's xp for the leaderboards.
@@ -137,9 +166,8 @@ struct GameRecorder {
     }
 
     private func notify(_ unlock: BadgeUnlock) async {
-        let tier = BadgeEvaluator.hasTiers(unlock.badge) ? "\(unlock.tier.title) " : ""
         await NotificationSender.send(to: userRef.documentID, icon: unlock.badge.icon,
-                                      title: "\(tier)\(unlock.badge.title) unlocked",
+                                      title: "\(unlock.tier.title) \(unlock.badge.title) unlocked",
                                       body: unlock.badge.requirement)
     }
 }

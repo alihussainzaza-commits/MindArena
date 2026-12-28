@@ -12,10 +12,10 @@ extension SeedData {
         Date.now.addingTimeInterval(-(days * 24 + hour) * 3600)
     }
 
-    // Alex has 3 of 12: First Win, Quick Thinker and the Curious Mind badge is close.
+    // Alex has 3 of 12, one in each colour.
     static let badgeProgress: [BadgeProgress] = [
-        BadgeProgress(badge: .firstWin, current: 1, target: 1),
-        BadgeProgress(badge: .quickThinker, current: 5, target: 5),
+        BadgeProgress(badge: .firstWin, current: 3, target: 1),
+        BadgeProgress(badge: .quickThinker, current: 25, target: 5),
         BadgeProgress(badge: .curiousMind, current: 5, target: 5),
         BadgeProgress(badge: .tenWins, current: 7, target: 10),
         BadgeProgress(badge: .perfectRound, current: 0, target: 1),

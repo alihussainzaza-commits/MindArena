@@ -501,12 +501,9 @@ struct HostMatchResultsView: View {
         _mine = State(initialValue: MatchResultsViewModel(room: room))
     }
 
-    // Highest score first. Removed players keep their points.
+    // Removed players keep their points.
     private var standings: [MatchStanding] {
-        (room.players + room.removedPlayers)
-            .sorted { $0.score > $1.score }
-            .enumerated()
-            .map { MatchStanding(id: $1.id, place: $0 + 1, name: $1.nickname, points: $1.score, isCurrentUser: room.hostPlays && $1.id == room.hostId) }
+        MatchStanding.ranked(room.players + room.removedPlayers, myID: room.hostPlays ? room.hostId : nil)
     }
 
     var body: some View {
@@ -517,7 +514,7 @@ struct HostMatchResultsView: View {
             LevelUpCard()
 
             if let result = mine.result {
-                if let badge = result.badgeTitle { NewBadgeCard(title: badge, detail: result.badgeDetail) }
+                if let badge = result.newBadge { NewBadgeCard(unlock: badge) }
 
                 AdaptiveStack {
                     MetricTile(count: result.points, label: "Points", icon: "star")

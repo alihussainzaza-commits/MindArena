@@ -11,6 +11,8 @@ import SwiftUI
 enum BotRoute: Hashable {
     case setup
     case history
+    // The same list, opened from the Progress tab.
+    case progressHistory
 }
 
 extension View {
@@ -20,6 +22,7 @@ extension View {
             switch route {
             case .setup: BotSetupView()
             case .history: BotHistoryView()
+            case .progressHistory: BotHistoryView(showsPlay: true)
             }
         }
     }

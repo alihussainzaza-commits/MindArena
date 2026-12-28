@@ -128,8 +128,7 @@ struct FirestoreQuizService: QuizServiceProtocol {
             return MyRanking(rank: board.count + 1, xp: 0, placesGained: 0, xpToNext: board.last.map { $0.xp + 1 } ?? 0)
         }
         let me = board[index]
-        let next = index > 0 ? board[index - 1].xp - me.xp + 1 : 0
-        return MyRanking(rank: me.rank, xp: me.xp, placesGained: 0, xpToNext: max(next, 0))
+        return MyRanking(rank: me.rank, xp: me.xp, placesGained: 0, xpToNext: LeaderboardEntry.xpToNext(for: me, in: board))
     }
 
     // Weekly, all time or one category, highest xp first. Bot practice xp
@@ -141,36 +140,30 @@ struct FirestoreQuizService: QuizServiceProtocol {
         } else {
             field = scope == .weekly ? "weeklyXP" : "totalXP"
         }
-        guard let snapshot = try? await db.collection("users")
-            .order(by: field, descending: true)
-            .limit(to: limit)
-            .getDocuments() else { return [] }
-
         let thisWeek = Date.now.weekID
+        let users = db.collection("users")
+        // The weekly board only asks for this week, or old high scores would fill the 100 places.
+        let query = scope == .weekly && category == nil
+            ? users.whereField("weekId", isEqualTo: thisWeek)
+            : users.order(by: field, descending: true).limit(to: limit)
+        guard let snapshot = try? await query.getDocuments() else { return [] }
+
         var players: [(id: String, name: String, xp: Int)] = []
         for document in snapshot.documents {
             let data = document.data()
             let role = data["role"] as? String
             guard role != UserRole.guest.rawValue, role != UserRole.admin.rawValue else { continue }
-            var xp: Int
+            let xp: Int
             if let category {
                 xp = (data["categoryXP"] as? [String: Int])?[category.rawValue] ?? 0
             } else {
                 xp = data[field] as? Int ?? 0
             }
-            // XP saved in an older week (or before weeks were saved) counts as 0.
-            // That's the weekly reset, it happens on Monday at midnight.
-            if scope == .weekly, category == nil, data["weekId"] as? String != thisWeek {
-                xp = 0
-            }
             // Players with no XP aren't ranked.
             guard xp > 0 else { continue }
             players.append((document.documentID, data["displayName"] as? String ?? "Player", xp))
         }
-        return players.sorted { $0.xp > $1.xp }.enumerated().map { index, player in
-            LeaderboardEntry(id: player.id, rank: index + 1, name: player.name, xp: player.xp,
-                             isCurrentUser: player.id == uid)
-        }
+        return LeaderboardEntry.ranked(players, myID: uid)
     }
 
     // MARK: Helpers

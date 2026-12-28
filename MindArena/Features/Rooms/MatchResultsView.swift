@@ -32,16 +32,10 @@ final class MatchResultsViewModel {
     @discardableResult
     func load() async -> Int {
         var loaded = await service.result(for: room)
-        // Saves the xp, history and badges, then shows the first badge it unlocked.
+        // Saves the xp, history and badges, then shows the best badge it unlocked.
         let unlocked = await progress.saveRoomMatch(loaded, room: room)
-        if let first = unlocked?.first {
-            loaded.badgeTitle = first.badge.title
-            loaded.badgeDetail = first.badge.requirement
-        } else {
-            // Already saved, so keep showing the badge from the first load.
-            loaded.badgeTitle = result?.badgeTitle
-            loaded.badgeDetail = result?.badgeDetail
-        }
+        // Already saved means nothing new, so keep showing the badge from the first load.
+        loaded.newBadge = unlocked?.best ?? result?.newBadge
         result = loaded
         review = await service.answerReview(for: room)
         return unlocked == nil ? 0 : loaded.xpEarned
@@ -141,7 +135,7 @@ struct MatchResultsView: View {
 
                 LevelUpCard()
 
-                if let badge = result.badgeTitle { NewBadgeCard(title: badge, detail: result.badgeDetail) }
+                if let badge = result.newBadge { NewBadgeCard(unlock: badge) }
 
                 AdaptiveStack {
                     MetricTile(count: result.points, label: "Points", icon: "star")
@@ -178,7 +172,7 @@ struct MatchResultsView: View {
     // Only one Atlas moves, so he stands still here when a new level or badge is celebrated above.
     private func note(_ result: MatchResult) -> some View {
         let hasWon = hasWon(result)
-        let isCelebrating = session?.newLevel != nil || result.badgeTitle != nil
+        let isCelebrating = session?.newLevel != nil || result.newBadge != nil
         return AtlasNote(outcome: hasWon ? .won : .lost, isActive: !isCelebrating,
                          title: hasWon ? "You won!" : "So close!", text: result.strengthTip)
     }
@@ -186,28 +180,30 @@ struct MatchResultsView: View {
 
 // A badge the player just got.
 struct NewBadgeCard: View {
-    let title: String
-    let detail: String?
+    let unlock: BadgeUnlock
+    // Only one Atlas moves at a time.
+    var showsAtlas = true
     @Environment(SessionStore.self) private var session: SessionStore?
 
     var body: some View {
         CardView {
             HStack(spacing: MASpacing.md) {
+                BadgeIcon(badge: unlock.badge, tier: unlock.tier, size: 52)
                 VStack(alignment: .leading, spacing: MASpacing.xs) {
-                    Label("New badge", systemImage: "medal.fill")
+                    Text("New \(unlock.tier.title.lowercased()) badge")
                         .font(MAFont.caption.weight(.bold))
                         .foregroundStyle(Color.ma.textLink)
-                    Text(title)
+                    Text(unlock.badge.title)
                         .font(MAFont.section)
                         .foregroundStyle(Color.ma.textPrimary)
-                    if let detail {
-                        Text(detail)
-                            .font(MAFont.caption)
-                            .foregroundStyle(Color.ma.textMuted)
-                    }
+                    Text(unlock.badge.requirement)
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
                 }
                 Spacer(minLength: 0)
-                AtlasActor(act: session?.newLevel == nil ? .celebrate : nil, actID: 1, size: 84, showsBubble: false)
+                if showsAtlas {
+                    AtlasActor(act: session?.newLevel == nil ? .celebrate : nil, actID: 1, size: 84, showsBubble: false)
+                }
             }
         }
         .accessibilityElement(children: .combine)

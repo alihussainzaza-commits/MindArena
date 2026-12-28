@@ -40,11 +40,11 @@ enum BadgeID: String, CaseIterable, Identifiable {
         case .perfectRound: "Answer every question in a quiz correctly."
         case .onARoll: "Win 3 multiplayer matches in a row."
         case .memoryMaster: "Complete a memory set without a mismatch."
-        case .wordWizard: "Win 5 language challenges."
+        case .wordWizard: "Finish 5 language games without a mistake."
         case .logicExpert: "Complete 10 hard reasoning sets."
-        case .explorer: "Finish a challenge in all 5 categories."
+        case .explorer: "Finish a game in all 5 categories."
         case .comeback: "Win after trailing at the halfway point."
-        case .campusChampion: "Win the Campus Cup tournament."
+        case .campusChampion: "Win a tournament."
         }
     }
 
@@ -64,14 +64,6 @@ enum BadgeID: String, CaseIterable, Identifiable {
         case .campusChampion: "crown"
         }
     }
-
-    // Win badges need multiplayer; the rest can also be earned in practice.
-    var earnableInPractice: Bool {
-        switch self {
-        case .quickThinker, .curiousMind, .perfectRound, .memoryMaster, .logicExpert, .explorer: true
-        default: false
-        }
-    }
 }
 
 // A badge with the player's progress towards it.
@@ -82,8 +74,8 @@ struct BadgeProgress: Identifiable, Hashable {
 
     var id: String { badge.id }
     var isEarned: Bool { current >= target }
-    // Only badges with a count show progress, e.g. 7/10.
-    var showsProgress: Bool { target > 1 && !isEarned }
+    // nil while it's still locked.
+    var tier: BadgeTier? { BadgeEvaluator.tier(for: badge, count: current) }
 }
 
 enum HistoryMode: String, Hashable, CaseIterable {

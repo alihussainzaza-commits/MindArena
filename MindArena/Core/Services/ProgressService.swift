@@ -13,8 +13,8 @@ protocol ProgressServiceProtocol: Sendable {
     func badges() async throws -> [BadgeProgress]
     func history() async throws -> [HistoryEntry]
     // Saves a finished bot match so it shows in the practice history.
-    // Returns false if it couldn't be saved.
-    func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async -> Bool
+    // Returns the badges it unlocked, and throws if it couldn't be saved.
+    func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async throws -> [BadgeUnlock]
     // Saves a finished multiplayer or tournament match for the player.
     // Returns the badges it unlocked so the results screen can show them,
     // or nil if it wasn't saved (e.g. already saved before).
@@ -41,13 +41,13 @@ final class MockProgressService: ProgressServiceProtocol {
         entries.sorted { $0.date > $1.date }
     }
 
-    func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async -> Bool {
-        guard !entries.contains(where: { $0.id == result.id }) else { return true }
+    func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async throws -> [BadgeUnlock] {
+        guard !entries.contains(where: { $0.id == result.id }) else { return [] }
         entries.append(HistoryEntry(id: result.id, title: "Atlas bot", mode: .bot,
                                     category: category, placement: "Practice",
                                     points: result.playerScore, correct: result.correct,
                                     total: result.total, xp: result.xpEarned, date: .now))
-        return true
+        return []
     }
 
     func saveRoomMatch(_ result: MatchResult, room: GameRoom) async -> [BadgeUnlock]? { nil }

@@ -207,6 +207,20 @@ struct LeaderboardEntry: Identifiable, Hashable {
     var name: String
     var xp: Int
     var isCurrentUser = false
+
+    // Players with the same xp share the rank, and the next one is skipped (1, 1, 3).
+    static func ranked(_ players: [(id: String, name: String, xp: Int)], myID: String?) -> [LeaderboardEntry] {
+        let sorted = players.sorted { ($0.xp, $1.name, $1.id) > ($1.xp, $0.name, $0.id) }
+        return sorted.map { player in
+            LeaderboardEntry(id: player.id, rank: (sorted.firstIndex { $0.xp == player.xp } ?? 0) + 1,
+                             name: player.name, xp: player.xp, isCurrentUser: player.id == myID)
+        }
+    }
+
+    // XP needed to pass the closest player above. 0 for the first place.
+    static func xpToNext(for me: LeaderboardEntry, in board: [LeaderboardEntry]) -> Int {
+        board.last { $0.xp > me.xp }.map { $0.xp - me.xp + 1 } ?? 0
+    }
 }
 
 // The signed-in player's own position.

@@ -47,7 +47,7 @@ struct BotFlowView: View {
                     switch route {
                     case .results:
                         if let result = model.result {
-                            BotResultsView(result: result, saveState: model.saveState,
+                            BotResultsView(result: result, saveState: model.saveState, newBadge: model.newBadge,
                                            onRetrySave: { Task { await model.save() } },
                                            path: $path, onPlayAgain: playAgain, onDone: { dismiss() })
                         }

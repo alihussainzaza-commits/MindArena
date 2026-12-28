@@ -73,6 +73,7 @@ struct BotMatchResult: Hashable {
     // What Atlas learned about the player this match.
     var insight: String = ""
 
-    var playerWon: Bool { playerScore >= atlasScore }
+    var playerWon: Bool { playerScore > atlasScore }
+    var isDraw: Bool { playerScore == atlasScore }
     var accuracy: Int { total == 0 ? 0 : Int((Double(correct) / Double(total) * 100).rounded()) }
 }

@@ -144,7 +144,7 @@ The Realtime Database only has `presence/{roomId}/{uid}`.
 
 ## Testing
 
-There are 246 unit test cases. They cover XP and levels, every unlock, badges, Atlas, the brackets, whole tournaments with 2 to 16 players, the question pool, quiz checks, accounts, the admin review, AI answers, readable colours and how Atlas chooses his moves.
+There are 269 unit test cases. They cover XP and levels, every unlock, badges and their colours, rankings, Atlas, the brackets, whole tournaments with 2 to 16 players, the question pool, quiz checks, accounts, the admin review, AI answers, readable colours and how Atlas chooses his moves.
 
 To run them, open Product > Test Plan > Edit Test Plan, add `MindArenaTests`, then press Cmd + U. Live games were also tried by hand on several simulators.
 

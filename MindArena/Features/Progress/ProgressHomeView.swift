@@ -151,7 +151,7 @@ struct ProgressHomeView: View {
                     recentGames("Practice", games: model.practice, icon: "figure.mind.and.body",
                                 empty: "No practice yet", hint: "Play Atlas or a mini-game.")
 
-                    NavigationLink(value: BotRoute.history) {
+                    NavigationLink(value: BotRoute.progressHistory) {
                         ListRow(title: "Atlas games", detail: nil,
                                 icon: "cpu", tint: Color.ma.creativity, trailing: "View")
                     }
@@ -212,7 +212,7 @@ struct ProgressHomeView: View {
                         // Wraps to a new line, all 12 badges don't fit in one row.
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 40, maximum: 40), spacing: MASpacing.sm)],
                                   alignment: .leading, spacing: MASpacing.sm) {
-                            ForEach(model.badges.filter(\.isEarned)) { BadgeIcon(progress: $0, size: 40) }
+                            ForEach(model.badges.filter(\.isEarned)) { BadgeIcon(badge: $0.badge, tier: $0.tier, size: 40) }
                         }
                         if let next = model.nextBadge {
                             Text("Next badge: \(next.badge.title) · \(next.current)/\(next.target)")
@@ -292,19 +292,21 @@ struct ProgressHomeView: View {
     }
 }
 
-// A badge tile. Locked badges show a lock icon and the word "Locked", not just a faded colour.
+// A round medal in bronze, silver or gold. Locked badges show a lock, not just a faded colour.
 struct BadgeIcon: View {
-    let progress: BadgeProgress
+    let badge: BadgeID
+    // nil while it's locked.
+    let tier: BadgeTier?
     var size: CGFloat = 48
 
     var body: some View {
-        Image(systemName: progress.isEarned ? progress.badge.icon : "lock.fill")
+        Image(systemName: tier == nil ? "lock.fill" : badge.icon)
             .font(.system(size: size * 0.42, weight: .semibold))
-            .foregroundStyle(progress.isEarned ? Color.ma.textOnPrimary : Color.ma.textMuted)
+            .foregroundStyle(tier == nil ? Color.ma.textMuted : Color.ma.textOnPrimary)
             .frame(width: size, height: size)
-            .background(progress.isEarned ? Color.ma.accent : Color.ma.bgSelected)
-            .clipShape(Circle())
-            .accessibilityLabel("\(progress.badge.title), \(progress.isEarned ? "earned" : "locked")")
+            .background(tier?.color ?? Color.ma.bgSelected, in: Circle())
+            .overlay { Circle().strokeBorder(tier?.edge ?? .clear, lineWidth: max(2, size * 0.06)) }
+            .accessibilityLabel("\(badge.title), \(tier?.title ?? "Locked")")
     }
 }
 

@@ -30,25 +30,49 @@ struct BadgesView: View {
                          subtitle: model.state == .ready ? "\(model.earnedCount) of \(BadgeID.allCases.count) earned" : nil)
 
             if model.state == .ready {
+                TierCounts(badges: model.badges)
                 LazyVGrid(columns: columns, spacing: MASpacing.md) {
                     ForEach(model.badges) { BadgeCard(progress: $0) }
                 }
+
+                // Shown together with the badges above. On their own first, they made the page open halfway down.
+                RoomSectionHeader(title: "Level badges · \(level) of \(LevelReward.allCases.count)")
+                LazyVGrid(columns: columns, spacing: MASpacing.md) {
+                    ForEach(LevelReward.allCases) { LevelBadgeCard(reward: $0, isEarned: $0.isUnlocked(atLevel: level)) }
+                }
+
+                InfoNote(text: "Win badges need multiplayer.",
+                         icon: "info.circle")
             } else {
                 ProgressStatusView(state: model.state) { Task { await model.load() } }
             }
-
-            RoomSectionHeader(title: "Level badges · \(level) of \(LevelReward.allCases.count)")
-            LazyVGrid(columns: columns, spacing: MASpacing.md) {
-                ForEach(LevelReward.allCases) { LevelBadgeCard(reward: $0, isEarned: $0.isUnlocked(atLevel: level)) }
-            }
-
-            InfoNote(text: "3× the goal: Silver. 5×: Gold.",
-                     icon: "medal")
-
-            InfoNote(text: "Win badges need multiplayer.",
-                     icon: "info.circle")
         }
         .task { await model.load() }
+    }
+}
+
+// How many badges are bronze, silver and gold, and what each colour needs.
+private struct TierCounts: View {
+    let badges: [BadgeProgress]
+
+    var body: some View {
+        AdaptiveStack(spacing: MASpacing.sm) {
+            ForEach(BadgeTier.allCases, id: \.self) { tier in
+                VStack(spacing: 2) {
+                    Label("\(badges.filter { $0.tier == tier }.count)", systemImage: "medal.fill")
+                        .font(MAFont.section)
+                    Text(tier.title)
+                        .font(MAFont.rowTitle)
+                    Text(tier == .bronze ? "The goal" : "\(tier.rawValue)× the goal")
+                        .font(MAFont.caption)
+                }
+                .foregroundStyle(Color.ma.textOnPrimary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, MASpacing.md)
+                .cardSurface(tier.color, edge: tier.edge)
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 
@@ -83,12 +107,15 @@ private struct BadgeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: MASpacing.sm) {
             HStack {
-                BadgeIcon(progress: progress, size: 44)
+                BadgeIcon(badge: progress.badge, tier: tier, size: 48)
                 Spacer()
                 Text(statusText)
                     .font(MAFont.contextLabel)
                     .textCase(.uppercase)
-                    .foregroundStyle(progress.isEarned ? Color.ma.textCorrect : Color.ma.textMuted)
+                    .foregroundStyle(tier == nil ? Color.ma.textMuted : Color.ma.textOnPrimary)
+                    .padding(.horizontal, tier == nil ? 0 : MASpacing.sm)
+                    .padding(.vertical, 4)
+                    .background(tier?.color ?? .clear, in: Capsule())
             }
             Text(progress.badge.title)
                 .font(MAFont.rowTitle)
@@ -100,7 +127,6 @@ private struct BadgeCard: View {
             // Before bronze it counts to the badge, after that to the next tier.
             if let goal = nextGoal, goal > 1 {
                 ProgressBarView(value: Double(progress.current) / Double(goal))
-                    // The empty part has the same colour as an earned card.
                 Text("\(progress.current)/\(goal)\(progress.isEarned ? " to \(nextTierName)" : "")")
                     .font(MAFont.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(Color.ma.textMuted)
@@ -108,21 +134,17 @@ private struct BadgeCard: View {
         }
         .padding(MASpacing.md)
         .frame(maxWidth: .infinity, minHeight: 170, maxHeight: .infinity, alignment: .topLeading)
-        .cardSurface(progress.isEarned ? Color.ma.bgSelected : Color.ma.bgSurface, radius: MARadius.lg)
+        .cardSurface(tier?.tint ?? Color.ma.bgSurface, radius: MARadius.lg, edge: tier?.edge ?? Color.ma.edge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(progress.badge.title), \(statusText)")
         .accessibilityValue(nextGoal.map { "\(progress.current) of \($0)" } ?? "Complete")
         .accessibilityHint(progress.badge.requirement)
     }
 
-    private var tier: BadgeTier? { BadgeEvaluator.tier(for: progress.badge, count: progress.current) }
+    private var tier: BadgeTier? { progress.tier }
     private var nextGoal: Int? { BadgeEvaluator.nextTierTarget(for: progress.badge, count: progress.current) }
 
-    // Badges with tiers show Bronze, Silver or Gold once earned.
-    private var statusText: String {
-        guard let tier else { return "Locked" }
-        return BadgeEvaluator.hasTiers(progress.badge) ? tier.title : "Earned"
-    }
+    private var statusText: String { tier?.title ?? "Locked" }
 
     private var nextTierName: String {
         tier == .bronze ? BadgeTier.silver.title : BadgeTier.gold.title

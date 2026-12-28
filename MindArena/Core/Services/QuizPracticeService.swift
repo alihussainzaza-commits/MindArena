@@ -56,7 +56,8 @@ struct FirestoreQuizPracticeService: QuizPracticeServiceProtocol {
                                  xp: result.xp, date: .now)
         let event = GameEvent(mode: .quiz, category: result.quiz.category,
                               correct: result.correct, total: result.total,
-                              quickCorrect: result.quickCorrect, isPerfect: result.isPerfect)
+                              quickCorrect: result.quickCorrect, finalDifficulty: result.difficulty,
+                              isPerfect: result.isPerfect)
         let userRef = Firestore.firestore().collection("users").document(uid)
         await GameRecorder(userRef: userRef).record(entry, event: event, countsForWeek: false)
     }

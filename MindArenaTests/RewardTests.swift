@@ -25,10 +25,11 @@ private final class SpyProgressService: ProgressServiceProtocol {
         return entries
     }
 
-    func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async -> Bool {
+    func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async throws -> [BadgeUnlock] {
         savedIDs.append(result.id)
         await Task.yield()
-        return saveWorks
+        if !saveWorks { throw URLError(.notConnectedToInternet) }
+        return [BadgeUnlock(badge: .curiousMind, tier: .bronze), BadgeUnlock(badge: .quickThinker, tier: .gold)]
     }
 
     func saveRoomMatch(_ result: MatchResult, room: GameRoom) async -> [BadgeUnlock]? { nil }
@@ -178,6 +179,27 @@ struct RewardTests {
                             correctIndex: copy.correctIndex, explanation: "")
         let questions = QuestionPool.unique(Array(SeedData.liveQuestions.prefix(2)) + [copy])
         #expect(questions.map(\.id) == ["ms1", "ms2"])
+    }
+
+    @Test func resultsShowTheBestNewBadge() async {
+        let model = await finishedMatch(SpyProgressService())
+        await model.nextQuestion()
+        #expect(model.newBadge == BadgeUnlock(badge: .quickThinker, tier: .gold))
+    }
+
+    @Test func sameScoreIsATie() {
+        func result(_ player: Int, _ atlas: Int) -> BotMatchResult {
+            BotMatchResult(playerScore: player, atlasScore: atlas, correct: 0, total: 10, xpEarned: 20, finalDifficulty: .easy)
+        }
+        #expect(result(0, 0).isDraw && !result(0, 0).playerWon)
+        #expect(result(200, 100).playerWon)
+        #expect(!result(100, 200).playerWon && !result(100, 200).isDraw)
+    }
+
+    @Test func personalBestNeedsAnEarlierGame() {
+        #expect(!GameRecorder.isBest(900, earlier: []))
+        #expect(GameRecorder.isBest(900, earlier: [300, 800]))
+        #expect(!GameRecorder.isBest(800, earlier: [300, 800]))
     }
 
     // MARK: Mini-games

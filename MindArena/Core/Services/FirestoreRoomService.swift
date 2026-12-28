@@ -353,13 +353,10 @@ struct FirestoreRoomService: RoomServiceProtocol {
         guard isFirebaseReady, let uid else { return await sample.result(for: room) }
         var latest = room
         try? await loadPlayers(into: &latest)
-        let ranked = (latest.players + latest.removedPlayers).sorted { $0.score > $1.score }
-        let standings = ranked.enumerated().map { place, player in
-            MatchStanding(id: player.id, place: place + 1, name: player.nickname,
-                          points: player.score, isCurrentUser: player.id == uid)
-        }
-        let me = ranked.first { $0.id == uid }
-        let place = (ranked.firstIndex { $0.id == uid } ?? ranked.count) + 1
+        let everyone = latest.players + latest.removedPlayers
+        let standings = MatchStanding.ranked(everyone, myID: uid)
+        let me = everyone.first { $0.id == uid }
+        let place = standings.first(where: \.isCurrentUser)?.place ?? standings.count + 1
         let correct = me?.correctCount ?? 0
         let total = max(room.questionCount, 1)
         let accuracy = Double(correct) / Double(total)
