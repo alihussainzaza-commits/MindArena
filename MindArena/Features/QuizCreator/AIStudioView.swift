@@ -75,7 +75,7 @@ final class AIStudioViewModel {
         guard let question = current else { return }
         // Opened for a brand-new quiz, so it's created with the first question.
         var quiz = await service.quizzes().first { $0.id == quizID }
-            ?? CreatorQuiz.blank(id: quizID, title: String(request.topic.trimmed.prefix(40)),
+            ?? CreatorQuiz.blank(id: quizID, title: request.suggestedTitle,
                                  category: request.category ?? .reasoning)
         let added = QuizQuestion(id: UUID().uuidString, text: question.text, options: question.options,
                                  correctIndex: question.correctIndex, explanation: question.explanation,
@@ -121,14 +121,25 @@ struct AIStudioView: View {
     var body: some View {
         @Bindable var model = model
         RoomScreen(navigationTitle: "AI studio") {
-            ScreenHeader(contextLabel: "Quiz Creator · AI studio", title: "AI question studio")
+            ScreenHeader(title: "AI questions")
 
             if model.failed {
                 failureCard
             }
 
-            MATextField(title: "Describe the questions you need", text: $model.request.topic,
-                        placeholder: "e.g. Number sequences for university students")
+            VStack(alignment: .trailing, spacing: MASpacing.xs) {
+                MATextField(title: "Describe the questions", text: $model.request.topic,
+                            placeholder: "e.g. Number patterns for beginners. Use small numbers and different rules.",
+                            lines: 5)
+                    .onChange(of: model.request.topic) { _, topic in
+                        if topic.count > AIRequest.maxLength { model.request.topic = String(topic.prefix(AIRequest.maxLength)) }
+                    }
+                Text("\(model.request.topic.count)/\(AIRequest.maxLength)")
+                    .font(MAFont.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(Color.ma.textMuted)
+                    .accessibilityLabel("\(model.request.topic.count) of \(AIRequest.maxLength) characters")
+            }
 
             HStack(spacing: MASpacing.md) {
                 VStack(alignment: .leading, spacing: MASpacing.xs) {
@@ -151,7 +162,7 @@ struct AIStudioView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            PrimaryButton(model.isGenerating ? "Generating…" : (model.failed ? "Try generating again" : "Generate questions"),
+            PrimaryButton(model.isGenerating ? "Working…" : (model.failed ? "Try again" : "Make questions"),
                           icon: "sparkles", isEnabled: model.request.isValid && !model.isGenerating) {
                 Task { await model.generate() }
             }
@@ -160,12 +171,12 @@ struct AIStudioView: View {
             if let draft = model.current {
                 preview(draft)
             } else if model.addedCount > 0 {
-                InfoNote(text: "\(model.addedCount) question\(model.addedCount == 1 ? "" : "s") added to your quiz as drafts.",
+                InfoNote(text: "\(model.addedCount) question\(model.addedCount == 1 ? "" : "s") added.",
                          icon: "checkmark.circle")
-                PrimaryButton("Back to quiz", icon: "chevron.left") { router.backToEditor(quizID) }
+                PrimaryButton("Back", icon: "chevron.left") { router.backToEditor(quizID) }
             }
 
-            InfoNote(text: "AI-generated questions are drafts, never published automatically. Review accuracy, duplicates and answer explanations. Added questions remain drafts until approved.",
+            InfoNote(text: "AI can be wrong. Check every question. An admin approves them.",
                      icon: "sparkles")
 
             // Lets the failure screen be tested with sample data. Real AI ignores it, so it's hidden.
@@ -189,10 +200,10 @@ struct AIStudioView: View {
                 Label("Question generation unavailable", systemImage: "exclamationmark.triangle.fill")
                     .font(MAFont.section)
                     .foregroundStyle(Color.ma.textError)
-                Text("The service did not respond. Your topic, settings and existing draft questions are still saved. Your ideas are safe.")
+                Text("AI didn't answer. Your work is saved.")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
-                SecondaryButton("Write questions manually", icon: "pencil") {
+                SecondaryButton("Write your own", icon: "pencil") {
                     router.backToEditor(quizID)
                 }
             }
@@ -203,7 +214,7 @@ struct AIStudioView: View {
     private func preview(_ draft: QuizQuestion) -> some View {
         VStack(alignment: .leading, spacing: MASpacing.md) {
             HStack {
-                RoomSectionHeader(title: "Generated preview · \(model.index + 1) of \(model.drafts.count)")
+                RoomSectionHeader(title: "Draft \(model.index + 1) of \(model.drafts.count)")
                 if model.drafts.count > 1 { TextLink("Next") { model.next() } }
             }
             CardView {
@@ -229,14 +240,14 @@ struct AIStudioView: View {
             .accessibilityElement(children: .combine)
             HStack(spacing: MASpacing.sm) {
                 SecondaryButton("Edit", icon: "pencil") { model.editing = draft }
-                SecondaryButton("Regenerate", icon: "arrow.clockwise") { Task { await model.regenerate() } }
+                SecondaryButton("New one", icon: "arrow.clockwise") { Task { await model.regenerate() } }
             }
-            SecondaryButton("Discard this AI draft", icon: "trash") { model.discard() }
-            PrimaryButton("Add this question to quiz", icon: "plus") {
+            SecondaryButton("Discard", icon: "trash") { model.discard() }
+            PrimaryButton("Add", icon: "plus") {
                 Task { await model.addCurrentToQuiz() }
             }
             if model.addFailed {
-                Label("The question couldn't be added. Check your connection and try again.",
+                Label("Couldn't add it. Check your connection.",
                       systemImage: "exclamationmark.triangle")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textError)
@@ -267,7 +278,7 @@ private struct EditAIQuestionSheet: View {
                                     .foregroundStyle(question.correctIndex == index ? Color.ma.textCorrect : Color.ma.textMuted)
                                     .frame(width: MASize.hitTarget, height: MASize.hitTarget)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             .accessibilityLabel("Mark \(LiveQuestion.letters[index]) as correct")
                             TextField("Answer \(LiveQuestion.letters[index])", text: $question.options[index])
                         }
@@ -277,8 +288,7 @@ private struct EditAIQuestionSheet: View {
                     TextField("Explanation", text: $question.explanation, axis: .vertical)
                 }
             }
-            .navigationTitle("Edit AI question")
-            .navigationBarTitleDisplayMode(.inline)
+            .screenTitle("Edit question", always: true)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

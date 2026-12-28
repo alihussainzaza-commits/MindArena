@@ -11,7 +11,7 @@ import SwiftUI
 enum MASpacing {
     // Left/right padding on a screen.
     static let page: CGFloat = 22
-    static let card: CGFloat = 14
+    static let card: CGFloat = 16
 
     static let xs: CGFloat = 4
     static let sm: CGFloat = 8
@@ -25,16 +25,18 @@ enum MASpacing {
 
 // Corner radius values.
 enum MARadius {
-    static let sm: CGFloat = 8
-    static let md: CGFloat = 14
-    static let lg: CGFloat = 18
-    static let hero: CGFloat = 22
-    static let tile: CGFloat = 12
+    static let sm: CGFloat = 12
+    static let md: CGFloat = 22
+    static let lg: CGFloat = 24
+    static let hero: CGFloat = 26
+    static let tile: CGFloat = 14
     static let full: CGFloat = 999
 }
 
 // Standard heights for buttons, inputs and icon tiles.
 enum MASize {
+    // The solid edge under cards and buttons.
+    static let edge: CGFloat = 4
     static let button: CGFloat = 46
     static let buttonLarge: CGFloat = 54
     static let input: CGFloat = 48

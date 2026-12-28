@@ -32,9 +32,7 @@ struct SignUpView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Create your account",
-                             title: "Sign up",
-                             subtitle: "Choose how you want to use MindArena.")
+                ScreenHeader(title: "Sign up")
 
                 VStack(spacing: MASpacing.md) {
                     MATextField(title: "Display name", text: $displayName,
@@ -64,7 +62,7 @@ struct SignUpView: View {
                 }
 
                 if selectedRole.requiresApproval {
-                    Label("Your request goes to an admin for approval. You can play as a Player in the meantime.",
+                    Label("An admin must approve this. You can play while you wait.",
                           systemImage: "clock")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textWarning)
@@ -76,14 +74,14 @@ struct SignUpView: View {
                     ErrorBanner(message: error)
                 }
 
-                PrimaryButton(isSubmitting ? "Creating account…" : "Sign up as \(selectedRole.displayName)",
+                PrimaryButton(isSubmitting ? "Creating…" : "Sign up as \(selectedRole.displayName)",
                               icon: "person.badge.plus",
                               isEnabled: canSubmit) {
                     submit()
                 }
 
                 HStack(spacing: MASpacing.xs) {
-                    Text("Already have an account?")
+                    Text("Have an account?")
                         .font(MAFont.body)
                         .foregroundStyle(Color.ma.textMuted)
                     TextLink("Login") { path.append(.login) }
@@ -95,11 +93,10 @@ struct SignUpView: View {
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Sign up")
+        .screenTitle("Sign up")
         // An error from another screen shouldn't show up here.
         .onAppear { session.authErrorMessage = nil }
-        .navigationBarTitleDisplayMode(.inline)
-    }
+            }
 
     private func submit() {
         isSubmitting = true

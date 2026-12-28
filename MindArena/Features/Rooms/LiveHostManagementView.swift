@@ -278,7 +278,7 @@ struct LiveHostManagementView: View {
             }
         }
         .navigationBarBackButtonHidden()
-        .toolbar(.hidden, for: .tabBar)
+        .hidesTabBar()
         .task { await model.start() }
         .onChange(of: model.isFinished) { _, finished in
             if finished { router.replaceTop(with: .results(model.room)) }
@@ -288,11 +288,10 @@ struct LiveHostManagementView: View {
     private var monitor: some View {
         @Bindable var model = model
         return RoomScreen(navigationTitle: model.room.name, isWide: true) {
-            ScreenHeader(contextLabel: "Challenge Host · \(model.isPaused ? "Paused" : "Live")",
-                         title: model.room.name)
+            ScreenHeader(contextLabel: model.isPaused ? "Paused" : "Live", title: model.room.name)
 
             if model.isOffline {
-                InfoNote(text: "You're offline. The game is paused for the players. Reconnect in \(model.offlineSecondsLeft) seconds or it ends with the points earned so far.",
+                InfoNote(text: "You're offline. Come back in \(model.offlineSecondsLeft) seconds or the game ends.",
                          icon: "wifi.slash", tint: Color.ma.textWarning)
             }
 
@@ -311,20 +310,20 @@ struct LiveHostManagementView: View {
                 }
 
                 VStack(alignment: .leading, spacing: MASpacing.md) {
-                    RoomSectionHeader(title: "Live controls")
+                    RoomSectionHeader(title: "Controls")
                     AdaptiveStack(spacing: MASpacing.sm) {
-                        SecondaryButton(model.isPaused ? "Resume" : "Pause game",
+                        SecondaryButton(model.isPaused ? "Resume" : "Pause",
                                         icon: model.isPaused ? "play.fill" : "pause.fill") {
                             model.togglePause()
                         }
-                        SecondaryButton("Skip question", icon: "forward.end") {
+                        SecondaryButton("Skip", icon: "forward.end") {
                             model.skipQuestion()
                         }
                     }
                 }
             } trailing: {
                 VStack(alignment: .leading, spacing: MASpacing.md) {
-                    RoomSectionHeader(title: "Manage players", actionTitle: "Invite code") {
+                    RoomSectionHeader(title: "Players", actionTitle: "Invite") {
                         showShare = true
                     }
                     VStack(spacing: MASpacing.sm) {
@@ -339,17 +338,9 @@ struct LiveHostManagementView: View {
                 Button(role: .destructive) {
                     model.showEndConfirmation = true
                 } label: {
-                    Label("End game for everyone", systemImage: "stop.fill")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: MASize.buttonLarge)
-                        .foregroundStyle(Color.ma.textError)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                                .stroke(Color.ma.textError, lineWidth: 1)
-                        )
+                    ButtonLabel(title: "End game", icon: "stop.fill", style: .destructive)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
         .sheet(isPresented: $showShare) {
@@ -370,7 +361,7 @@ struct LiveHostManagementView: View {
     private var questionCard: some View {
         CardView {
             VStack(alignment: .leading, spacing: MASpacing.sm) {
-                Text("Current question · \(model.room.categoryName)")
+                Text(model.room.categoryName)
                     .font(MAFont.contextLabel)
                     .textCase(.uppercase)
                     .foregroundStyle(Color.ma.textMuted)
@@ -382,11 +373,11 @@ struct LiveHostManagementView: View {
                           systemImage: "checkmark.circle.fill")
                         .font(MAFont.caption.weight(.semibold))
                         .foregroundStyle(Color.ma.textCorrect)
-                    Text("Only you can see the correct answer.")
+                    Text("Only you see this.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 } else {
-                    ProgressView(model.questionsFailed ? "The questions couldn't be loaded. Trying again…" : "Loading questions…")
+                    LoadingView(text: model.questionsFailed ? "Couldn't load. Trying again…" : "Loading…")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -401,18 +392,18 @@ struct LiveHostManagementView: View {
                 Label("Match paused", systemImage: "pause.circle.fill")
                     .font(MAFont.section)
                     .foregroundStyle(Color.ma.textWarning)
-                Text("Players see: Waiting for host")
+                Text("Paused")
                     .font(MAFont.rowTitle)
                     .foregroundStyle(Color.ma.textPrimary)
-                Text("The timer is frozen. Submitted answers are preserved; unanswered questions remain locked until you resume.")
+                Text("Answers are saved.")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
-                Text("Question \(model.room.currentQuestion) of \(model.totalQuestions) · \(model.answeredCount) of \(model.activePlayers.count) players answered")
+                Text("Question \(model.room.currentQuestion) of \(model.totalQuestions) · \(model.answeredCount) of \(model.activePlayers.count) answered")
                     .font(MAFont.caption.weight(.semibold))
                     .foregroundStyle(Color.ma.textPrimary)
                 AdaptiveStack(spacing: MASpacing.sm) {
-                    PrimaryButton("Resume match", icon: "play.fill") { model.togglePause() }
-                    SecondaryButton("End match early") { model.showEndConfirmation = true }
+                    PrimaryButton("Resume", icon: "play.fill") { model.togglePause() }
+                    SecondaryButton("End game") { model.showEndConfirmation = true }
                 }
             }
         }
@@ -453,20 +444,15 @@ private struct LivePlayerRow: View {
         }
         .padding(.horizontal, MASpacing.md)
         .padding(.vertical, MASpacing.sm)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
     }
 
     private var statusText: String {
         switch player.connection {
-        case .removed: return "Removed · \(player.score.formatted()) pts kept"
-        case .left: return "Left after 45 s · \(player.score.formatted()) pts kept"
-        case .disconnected: return "Reconnecting · seat held for 45 s"
-        case .connected: return "Connected · \(player.hasAnswered ? "Answered" : "Answering")"
+        case .removed: return "Removed · \(player.score.formatted()) points"
+        case .left: return "Left · \(player.score.formatted()) points"
+        case .disconnected: return "Reconnecting… seat saved for 45s"
+        case .connected: return player.hasAnswered ? "Answered" : "Answering"
         }
     }
 }
@@ -479,26 +465,19 @@ struct EndGameSheet: View {
 
     var body: some View {
         NavigationStack {
-            RoomScreen(navigationTitle: "End match") {
-                ScreenHeader(contextLabel: "Challenge Host · Live game",
-                             title: "End the match early?",
-                             subtitle: "End for all \(playerCount) players")
-                InfoNote(text: "The current question closes. Final standings use earned points only. This cannot be resumed.",
+            RoomScreen(navigationTitle: "End game") {
+                ScreenHeader(title: "End the game?",
+                             subtitle: "For all \(playerCount) players")
+                InfoNote(text: "You can't undo this. Points so far count.",
                          icon: "exclamationmark.triangle", tint: Color.ma.textWarning)
                 VStack(spacing: MASpacing.sm) {
                     Button(role: .destructive) {
                         dismiss()
                         onConfirm()
                     } label: {
-                        Label("Confirm and show standings", systemImage: "stop.fill")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: MASize.buttonLarge)
-                            .foregroundStyle(Color.ma.textOnPrimary)
-                            .background(Color.ma.wrong)
-                            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+                        ButtonLabel(title: "End game", icon: "stop.fill", style: .destructive)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     SecondaryButton("Keep playing") { dismiss() }
                 }
             }
@@ -532,35 +511,28 @@ struct HostMatchResultsView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Results", isWide: true) {
-            ScreenHeader(contextLabel: "\(router.isFriendRoom ? "Friend room" : "Challenge Host") · \(room.name)",
-                         title: "Match complete",
-                         subtitle: "\(room.quizTitle) · \(room.players.count) players")
+            ResultsHeader(title: "Game over", subtitle: "\(room.quizTitle) · \(room.players.count) players", standings: standings,
+                          myColor: session?.currentUser?.avatarTint ?? Color.ma.primary)
 
             LevelUpCard()
 
             if let result = mine.result {
+                if let badge = result.badgeTitle { NewBadgeCard(title: badge, detail: result.badgeDetail) }
+
                 AdaptiveStack {
-                    MetricTile(value: result.points.formatted(), label: "Your points", icon: "star")
+                    MetricTile(count: result.points, label: "Points", icon: "star")
                     MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct", icon: "checkmark")
-                    MetricTile(value: "+\(result.xpEarned)", label: "XP earned", icon: "bolt")
+                    MetricTile(count: result.xpEarned, sign: "+", label: "XP", icon: "bolt")
                 }
             }
 
             SideBySide {
-                VStack(alignment: .leading, spacing: MASpacing.md) {
-                    RoomSectionHeader(title: "Final standings")
-                    if standings.isEmpty {
-                        EmptyStateView(icon: "person.2", title: "No players", message: "Nobody joined this match.")
-                    } else {
-                        VStack(spacing: MASpacing.sm) {
-                            ForEach(standings) { StandingRow(standing: $0) }
-                        }
-                    }
+                if standings.isEmpty {
+                    EmptyStateView(icon: "person.2", title: "No players")
                 }
+                OtherPlaces(standings: standings)
+                InfoNote(text: "Scores and XP are saved.", icon: "checkmark.seal")
             } trailing: {
-                InfoNote(text: "Scores are saved. Players receive match XP and eligible badges; early-ended matches award only earned points.",
-                         icon: "checkmark.seal")
-
                 VStack(spacing: MASpacing.sm) {
                     if router.isFriendRoom {
                         PrimaryButton("Done", icon: "checkmark") { router.popToRoot() }
@@ -574,7 +546,7 @@ struct HostMatchResultsView: View {
                         SecondaryButton("Review answers", icon: "list.bullet.clipboard") { showReview = true }
                     }
                     if !router.isFriendRoom {
-                        SecondaryButton("Back to hosting hub", icon: "chevron.left") {
+                        SecondaryButton("Back", icon: "chevron.left") {
                             router.popToRoot()
                         }
                     }
@@ -582,6 +554,10 @@ struct HostMatchResultsView: View {
             }
         }
         .navigationBarBackButtonHidden()
+        // A host who only watched celebrates the winner.
+        .overlay {
+            if !standings.isEmpty { ResultEffect(isWin: !room.hostPlays || standings[0].isCurrentUser) }
+        }
         .navigationDestination(isPresented: $showReview) { AnswerReviewView(model: mine) }
         .task {
             guard room.hostPlays, mine.result == nil else { return }

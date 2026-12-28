@@ -81,8 +81,7 @@ struct QuestionReviewView: View {
         @Bindable var model = model
         let question = model.question
         RoomScreen(navigationTitle: "Review") {
-            ScreenHeader(contextLabel: model.isPending ? "Submission \(model.position) of \(model.pendingTotal)" : "Admin · \(question.status.title)",
-                         title: "Review a question")
+            ScreenHeader(contextLabel: model.isPending ? "\(model.position) of \(model.pendingTotal)" : question.status.title, title: "Review question")
 
             CardView {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
@@ -146,7 +145,7 @@ struct QuestionReviewView: View {
 
     private var checklist: some View {
         VStack(alignment: .leading, spacing: MASpacing.sm) {
-            RoomSectionHeader(title: "Quality checklist")
+            RoomSectionHeader(title: "Checklist")
             ForEach(QualityCheck.allCases) { check in
                 let isOn = model.checks.contains(check)
                 Button {
@@ -164,7 +163,7 @@ struct QuestionReviewView: View {
                     .frame(minHeight: MASize.hitTarget)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
             }
         }
@@ -172,8 +171,8 @@ struct QuestionReviewView: View {
 
     private var feedbackField: some View {
         @Bindable var model = model
-        return MATextField(title: "Feedback to creator", text: $model.feedback,
-                           placeholder: "Add a note (required when rejecting)")
+        return MATextField(title: "Feedback", text: $model.feedback,
+                           placeholder: "Needed to reject", lines: 3)
     }
 
     private var actions: some View {
@@ -188,10 +187,10 @@ struct QuestionReviewView: View {
                     }
                 }
             }
-            Text(model.canApprove ? "Approval adds the question to the publishable quiz." : "Tick all three checks to approve.")
+            Text(model.canApprove ? "Ready to approve." : "Tick all three to approve.")
                 .font(MAFont.caption)
                 .foregroundStyle(Color.ma.textMuted)
-            Text("Rejected questions return to \(model.question.creatorName) with your feedback.")
+            Text("Rejected questions go back to \(model.question.creatorName).")
                 .font(MAFont.caption)
                 .foregroundStyle(Color.ma.textMuted)
         }
@@ -207,24 +206,24 @@ private struct RejectionFeedbackSheet: View {
     var body: some View {
         NavigationStack {
             RoomScreen(navigationTitle: "Reject") {
-                ScreenHeader(contextLabel: "Admin · Review", title: "Return with clear feedback",
-                             subtitle: "Return this question only. Other approved questions keep their status.")
+                ScreenHeader(title: "Reject question",
+                             subtitle: "Only this question goes back.")
                 MATextField(title: "Feedback (required)", text: $model.feedback,
-                            placeholder: "e.g. Please explain the doubling rule in a complete sentence.")
+                            placeholder: "e.g. Please explain the doubling rule in a complete sentence.", lines: 3)
                 if !model.hasFeedback {
                     Label("Rejection is blocked until you add feedback.", systemImage: "exclamationmark.circle")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textError)
                 }
-                InfoNote(text: "The creator sees your exact feedback and can edit and resubmit.", icon: "text.bubble")
+                InfoNote(text: "The creator sees this feedback.", icon: "text.bubble")
                 VStack(spacing: MASpacing.sm) {
-                    DestructiveButton(title: "Confirm rejection with feedback", icon: "arrow.uturn.backward") {
+                    DestructiveButton(title: "Reject", icon: "arrow.uturn.backward") {
                         dismiss()
                         onConfirm()
                     }
                     .disabled(!model.hasFeedback)
                     .opacity(model.hasFeedback ? 1 : 0.5)
-                    SecondaryButton("Cancel and continue reviewing") { dismiss() }
+                    SecondaryButton("Cancel") { dismiss() }
                 }
             }
         }
@@ -239,22 +238,22 @@ struct QuestionApprovedView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Approved") {
-            ScreenHeader(contextLabel: "Admin · Review", title: "Question approved")
+            ScreenHeader(title: "Question approved")
             CardView(fill: Color.ma.bgSelected) {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     Label("Answer and explanation verified", systemImage: "checkmark.seal.fill")
                         .font(MAFont.section)
                         .foregroundStyle(Color.ma.textCorrect)
-                    Text("The question is approved; \(question.creatorName) is notified.")
+                    Text("\(question.creatorName) was told.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textPrimary)
                 }
             }
             .accessibilityElement(children: .combine)
-            InfoNote(text: "Quiz status: awaiting remaining question approvals. A partial approval does not publish an entire quiz.",
+            InfoNote(text: "The quiz is published when every question is approved.",
                      icon: "info.circle")
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Next question in queue", icon: "arrow.right") {
+                PrimaryButton("Next question", icon: "arrow.right") {
                     Task {
                         if let next = await FirestoreReviewService().queue().first(where: { $0.status == .pending }) {
                             router.replaceTop(with: .question(next))
@@ -263,7 +262,7 @@ struct QuestionApprovedView: View {
                         }
                     }
                 }
-                SecondaryButton("Back to review queue", icon: "chevron.left") { router.backToQueue() }
+                SecondaryButton("Back", icon: "chevron.left") { router.backToQueue() }
             }
         }
         .navigationBarBackButtonHidden()
@@ -276,8 +275,8 @@ struct QuestionRejectedView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Rejected") {
-            ScreenHeader(contextLabel: "Admin · Review", title: "Feedback delivered",
-                         subtitle: "Question returned to \(question.creatorName)")
+            ScreenHeader(title: "Question rejected",
+                         subtitle: "Sent back to \(question.creatorName)")
             CardView {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     Label("Status: Rejected · Revision needed", systemImage: "arrow.uturn.backward.circle.fill")
@@ -289,13 +288,13 @@ struct QuestionRejectedView: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            InfoNote(text: "This question is not playable. The creator has been notified. Reviewer, reason and timestamp are saved in the audit trail.",
+            InfoNote(text: "The creator was told. Nobody can play this question.",
                      icon: "doc.text.magnifyingglass")
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("View moderation activity", icon: "chart.bar") {
+                PrimaryButton("View activity", icon: "chart.bar") {
                     router.replaceTop(with: .activity)
                 }
-                SecondaryButton("Back to review queue", icon: "chevron.left") { router.backToQueue() }
+                SecondaryButton("Back", icon: "chevron.left") { router.backToQueue() }
             }
         }
         .navigationBarBackButtonHidden()

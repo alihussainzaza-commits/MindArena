@@ -24,11 +24,17 @@ struct MindArenaApp: App {
     // One shared session for the whole app, passed down through the environment.
     @State private var session = SessionStore(auth: FirebaseAuthService())
 
+    // Atlas lives as long as the app, so he only says hello once per launch.
+    @State private var atlas = AtlasDirector()
+
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environment(session)
+                .environment(atlas)
                 .modifier(AppPreferencesModifier(user: session.currentUser))
+                // With an Arabic keyboard, empty text fields jumped to the right side.
+                .multilineTextAlignment(strategy: .layoutBased)
         }
     }
 }

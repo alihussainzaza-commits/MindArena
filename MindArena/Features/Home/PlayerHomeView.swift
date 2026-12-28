@@ -9,141 +9,154 @@ import SwiftUI
 
 // Screens the player home can push to.
 enum HomeRoute: Hashable {
+    case mode(GameMode)
     case category(Category)
     case levelsInfo
     case miniGame(MiniGameKind, Difficulty)
     case quiz(QuizSummary, Difficulty)
 }
 
-// The player's main screen: their level card, the game modes, the categories
-// grid and the next event.
+// The three game modes on the home screen.
+enum GameMode: String, Identifiable {
+    case multiplayer, atlas, tournaments
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .multiplayer: "Multiplayer"
+        case .atlas: "Bot opponent"
+        case .tournaments: "Tournaments"
+        }
+    }
+
+    var kind: CharacterKind {
+        switch self {
+        case .multiplayer: .players
+        case .atlas: .atlas
+        case .tournaments: .trophy
+        }
+    }
+}
+
+// The player's main screen: their level, the game modes, the categories
+// and the next event.
 struct PlayerHomeView: View {
     @Environment(SessionStore.self) private var session
+    @ReducedMotion private var reduceMotion
+    @Namespace private var cards
+    @State private var path = NavigationPath()
+    // The card that is opening or whose page is open.
+    @State private var openCard: String?
+    // Loading that starts on the tap, before the page is there.
+    @State private var rooms: RoomBrowserViewModel?
+    @State private var tournaments: TournamentListViewModel?
+    @State private var quizzes: Task<[QuizSummary], Never>?
     @State private var nextEvent: Tournament?
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var model = CatalogViewModel()
+    @Environment(AtlasDirector.self) private var atlas: AtlasDirector?
 
     private var user: AppUser { session.currentUser ?? SeedData.player }
 
-    // Wider tiles on iPad, narrower on iPhone.
-    private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: sizeClass == .regular ? 220 : 150), spacing: MASpacing.md)]
-    }
-
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: MASpacing.xl) {
-                LevelUpCard()
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: MASpacing.xl) {
+                    LevelHeader(user: user)
 
-                welcomeCard
+                    LevelUpCard()
 
-                section("Game modes") {
-                    VStack(spacing: MASpacing.sm) {
-                        NavigationLink(value: RoomRoute.browser) {
-                            ListRow(title: "Multiplayer",
-                                    detail: "Compete live in a quiz room",
-                                    icon: "person.2", tint: Color.ma.reasoning, trailing: "Play")
-                        }
-                        NavigationLink(value: BotRoute.setup) {
-                            ListRow(title: "Bot opponent · Atlas",
-                                    detail: "Practice against the adaptive AI rival",
-                                    icon: "cpu", tint: Color.ma.creativity, trailing: "Play")
-                        }
-                        NavigationLink(value: TournamentRoute.listing) {
-                            ListRow(title: "Tournaments",
-                                    detail: "Join a knockout and climb the bracket",
-                                    icon: "trophy", tint: Color.ma.general, trailing: "View")
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                section("Practice by category") {
-                    LazyVGrid(columns: columns, spacing: MASpacing.md) {
-                        ForEach(model.categories) { category in
-                            NavigationLink(value: HomeRoute.category(category)) {
-                                CategoryTile(category: category)
+                    section("Game modes") {
+                        VStack(spacing: MASpacing.md) {
+                            modeCard(.multiplayer, isMain: true)
+                            CardRows(items: [GameMode.atlas, .tournaments]) { mode, isWide in
+                                modeCard(mode, isWide: isWide)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
-                }
 
-                if let nextEvent {
-                    NavigationLink(value: nextEvent.isRegistered ? TournamentRoute.details(nextEvent) : .registration(nextEvent)) {
-                        nextEventCard(nextEvent)
+                    section("Practice") {
+                        CardRows(items: model.categories) { category, isWide in
+                            CharacterCard(title: category.name, line: category.token.shortLine, button: "Play",
+                                          kind: CharacterKind(category: category.token), isWide: isWide, isOpen: openCard == category.id) {
+                                open(category.id, .category(category))
+                            }
+                            .matchedTransitionSource(id: category.id, in: cards)
+                        }
                     }
-                    .buttonStyle(.plain)
-                }
 
+                    if let nextEvent {
+                        NavigationLink(value: nextEvent.isRegistered ? TournamentRoute.details(nextEvent) : .registration(nextEvent)) {
+                            nextEventCard(nextEvent)
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                }
+                .padding(.horizontal, MASpacing.page)
+                .padding(.bottom, MASpacing.xl)
+                .frame(maxWidth: MASpacing.readableWidth)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
-            .frame(maxWidth: MASpacing.readableWidth)
-            .frame(maxWidth: .infinity)
+            // Every touch and scroll tells Atlas that someone is there.
+            .simultaneousGesture(TapGesture().onEnded { atlas?.touched() })
+            .onScrollPhaseChange { _, phase in
+                if phase != .idle { atlas?.touched() }
+            }
+            .maScreenBackground()
+            .screenTitle("Play", darkHeader: true)
+            .navigationDestination(for: HomeRoute.self) { destination(for: $0) }
+            // Back on this page, also after a swipe. A cancelled swipe doesn't change the path.
+            .onChange(of: path.isEmpty) { _, isHome in
+                if isHome { openCard = nil }
+            }
+            .roomDestinations()
+            .tournamentDestinations()
+            .botDestinations()
+            .task { await model.loadCategories() }
+            .task { await session.refreshWeeklyRank() }
+            .task { nextEvent = await Self.findNextEvent() }
         }
-        .maScreenBackground()
-        .navigationTitle("Play")
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: HomeRoute.self) { destination(for: $0) }
-        .roomDestinations()
-        .tournamentDestinations()
-        .botDestinations()
-        .task { await model.loadCategories() }
-        .task { await session.refreshWeeklyRank() }
-        .task { nextEvent = await Self.findNextEvent() }
     }
 
     // MARK: Pieces of the screen
 
-    private var welcomeCard: some View {
-        CardView {
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                HStack(spacing: MASpacing.md) {
-                    AvatarInitials(name: user.displayName, size: 52, tint: user.avatarTint,
-                                   hasGoldRing: user.has(.mastermind))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(user.role.displayName) · \(user.displayName)".uppercased())
-                            .font(MAFont.contextLabel)
-                            .foregroundStyle(Color.ma.textMuted)
-                        Text("Level \(user.level) · \(LevelSystem.title(forLevel: user.level))")
-                            .font(MAFont.section)
-                            .foregroundStyle(Color.ma.textPrimary)
-                    }
-                    Spacer()
-                    LevelBadge(reward: LevelSystem.reward(forLevel: user.level), size: 44)
-                }
-                ProgressBarView(value: LevelSystem.progressInLevel(fromTotalXP: user.totalXP))
-                HStack {
-                    Text("\(user.totalXP.formatted()) XP")
-                        .font(MAFont.caption)
-                        .foregroundStyle(Color.ma.textMuted)
-                    Spacer()
-                    let toNext = LevelSystem.xpToNextLevel(fromTotalXP: user.totalXP)
-                    if toNext > 0 {
-                        Text("\(toNext.formatted()) XP to Level \(user.level + 1)")
-                            .font(MAFont.caption)
-                            .foregroundStyle(Color.ma.textMuted)
-                    }
-                }
-                if user.level < LevelReward.allCases.count {
-                    let next = LevelSystem.reward(forLevel: user.level + 1)
-                    Label("Level \(next.level) unlocks: \(next.unlockTitle)", systemImage: "lock")
-                        .font(MAFont.caption)
-                        .foregroundStyle(Color.ma.textPrimary)
-                }
-                HStack(spacing: MASpacing.md) {
-                    Label(user.weeklyRank > 0 ? "Weekly rank #\(user.weeklyRank)" : "Not ranked this week", systemImage: "chart.bar")
-                    Spacer()
-                    NavigationLink(value: HomeRoute.levelsInfo) {
-                        Text("Levels & XP")
-                            .font(MAFont.caption.weight(.medium))
-                            .foregroundStyle(Color.ma.textLink)
-                    }
-                }
-                .font(MAFont.caption)
-                .foregroundStyle(Color.ma.textMuted)
-            }
+    private func modeCard(_ mode: GameMode, isMain: Bool = false, isWide: Bool = false) -> some View {
+        CharacterCard(title: mode.title, button: mode == .tournaments ? "View" : "Play", kind: mode.kind,
+                      isWide: isWide, isMain: isMain, isOpen: openCard == mode.id) {
+            open(mode.id, .mode(mode))
+        }
+        .matchedTransitionSource(id: mode.id, in: cards)
+    }
+
+    // The colour grows for a moment and then the page zooms out of the card.
+    private func open(_ card: String, _ route: HomeRoute) {
+        // A second tap does nothing while the first one is opening.
+        guard openCard == nil, path.isEmpty else { return }
+        openCard = card
+        startLoading(route)
+        guard !reduceMotion else {
+            path.append(route)
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(0.22))
+            guard openCard == card, path.isEmpty else { return }
+            path.append(route)
+        }
+    }
+
+    private func startLoading(_ route: HomeRoute) {
+        switch route {
+        case .mode(.multiplayer):
+            rooms = RoomBrowserViewModel()
+            rooms?.loadEarly()
+        case .mode(.tournaments):
+            tournaments = TournamentListViewModel()
+            tournaments?.loadEarly()
+        case .category(let category):
+            quizzes = Task { await model.quizzes(for: category.token) }
+        default:
+            break
         }
     }
 
@@ -155,7 +168,7 @@ struct PlayerHomeView: View {
     }
 
     private func nextEventCard(_ event: Tournament) -> some View {
-        CardView(fill: Color.ma.bgSelected) {
+        CardView {
             HStack(spacing: MASpacing.md) {
                 Image(systemName: "calendar")
                     .font(.title3)
@@ -173,25 +186,9 @@ struct PlayerHomeView: View {
         }
     }
 
-    // Small helper for a titled section with an optional link on the right.
-    @ViewBuilder
-    private func section<Content: View>(_ title: String,
-                                        trailing: (String, HomeRoute)? = nil,
-                                        @ViewBuilder content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: MASpacing.md) {
-            HStack {
-                Text(title)
-                    .font(MAFont.section)
-                    .foregroundStyle(Color.ma.textPrimary)
-                Spacer()
-                if let trailing {
-                    NavigationLink(value: trailing.1) {
-                        Text(trailing.0)
-                            .font(MAFont.caption.weight(.medium))
-                            .foregroundStyle(Color.ma.textLink)
-                    }
-                }
-            }
+            RoomSectionHeader(title: title)
             content()
         }
     }
@@ -199,8 +196,18 @@ struct PlayerHomeView: View {
     @ViewBuilder
     private func destination(for route: HomeRoute) -> some View {
         switch route {
+        case .mode(let mode):
+            Group {
+                switch mode {
+                case .multiplayer: RoomBrowserView(model: rooms)
+                case .atlas: BotSetupView()
+                case .tournaments: TournamentListingView(model: tournaments)
+                }
+            }
+            .opensFromCard(id: mode.id, in: cards)
         case .category(let category):
-            CategoryQuizzesView(category: category)
+            CategoryQuizzesView(category: category, early: quizzes)
+                .opensFromCard(id: category.id, in: cards)
         case .levelsInfo:
             LevelsInfoView()
         case .miniGame(let kind, let difficulty):
@@ -215,47 +222,11 @@ struct PlayerHomeView: View {
     }
 }
 
-// One square tile in the categories grid.
-struct CategoryTile: View {
-    let category: Category
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: MASpacing.sm) {
-            Image(systemName: category.icon)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(Color.ma.textOnPrimary)
-                .frame(width: MASize.iconTile, height: MASize.iconTile)
-                .background(category.color)
-                .clipShape(RoundedRectangle(cornerRadius: MARadius.tile, style: .continuous))
-            Text(category.name)
-                .font(MAFont.rowTitle)
-                .foregroundStyle(Color.ma.textPrimary)
-            Text(category.detail)
-                .font(MAFont.caption)
-                .foregroundStyle(Color.ma.textMuted)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(MASpacing.md)
-        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(category.name). \(category.detail)")
-    }
-}
-
 #Preview {
-    NavigationStack {
-        PlayerHomeView()
-            .environment({
-                let store = SessionStore()
-                store.debugSignIn(as: SeedData.player)
-                return store
-            }())
-    }
+    PlayerHomeView()
+        .environment({
+            let store = SessionStore()
+            store.debugSignIn(as: SeedData.player)
+            return store
+        }())
 }

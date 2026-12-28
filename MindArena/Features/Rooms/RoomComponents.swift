@@ -12,21 +12,23 @@ struct RoomScreen<Content: View>: View {
     let navigationTitle: String
     // Screens with two columns use more of the iPad's width.
     var isWide = false
+    var spacing: CGFloat = MASpacing.xl
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: MASpacing.xl) {
+            VStack(alignment: .leading, spacing: spacing) {
                 content()
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: isWide ? 1040 : MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
         .maScreenBackground()
-        .navigationTitle(navigationTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(navigationTitle)
     }
 }
 
@@ -121,15 +123,14 @@ struct FilterChipBar<T: Hashable>: View {
                         selection = option
                     } label: {
                         Text(titleFor(option))
-                            .font(MAFont.caption.weight(isSelected ? .semibold : .regular))
+                            .font(MAFont.caption.weight(.bold))
                             .foregroundStyle(isSelected ? Color.ma.textOnPrimary : Color.ma.textPrimary)
-                            .padding(.horizontal, MASpacing.md)
-                            .frame(minHeight: 36)
+                            .padding(.horizontal, MASpacing.lg)
+                            .frame(minHeight: MASize.hitTarget)
                             .background(isSelected ? Color.ma.primary : Color.ma.bgSurface)
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(isSelected ? Color.clear : Color.ma.borderInk, lineWidth: 1))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
                 }
             }
@@ -144,38 +145,58 @@ struct InfoNote: View {
     var tint: Color = Color.ma.highlight
 
     var body: some View {
-        CardView(fill: Color.ma.bgSelected) {
-            HStack(alignment: .top, spacing: MASpacing.md) {
-                Image(systemName: icon)
-                    .foregroundStyle(tint)
-                    .accessibilityHidden(true)
-                Text(text)
-                    .font(MAFont.caption)
-                    .foregroundStyle(Color.ma.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        HStack(alignment: .top, spacing: MASpacing.md) {
+            Image(systemName: icon)
+                .foregroundStyle(tint)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(MAFont.caption)
+                .foregroundStyle(Color.ma.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
+        .padding(MASpacing.card)
+        .background(Color.ma.bgHighlight, in: RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
 
-// Coloured tile with the category icon.
+// Coloured tile with the category's character.
 struct CategoryIconTile: View {
     let category: CategoryToken
     var size: CGFloat = MASize.iconTile
 
-    private var icon: String {
-        SeedData.categories.first { $0.token == category }?.icon ?? "questionmark"
+    var body: some View {
+        CharacterView(kind: CharacterKind(category: category), size: size * 0.74)
+            .frame(width: size, height: size)
+            .background(category.color, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+            .accessibilityHidden(true)
     }
+}
+
+// What a room plays: category, questions and time.
+struct RoomSummary: View {
+    let room: GameRoom
+    var showsName = true
 
     var body: some View {
-        Image(systemName: icon)
-            .font(.system(size: size * 0.45, weight: .semibold))
-            .foregroundStyle(Color.ma.textOnPrimary)
-            .frame(width: size, height: size)
-            .background(category.color)
-            .clipShape(RoundedRectangle(cornerRadius: MARadius.tile, style: .continuous))
-            .accessibilityHidden(true)
+        HStack(spacing: MASpacing.md) {
+            CategoryIconTile(category: room.category, size: 52)
+            VStack(alignment: .leading, spacing: 2) {
+                if showsName {
+                    Text(room.name)
+                        .font(MAFont.section)
+                        .foregroundStyle(Color.ma.textPrimary)
+                }
+                Text("\(room.categoryName) · \(room.questionCount) questions · \(room.hasTimer ? "\(room.timerSeconds)s" : "No timer")")
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+                Text("by \(room.hostName)")
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -184,36 +205,17 @@ struct RoomCard: View {
     let room: GameRoom
 
     var body: some View {
-        CardView(fill: Color.ma.bgSurface) {
+        CardView(cornerRadius: MARadius.hero) {
             VStack(alignment: .leading, spacing: MASpacing.md) {
-                HStack(alignment: .top, spacing: MASpacing.md) {
-                    CategoryIconTile(category: room.category)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(room.name)
-                            .font(MAFont.section)
-                            .foregroundStyle(Color.ma.textPrimary)
-                        Text("\(room.categoryName) · \(room.questionCount) questions · \(room.timerText)")
-                            .font(MAFont.caption)
-                            .foregroundStyle(Color.ma.textMuted)
-                    }
-                    Spacer()
-                }
+                RoomSummary(room: room)
                 AdaptiveStack {
-                    Label("\(room.hostName)'s room", systemImage: "person")
+                    SeatDots(players: room.players, seats: room.maxPlayers)
                     Spacer()
-                    Label("\(room.players.count)/\(room.maxPlayers) · \(room.status.title)",
-                          systemImage: "person.2")
+                    Text("\(room.players.count)/\(room.maxPlayers) · \(room.status.title)")
+                        .font(MAFont.rowTitle)
+                        .foregroundStyle(Color.ma.textPrimary)
                 }
-                .font(MAFont.caption)
-                .foregroundStyle(Color.ma.textMuted)
-
-                Text(room.isFull ? "Room full" : "Join room")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: MASize.button)
-                    .foregroundStyle(room.isFull ? Color.ma.textMuted : Color.ma.textOnPrimary)
-                    .background(room.isFull ? Color.ma.bgDisabled : Color.ma.primary)
-                    .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+                ButtonLabel(title: room.isFull ? "Full" : "Join", style: room.isFull ? .disabled : .primary)
             }
         }
         .contentShape(Rectangle())
@@ -228,9 +230,8 @@ struct LobbyPlayerRow: View {
 
     var body: some View {
         AdaptiveStack {
-            AvatarInitials(name: player.nickname, size: 40,
-                           tint: isCurrentUser ? Color.ma.primary : Color.ma.reasoning,
-                           hasGoldRing: LevelReward.mastermind.isUnlocked(atLevel: player.level))
+            PlayerBlob(color: isCurrentUser ? Color.ma.primary : PlayerBlob.color(for: player.id), size: 40,
+                       hasGoldRing: LevelReward.mastermind.isUnlocked(atLevel: player.level))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: MASpacing.xs) {
                     Text(isCurrentUser ? "\(player.nickname) (you)" : player.nickname)
@@ -239,7 +240,7 @@ struct LobbyPlayerRow: View {
                     if LevelReward.arenaMaster.isUnlocked(atLevel: player.level) {
                         Image(systemName: "crown.fill")
                             .font(.caption)
-                            .foregroundStyle(Color.ma.general)
+                            .foregroundStyle(Color.ma.gold)
                             .accessibilityLabel("MindArena Master")
                     }
                 }
@@ -254,12 +255,7 @@ struct LobbyPlayerRow: View {
                 .foregroundStyle(player.isReady ? Color.ma.textCorrect : Color.ma.textMuted)
         }
         .padding(MASpacing.md)
-        .background(isCurrentUser ? Color.ma.bgSelected : Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(isCurrentUser ? Color.ma.bgSelected : Color.ma.bgSurface, radius: MARadius.md)
         .accessibilityElement(children: .combine)
     }
 }

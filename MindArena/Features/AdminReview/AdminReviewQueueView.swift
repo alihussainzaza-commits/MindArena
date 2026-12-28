@@ -28,10 +28,16 @@ final class ReviewQueueViewModel {
     }
 
     // Questions in the selected tab, grouped by quiz.
-    var groups: [(quiz: String, questions: [ReviewQuestion])] {
+    // By id, because a new version has the same title as the old quiz.
+    var groups: [(id: String, quiz: String, questions: [ReviewQuestion])] {
         let filtered = questions.filter { $0.status == tab }
-        let titles = filtered.map(\.quizTitle).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        return titles.map { title in (title, filtered.filter { $0.quizTitle == title }) }
+        // The sample questions have no quiz id.
+        func key(_ question: ReviewQuestion) -> String { question.quizId.isEmpty ? question.quizTitle : question.quizId }
+        let ids = filtered.map(key).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        return ids.map { id in
+            let inQuiz = filtered.filter { key($0) == id }
+            return (id, inQuiz.first?.quizTitle ?? "Quiz", inQuiz)
+        }
     }
 
     func load() async {
@@ -46,8 +52,8 @@ final class ReviewQueueViewModel {
     // After a decision the next pending question opens by itself.
     func decided(_ question: ReviewQuestion) async {
         lastDecision = question.status == .approved
-            ? "Approved. \(question.creatorName) is notified."
-            : "Returned to \(question.creatorName) with your feedback."
+            ? "Approved"
+            : "Sent back to \(question.creatorName)"
         await load()
         selected = questions.first { $0.status == .pending }
     }
@@ -94,8 +100,8 @@ struct AdminReviewQueueView: View {
             // A new question starts with an empty checklist.
             .id(question.id)
         } else {
-            EmptyStateView(icon: "checkmark.shield", title: "Choose a question",
-                           message: "Pick one from the queue to review it here.")
+            EmptyStateView(icon: "checkmark.shield", title: "Pick a question",
+                           message: "It opens here.")
                 .padding(MASpacing.page)
         }
     }
@@ -107,9 +113,8 @@ struct AdminReviewQueueView: View {
     private var queueList: some View {
         @Bindable var model = model
         return RoomScreen(navigationTitle: "Review queue") {
-            ScreenHeader(contextLabel: "Admin · Review queue",
-                         title: "Keep the arena accurate",
-                         subtitle: "\(model.count(.pending)) questions await review")
+            ScreenHeader(title: "Review queue",
+                         subtitle: "\(model.count(.pending)) to review")
 
             SegmentedTabs(options: ReviewStatus.allCases,
                           titleFor: { "\($0.title) (\(model.count($0)))" },
@@ -120,13 +125,12 @@ struct AdminReviewQueueView: View {
             }
 
             if model.isLoading {
-                ProgressView("Loading questions…")
-                    .frame(maxWidth: .infinity)
+                LoadingView()
             } else if model.groups.isEmpty {
                 EmptyStateView(icon: "checkmark.seal", title: "Nothing here",
-                               message: model.tab == .pending ? "Every submitted question has been reviewed." : nil)
+                               message: model.tab == .pending ? "All done!" : nil)
             } else {
-                ForEach(model.groups, id: \.quiz) { group in
+                ForEach(model.groups, id: \.id) { group in
                     VStack(alignment: .leading, spacing: MASpacing.sm) {
                         RoomSectionHeader(title: group.quiz)
                         ForEach(group.questions) { question in
@@ -139,7 +143,7 @@ struct AdminReviewQueueView: View {
                                         tint: question.category.color,
                                         trailing: question.status == .pending ? "Review" : "View")
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             .accessibilityAddTraits(isSplit && model.selected?.id == question.id ? .isSelected : [])
                             .overlay(
                                 RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
@@ -150,7 +154,7 @@ struct AdminReviewQueueView: View {
                 }
             }
 
-            InfoNote(text: "Review at question level; a quiz publishes only when every question is approved. Incorrect published questions can be reported by players and removed from future matches after review.",
+            InfoNote(text: "A quiz is published when every question is approved.",
                      icon: "info.circle")
         }
     }

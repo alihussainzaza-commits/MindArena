@@ -23,8 +23,7 @@ struct Chip: View {
         .foregroundStyle(Color.ma.textPrimary)
         .padding(.horizontal, MASpacing.md)
         .padding(.vertical, MASpacing.sm)
-        .background(Color.ma.bgSurface)
+        .background(Color.ma.bgHighlight)
         .clipShape(Capsule())
-        .overlay(Capsule().stroke(Color.ma.borderInk, lineWidth: 1))
     }
 }

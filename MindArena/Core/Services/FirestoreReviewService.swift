@@ -104,6 +104,9 @@ struct FirestoreReviewService: ReviewServiceProtocol {
         guard isFirebaseReady else {
             return try await MockReviewService.shared.reject(question, feedback: trimmed, by: admin)
         }
+        // Without this, an old copy of the queue could take a published quiz offline.
+        let quizData = try await db.collection("quizzes").document(question.quizId).getDocument().data() ?? [:]
+        guard Self.isInReview(quizData) else { throw ReviewError.notInReview }
         var updated = question
         updated.status = .rejected
         updated.feedback = trimmed

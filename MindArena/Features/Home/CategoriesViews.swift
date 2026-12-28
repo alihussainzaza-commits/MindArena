@@ -11,6 +11,8 @@ import SwiftUI
 // then one tap starts a random mix, the mini-game or a quiz.
 struct CategoryQuizzesView: View {
     let category: Category
+    // Started when the card was tapped, so the list is there sooner.
+    var early: Task<[QuizSummary], Never>?
 
     @Environment(SessionStore.self) private var session: SessionStore?
     @State private var model = CatalogViewModel()
@@ -38,54 +40,56 @@ struct CategoryQuizzesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.xl) {
-                ScreenHeader(contextLabel: "Practice · \(category.name)",
-                             title: category.name,
-                             subtitle: category.detail)
+                ScreenHeader(title: category.name, subtitle: category.token.shortLine,
+                             character: CharacterKind(category: category.token))
 
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     Text("Difficulty")
                         .font(MAFont.section)
                         .foregroundStyle(Color.ma.textPrimary)
-                    SegmentedTabs(options: Difficulty.allCases, titleFor: \.title,
-                                  selection: Binding(get: { level }, set: { picked = $0 }))
+                    DifficultyPicker(selection: Binding(get: { level }, set: { picked = $0 }))
                     Text(levelNote)
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                     if suggestsHard {
-                        Label("You're level \(session?.currentUser?.level ?? 5). Try Hard for a bigger challenge.", systemImage: "flame")
+                        Label("Try Hard!", systemImage: "flame")
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textLink)
                     }
                 }
 
-                VStack(spacing: MASpacing.sm) {
+                VStack(spacing: MASpacing.md) {
                     NavigationLink(value: HomeRoute.quiz(mix, level)) {
-                        ListRow(title: "Quick mix", detail: "\(mix.questionCount) random questions, new ones each time",
-                                icon: "shuffle", tint: category.color, trailing: "Play")
+                        CharacterCardFace(title: "Quick mix", line: "\(mix.questionCount) questions", button: "Play",
+                                          kind: .dice, isWide: true)
                     }
                     if let game = MiniGameKind(category: category.token) {
                         NavigationLink(value: HomeRoute.miniGame(game, level)) {
-                            ListRow(title: game.title, detail: detail(of: game),
-                                    icon: category.icon, tint: category.color, trailing: "Play")
+                            CharacterCardFace(title: game.title, line: detail(of: game), button: "Play",
+                                              kind: CharacterKind(category: category.token), isWide: true)
                         }
                     }
                     extraMode(.problemSolver, quiz: .marathon(category.token), icon: "figure.run")
                     extraMode(.deepThinker, quiz: .speedRound(category.token), icon: "bolt.fill")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
 
                 quizList
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle(category.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(category.name)
         .task {
-            quizzes = await model.quizzes(for: category.token)
+            if let early, isLoading {
+                quizzes = await early.value
+            } else {
+                quizzes = await model.quizzes(for: category.token)
+            }
             isLoading = false
         }
     }
@@ -96,7 +100,7 @@ struct CategoryQuizzesView: View {
         if session?.currentUser?.has(reward) ?? false {
             let seconds = QuizPracticeViewModel.seconds(for: level, quizTime: quiz.timePerQuestion)
             NavigationLink(value: HomeRoute.quiz(quiz, level)) {
-                ListRow(title: reward.unlockTitle, detail: "\(quiz.questionCount) random questions, \(seconds)s each",
+                ListRow(title: reward.unlockTitle, detail: "\(quiz.questionCount) questions · \(seconds)s",
                         icon: icon, tint: category.color, trailing: "Play")
             }
         } else {
@@ -107,7 +111,7 @@ struct CategoryQuizzesView: View {
     @ViewBuilder
     private var quizList: some View {
         if isLoading {
-            ProgressView("Loading quizzes…").frame(maxWidth: .infinity)
+            LoadingView().frame(maxWidth: .infinity)
         } else if !quizzes.isEmpty {
             VStack(alignment: .leading, spacing: MASpacing.md) {
                 Text("Quizzes")
@@ -121,25 +125,62 @@ struct CategoryQuizzesView: View {
                         }
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
     }
 
     private var levelNote: String {
         let seconds = QuizPracticeViewModel.seconds(for: level, quizTime: mix.timePerQuestion)
-        let note = "\(level.blurb) · \(seconds)s and \(level.basePoints) points per question"
-        return level == recommended && !suggestsHard ? note + " · recommended for you" : note
+        let note = "\(seconds)s · \(level.basePoints) points"
+        return level == recommended && !suggestsHard ? note + " · Recommended" : note
     }
 
     // Shows what the level changes in this game.
     private func detail(of game: MiniGameKind) -> String {
         switch game {
-        case .memory: return "Mini-game · \(MemoryBoard.pairs(for: level)) pairs"
-        case .language: return "Mini-game · \(LanguageSentences.rounds(for: level)) sentences"
+        case .memory: return "\(MemoryBoard.pairs(for: level)) pairs"
+        case .language: return "\(LanguageSentences.rounds(for: level)) sentences"
         case .creativity:
             let limit = CreativityGameViewModel.timeLimit(for: level)
-            return "Mini-game · " + (limit.map { "\($0)s for 3 ideas" } ?? "no timer")
+            return limit.map { "3 ideas · \($0)s" } ?? "3 ideas · No timer"
+        }
+    }
+}
+
+// Easy, Medium and Hard as three cards with stars.
+struct DifficultyPicker: View {
+    @Binding var selection: Difficulty
+
+    var body: some View {
+        HStack(spacing: MASpacing.md) {
+            ForEach(Array(Difficulty.allCases.enumerated()), id: \.element) { index, level in
+                let isSelected = level == selection
+                Button {
+                    selection = level
+                } label: {
+                    VStack(spacing: MASpacing.sm) {
+                        HStack(spacing: 3) {
+                            ForEach(0..<3) { star in
+                                Image(systemName: star <= index ? "star.fill" : "star")
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(isSelected ? Color.ma.textOnPrimary : Color.ma.gold)
+                        Text(level.title)
+                            .font(MAFont.section)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .foregroundStyle(isSelected ? Color.ma.textOnPrimary : Color.ma.textPrimary)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 76)
+                    .cardSurface(isSelected ? Color.ma.primary : Color.ma.bgSurface,
+                                 edge: isSelected ? Color.ma.primaryEdge : Color.ma.edge)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(level.title)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
         }
     }
 }

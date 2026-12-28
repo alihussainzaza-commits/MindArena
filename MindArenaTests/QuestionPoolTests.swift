@@ -169,5 +169,31 @@ struct BackgroundTests {
                 #expect(contrast(text, back, traits) >= 4.5)
             }
         }
+        // The level header is always dark, so it has its own text colour.
+        #expect(contrast(palette.textOnHeader, palette.levelHeader, traits) >= 4.5)
+        // Chosen, right, wrong and time's up.
+        for tint in [palette.primaryTint, palette.correctTint, palette.wrongTint, palette.warningTint] {
+            #expect(contrast(palette.textPrimary, tint, traits) >= 4.5)
+        }
+        #expect(contrast(palette.textCorrect, palette.correctTint, traits) >= 4.5)
+        #expect(contrast(palette.textError, palette.wrongTint, traits) >= 4.5)
+        #expect(contrast(palette.textWarning, palette.warningTint, traits) >= 4.5)
+        // Dark text on every bright colour.
+        for fill in [palette.primary, palette.accent, palette.correct, palette.wrong, palette.reasoning,
+                     palette.memory, palette.creativity, palette.language, palette.general] {
+            #expect(contrast(palette.textOnPrimary, fill, traits) >= 4.5)
+        }
+        // Colours used as text on cards.
+        for text in [palette.textAccent] + CategoryToken.allCases.map(\.textColor) {
+            #expect(contrast(text, palette.bgSurface, traits) >= 4.5)
+        }
+    }
+
+    // The solid edge has to stand out from the card and the page.
+    @Test(arguments: AppBackground.allCases)
+    func edgesAreDarkerThanTheCard(background: AppBackground) {
+        for shades in [background.light, background.dark] {
+            #expect(shades.edge != shades.surface && shades.edge != shades.base)
+        }
     }
 }

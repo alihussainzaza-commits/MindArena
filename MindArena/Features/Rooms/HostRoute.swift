@@ -88,29 +88,27 @@ struct HostTabs: View {
     @State private var eventsRouter = HostRouter()
 
     var body: some View {
-        TabView {
-            Tab("Rooms", systemImage: "square.grid.2x2") {
+        MATabView([
+            MATab("Rooms", icon: "square.grid.2x2", goToStart: { roomsRouter.popToRoot() }) {
                 NavigationStack(path: $roomsRouter.path) {
                     HostDashboardView().hostDestinations()
                 }
                 .environment(roomsRouter)
-            }
-            Tab("Events", systemImage: "calendar") {
+            },
+            MATab("Events", icon: "calendar", goToStart: { eventsRouter.popToRoot() }) {
                 NavigationStack(path: $eventsRouter.path) {
                     HostEventsView().hostDestinations()
                 }
                 .environment(eventsRouter)
-            }
+            },
             // Hosts can also join other people's games.
-            Tab("Play", systemImage: "gamecontroller") {
-                NavigationStack { PlayerHomeView() }
-            }
-            Tab("Profile", systemImage: "person.crop.circle") {
+            MATab("Play", icon: "gamecontroller") {
+                PlayerHomeView()
+            },
+            MATab("Profile", icon: "person") {
                 NavigationStack { ProfileView(role: .challengeHost) }
             }
-        }
-        .tabViewStyle(.sidebarAdaptable)
-        .tint(Color.ma.primary)
+        ])
     }
 }
 
@@ -122,14 +120,13 @@ struct CreateChallengeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                ScreenHeader(contextLabel: "Challenge Host · Event settings", title: "Set up a challenge")
+            ScreenHeader(title: "New game") {
                 SegmentedTabs(options: [Kind.room, .tournament],
                               titleFor: { $0 == .room ? "Game room" : "Tournament" },
                               selection: $kind)
+                    .padding(.top, MASpacing.sm)
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.top, MASpacing.lg)
             .maReadableWidth()
 
             switch kind {
@@ -138,8 +135,7 @@ struct CreateChallengeView: View {
             }
         }
         .maScreenBackground()
-        .navigationTitle("Create")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Create")
     }
 }
 

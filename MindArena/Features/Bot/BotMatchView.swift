@@ -21,7 +21,10 @@ struct BotFlowView: View {
     @State private var model: BotMatchViewModel
     @State private var path: [BotFlowRoute] = []
 
+    private let setup: BotSetup
+
     init(setup: BotSetup) {
+        self.setup = setup
         _model = State(initialValue: BotMatchViewModel(setup: setup))
     }
 
@@ -33,9 +36,11 @@ struct BotFlowView: View {
     var body: some View {
         NavigationStack(path: $path) {
             BotMatchView(model: model)
+                // A new match starts the screen and its timer again.
+                .id(ObjectIdentifier(model))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Leave practice") { dismiss() }
+                        Button("Leave") { dismiss() }
                     }
                 }
                 .navigationDestination(for: BotFlowRoute.self) { route in
@@ -44,7 +49,7 @@ struct BotFlowView: View {
                         if let result = model.result {
                             BotResultsView(result: result, saveState: model.saveState,
                                            onRetrySave: { Task { await model.save() } },
-                                           path: $path) { dismiss() }
+                                           path: $path, onPlayAgain: playAgain, onDone: { dismiss() })
                         }
                     case .review:
                         AnswerReviewView(model: MatchResultsViewModel(room: Self.practiceRoom, review: model.review))
@@ -62,6 +67,12 @@ struct BotFlowView: View {
             // The service saved the xp, this moves the level card straight away.
             if state == .saved, let result = model.result { session.addXP(result.xpEarned) }
         }
+    }
+
+    // The same category and difficulty with new questions.
+    private func playAgain() {
+        model = BotMatchViewModel(setup: setup)
+        path = []
     }
 }
 
@@ -83,67 +94,28 @@ struct BotMatchView: View {
     }
 
     private var matchContent: some View {
-        RoomScreen(navigationTitle: "Atlas") {
-            ScreenHeader(contextLabel: "Player · \(model.setup.setTitle) practice",
-                         title: "\(playerName) vs. Atlas")
+        RoomScreen(navigationTitle: "Atlas", spacing: MASpacing.lg) {
+            VersusHeader(playerName: playerName, playerColor: session.currentUser?.avatarTint ?? Color.ma.primary, model: model)
                 .id(AnswerMoments.topID)
 
-            AdaptiveStack(spacing: MASpacing.sm) {
-                MetricTile(value: model.playerScore.formatted(), label: "Your score", icon: "person")
-                MetricTile(value: model.atlasScore.formatted(), label: "Atlas score", icon: "cpu")
-                MetricTile(value: "\(model.timeLeft)s", label: "Time left", icon: "clock")
-            }
-
-            CardView(fill: Color.ma.bgSelected) {
-                HStack(alignment: .top, spacing: MASpacing.md) {
-                    AtlasView(mood: model.mood, size: 48)
-                    VStack(alignment: .leading, spacing: MASpacing.xs) {
-                        Text("Adaptive difficulty · \(model.level.title)")
-                            .font(MAFont.rowTitle)
-                            .foregroundStyle(Color.ma.textPrimary)
-                        Text(model.adaptive.message)
-                            .font(MAFont.caption)
-                            .foregroundStyle(Color.ma.textMuted)
-                    }
-                }
-            }
-            .accessibilityElement(children: .combine)
+            InfoNote(text: "\(model.level.title). 3 right: harder. 2 wrong: easier.", icon: "slider.horizontal.3")
 
             if let question = model.question {
-                VStack(alignment: .leading, spacing: MASpacing.sm) {
-                    Text("Question \(model.index + 1) of \(model.totalQuestions) · \(categoryName)")
-                        .font(MAFont.contextLabel)
-                        .textCase(.uppercase)
-                        .foregroundStyle(Color.ma.textMuted)
-                    Text(question.text)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(Color.ma.textPrimary)
-                }
+                QuestionCard(question: question, label: "Question \(model.index + 1) of \(model.totalQuestions) · \(categoryName)")
 
-                VStack(spacing: MASpacing.sm) {
-                    ForEach(question.options.indices, id: \.self) { choice in
-                        AnswerOptionButton(letter: LiveQuestion.letters[choice],
-                                           text: question.options[choice],
-                                           state: optionState(choice, question: question)) {
-                            model.select(choice)
-                        }
-                    }
-                }
+                AnswerGrid(question: question,
+                           state: { model.phase.state(of: $0, selected: model.selected, correct: question.correctIndex) },
+                           onSelect: { model.select($0) })
 
                 VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(for: question) }
                     .id(AnswerMoments.feedbackID)
             } else if model.isLoading {
-                ProgressView("Atlas is picking questions…")
-                    .frame(maxWidth: .infinity)
+                LoadingView()
             } else {
                 EmptyStateView(icon: "questionmark.folder", title: "No \(categoryName) questions",
-                               message: "Check your connection and try again, or leave practice and choose another category.")
+                               message: "Check your connection, or pick another category.")
                 PrimaryButton("Try again", icon: "arrow.clockwise") { Task { await model.prepare() } }
             }
-
-            Label("Practice mode · No impact on multiplayer rank", systemImage: "info.circle")
-                .font(MAFont.caption)
-                .foregroundStyle(Color.ma.textMuted)
         }
         .navigationBarBackButtonHidden()
         .task { await model.run() }
@@ -158,10 +130,10 @@ struct BotMatchView: View {
         switch model.phase {
         case .choosing:
             VStack(spacing: MASpacing.sm) {
-                Text(model.atlasAnswered ? "Atlas has answered. Can you beat its time?" : "Atlas is thinking…")
+                Text(model.atlasAnswered ? "Atlas answered!" : "Thinking…")
                     .font(MAFont.caption.weight(.semibold))
                     .foregroundStyle(model.atlasAnswered ? Color.ma.textWarning : Color.ma.textMuted)
-                PrimaryButton("Submit answer", icon: "checkmark", isEnabled: model.selected != nil) {
+                PrimaryButton("Submit", icon: "checkmark", isEnabled: model.selected != nil) {
                     model.submit()
                 }
             }
@@ -170,7 +142,7 @@ struct BotMatchView: View {
                                question: question) { atlasPick }
             nextButton
         case .timedOut:
-            AnswerFeedbackCard(outcome: .timedOut(message: "No answer was sent, so this one scores 0."),
+            AnswerFeedbackCard(outcome: .timedOut(message: "No answer, 0 points."),
                                question: question) { atlasPick }
             nextButton
         }
@@ -188,21 +160,61 @@ struct BotMatchView: View {
     }
 
     private var nextButton: some View {
-        PrimaryButton(model.isLastQuestion ? "Continue to match summary" : "Next question", icon: "arrow.right") {
+        PrimaryButton(model.isLastQuestion ? "Results" : "Next", icon: "arrow.right") {
             Task { await model.nextQuestion() }
         }
     }
+}
 
-    private func optionState(_ choice: Int, question: LiveQuestion) -> AnswerOptionButton.OptionState {
-        switch model.phase {
-        case .choosing:
-            return model.selected == choice ? .selected : .idle
-        case .locked(let picked, _):
-            if choice == question.correctIndex { return .correct }
-            return choice == picked ? .wrong : .locked
-        case .timedOut:
-            return choice == question.correctIndex ? .correct : .locked
+// The player and Atlas with their scores, and the timer between them.
+private struct VersusHeader: View {
+    let playerName: String
+    let playerColor: Color
+    let model: BotMatchViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: MASpacing.md) {
+            Text("\(playerName) vs. Atlas")
+                .font(MAFont.pageTitle)
+                .foregroundStyle(Color.ma.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: MASpacing.md) {
+                side(score: model.playerScore, name: "You", alignment: .leading) {
+                    PlayerBlob(color: playerColor, size: 50, height: 44, isOpen: true)
+                }
+                side(score: model.atlasScore, name: "Atlas", alignment: .trailing) {
+                    AtlasView(mood: model.mood, size: 58)
+                }
+            }
+            .overlay {
+                RingTimer(secondsLeft: model.timeLeft, total: model.setup.timerSeconds, size: 92, isStopped: model.phase != .choosing)
+                    .padding(5)
+                    .background(Color.ma.bgSurface, in: Circle())
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .headerBlock()
+    }
+
+    private func side(score: Int, name: String, alignment: HorizontalAlignment, @ViewBuilder character: () -> some View) -> some View {
+        VStack(alignment: alignment, spacing: 0) {
+            Text(score.formatted())
+                .font(MAFont.stat)
+                .monospacedDigit()
+                .foregroundStyle(Color.ma.textPrimary)
+                .contentTransition(.numericText())
+                .motion(.spring(duration: 0.4), value: score)
+            Text(name)
+                .font(MAFont.caption)
+                .foregroundStyle(Color.ma.textMuted)
+            Spacer(minLength: MASpacing.sm)
+            character()
+        }
+        .padding(.horizontal, MASpacing.md)
+        .padding(.top, MASpacing.md)
+        .frame(maxWidth: .infinity, minHeight: 116, alignment: Alignment(horizontal: alignment, vertical: .top))
+        .background(Color.ma.bgHighlight, in: RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 

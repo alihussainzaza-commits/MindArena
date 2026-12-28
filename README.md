@@ -10,10 +10,10 @@ MindArena is a multiplayer quiz app for iPhone and iPad. Players practise alone,
 IT8108 Mobile Programming, group S3-G1.
 
 <p align="center">
-  <img src="Screenshots/home.png" width="200" alt="Home screen with the level card">
-  <img src="Screenshots/levels.png" width="200" alt="List of levels and what they unlock">
-  <img src="Screenshots/level-up.png" width="200" alt="Reaching a new level">
-  <img src="Screenshots/question.png" width="200" alt="A quiz question">
+  <img src="Screenshots/home.png" width="200" alt="Play home with the level header and Atlas">
+  <img src="Screenshots/category.png" width="200" alt="The Memory category in dark mode">
+  <img src="Screenshots/question.png" width="200" alt="A question against Atlas">
+  <img src="Screenshots/results.png" width="200" alt="The podium after a game">
 </p>
 
 ## Team
@@ -144,7 +144,7 @@ The Realtime Database only has `presence/{roomId}/{uid}`.
 
 ## Testing
 
-There are 200 unit test cases. They cover XP and levels, every unlock, badges, Atlas, the brackets, whole tournaments with 2 to 16 players, the question pool, quiz checks, AI answers and readable colours.
+There are 246 unit test cases. They cover XP and levels, every unlock, badges, Atlas, the brackets, whole tournaments with 2 to 16 players, the question pool, quiz checks, accounts, the admin review, AI answers, readable colours and how Atlas chooses his moves.
 
 To run them, open Product > Test Plan > Edit Test Plan, add `MindArenaTests`, then press Cmd + U. Live games were also tried by hand on several simulators.
 
@@ -158,5 +158,7 @@ To run them, open Product > Test Plan > Edit Test Plan, add `MindArenaTests`, th
 
 ## Design
 
+- Atlas and the other characters are drawn with SwiftUI shapes, so every part can move. `AtlasDirector` decides what Atlas plays.
+- With Reduced motion on, in the app or in iOS, movements are replaced by simple fades.
 - [Figma prototype](https://www.figma.com/design/dowAK2fb6Pp2bbqOXOpcQA/)
 - Icons are Apple's SF Symbols.

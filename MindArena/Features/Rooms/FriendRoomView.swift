@@ -21,13 +21,13 @@ struct FriendRoomSection: View {
             if let user, user.role == .player || user.role == .quizCreator {
                 if user.has(.quickLearner) {
                     Button { isShown = true } label: {
-                        ListRow(title: openRoom == nil ? "Create a friend room" : "Back to \(openRoom?.name ?? "your room")",
-                                detail: openRoom.map { "Room \($0.code) is still open" }
-                                    ?? "Private, up to \(FriendRoom.playerLimits(atLevel: user.level).last ?? 4) players",
+                        ListRow(title: openRoom == nil ? "Friend room" : "Back to \(openRoom?.name ?? "your room")",
+                                detail: openRoom.map { "\($0.code) is still open" }
+                                    ?? "Up to \(FriendRoom.playerLimits(atLevel: user.level).last ?? 4) players",
                                 icon: "person.2.badge.plus", tint: Color.ma.language,
                                 trailing: openRoom == nil ? "Create" : "Open")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 } else {
                     LockedRow(reward: .quickLearner)
                 }
@@ -36,6 +36,7 @@ struct FriendRoomSection: View {
         .task { await findOpenRoom() }
         .fullScreenCover(isPresented: $isShown, onDismiss: { Task { await findOpenRoom() } }) {
             FriendRoomFlow(openRoom: openRoom)
+                .environment(\.tabBarSpace, 0)
         }
     }
 
@@ -62,8 +63,7 @@ struct FriendRoomFlow: View {
         NavigationStack(path: $router.path) {
             HostRoomSettingsView()
                 .maScreenBackground()
-                .navigationTitle("Friend room")
-                .navigationBarTitleDisplayMode(.inline)
+                .screenTitle("Friend room", always: true)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Close") { dismiss() }

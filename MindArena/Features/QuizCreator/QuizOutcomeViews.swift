@@ -31,7 +31,7 @@ struct QuizPreviewView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Preview") {
-            ScreenHeader(contextLabel: "Quiz Creator · Player preview", title: "See it as a player",
+            ScreenHeader(title: "Preview",
                          subtitle: lookup.quiz?.title)
 
             if let quiz = lookup.quiz, quiz.questions.indices.contains(index) {
@@ -68,7 +68,7 @@ struct QuizPreviewView: View {
                 VStack(spacing: MASpacing.sm) {
                     // Quizzes in review or published can only be looked at.
                     if quiz.status.canEdit {
-                        PrimaryButton("Submit quiz for review", icon: "paperplane", isEnabled: quiz.canSubmit) {
+                        PrimaryButton("Submit", icon: "paperplane", isEnabled: quiz.canSubmit) {
                             Task {
                                 do {
                                     _ = try await FirestoreQuizService().submit(quiz)
@@ -79,13 +79,13 @@ struct QuizPreviewView: View {
                             }
                         }
                         if submitFailed {
-                            Label("The quiz couldn't be submitted. Check your connection and try again.",
+                            Label("Couldn't submit it. Check your connection.",
                                   systemImage: "exclamationmark.triangle")
                                 .font(MAFont.caption)
                                 .foregroundStyle(Color.ma.textError)
                         }
                     }
-                    SecondaryButton("Back to editing", icon: "pencil") { dismiss() }
+                    SecondaryButton("Back", icon: "pencil") { dismiss() }
                 }
             }
         }
@@ -105,19 +105,18 @@ struct QuizSubmittedView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Submitted") {
-            ScreenHeader(contextLabel: "Quiz Creator · \(lookup.quiz?.title ?? "Quiz")",
-                         title: "Ready for a second look",
+            ScreenHeader(contextLabel: lookup.quiz?.title, title: "Submitted",
                          subtitle: "Submitted by \(name)")
             CardView(fill: Color.ma.bgSelected) {
                 Label("Awaiting admin approval", systemImage: "hourglass")
                     .font(MAFont.section)
                     .foregroundStyle(Color.ma.textPrimary)
             }
-            InfoNote(text: "A creator checks every AI draft first. An admin then verifies the question, answer and attached media. Only approved quizzes can be published.",
+            InfoNote(text: "An admin will check it before anyone can play.",
                      icon: "checkmark.shield")
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Track in my quizzes", icon: "list.clipboard") { router.backToMyQuizzes() }
-                SecondaryButton("Back to creator workspace", icon: "chevron.left") { router.popToRoot() }
+                PrimaryButton("My quizzes", icon: "list.clipboard") { router.backToMyQuizzes() }
+                SecondaryButton("Back", icon: "chevron.left") { router.popToRoot() }
             }
         }
         .navigationBarBackButtonHidden()
@@ -134,8 +133,7 @@ struct RejectedQuizFeedbackView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Feedback") {
-            ScreenHeader(contextLabel: "Quiz Creator · \(lookup.quiz?.title ?? "Quiz")",
-                         title: "A small change to make")
+            ScreenHeader(contextLabel: lookup.quiz?.title, title: "Fix this question")
             CardView {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     Label("Returned", systemImage: "arrow.uturn.backward.circle.fill")
@@ -150,11 +148,11 @@ struct RejectedQuizFeedbackView: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            InfoNote(text: "Only the returned question needs revision. Previously approved questions keep their status. The quiz is not published until it is approved.",
+            InfoNote(text: "Only fix this question.",
                      icon: "info.circle")
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Edit returned question", icon: "pencil") { router.replaceTop(with: .editor(quizID)) }
-                SecondaryButton("View all quiz statuses", icon: "list.clipboard") { router.backToMyQuizzes() }
+                PrimaryButton("Edit question", icon: "pencil") { router.replaceTop(with: .editor(quizID)) }
+                SecondaryButton("My quizzes", icon: "list.clipboard") { router.backToMyQuizzes() }
             }
         }
         .task { await lookup.load(quizID) }

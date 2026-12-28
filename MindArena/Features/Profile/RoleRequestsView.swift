@@ -56,8 +56,12 @@ final class RoleRequestsViewModel {
             }
             requests.removeAll { $0.id == request.id }
             errorMessage = nil
+        } catch let error as RoleRequestError {
+            message = nil
+            errorMessage = error.localizedDescription
         } catch {
-            errorMessage = "Couldn't save that decision. Try again."
+            message = nil
+            errorMessage = "Couldn't save it. Try again."
         }
         busyRequestID = nil
     }
@@ -75,9 +79,7 @@ struct RoleRequestsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Admin · Users & roles",
-                             title: "The right access",
-                             subtitle: "Approve creator and host requests. Approved users get their new home the next time they sign in.")
+                ScreenHeader(title: "Users & roles")
 
                 if let message = model.message {
                     Label(message, systemImage: "checkmark.circle.fill")
@@ -93,17 +95,17 @@ struct RoleRequestsView: View {
                 requestsSection
                 adminsSection
 
-                InfoNote(text: "Admin permissions are invitation-only. Public sign-up cannot select or self-grant admin access.",
+                InfoNote(text: "Admins are invite-only.",
                          icon: "lock")
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Users & roles")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Users & roles")
         .refreshable { await model.load() }
         .task { await model.load() }
     }
@@ -113,7 +115,7 @@ struct RoleRequestsView: View {
     @ViewBuilder
     private var requestsSection: some View {
         VStack(alignment: .leading, spacing: MASpacing.md) {
-            Text("Pending requests")
+            Text("Requests")
                 .font(MAFont.section)
                 .foregroundStyle(Color.ma.textPrimary)
 
@@ -123,7 +125,7 @@ struct RoleRequestsView: View {
             } else if model.requests.isEmpty {
                 EmptyStateView(icon: "person.badge.key",
                                title: "No requests waiting",
-                               message: "New creator and host requests will show up here.")
+                               message: "You're done.")
             } else {
                 ForEach(model.requests) { request in
                     requestCard(request)
@@ -143,7 +145,7 @@ struct RoleRequestsView: View {
                         Text("\(roleName.capitalized) request · \(request.displayName)")
                             .font(MAFont.rowTitle)
                             .foregroundStyle(Color.ma.textPrimary)
-                        Text("Requests \(request.requestedRole.displayName) access")
+                        Text(request.requestedRole.displayName)
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textMuted)
                         if !request.email.isEmpty {
@@ -156,11 +158,11 @@ struct RoleRequestsView: View {
                 }
                 .accessibilityElement(children: .combine)
 
-                PrimaryButton(isBusy ? "Saving…" : "Approve \(roleName) request",
+                PrimaryButton(isBusy ? "Saving…" : "Approve",
                               icon: "checkmark", isEnabled: !isBusy) {
                     Task { await model.decide(request, approve: true, admin: session.currentUser) }
                 }
-                SecondaryButton("Decline request", icon: "xmark") {
+                SecondaryButton("Decline", icon: "xmark") {
                     Task { await model.decide(request, approve: false, admin: session.currentUser) }
                 }
                 .disabled(isBusy)
@@ -184,10 +186,10 @@ struct RoleRequestsView: View {
                                 .frame(width: 40, height: 40)
                                 .background(Color.ma.language, in: RoundedRectangle(cornerRadius: 10))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Admin invitation · \(admin.displayName)")
+                                Text(admin.displayName)
                                     .font(MAFont.rowTitle)
                                     .foregroundStyle(Color.ma.textPrimary)
-                                Text("Invitation verified · Admin enabled")
+                                Text("Admin")
                                     .font(MAFont.caption)
                                     .foregroundStyle(Color.ma.textMuted)
                             }

@@ -18,15 +18,15 @@ struct ResetEmailSentView: View {
             Image(systemName: "envelope.badge")
                 .font(.system(size: 48))
                 .foregroundStyle(Color.ma.highlight)
-            Text("Check your inbox")
+            Text("Check your email")
                 .font(MAFont.pageTitle)
                 .foregroundStyle(Color.ma.textPrimary)
-            Text("If an account exists for \(email), we've sent a link to reset your password.")
+            Text("If \(email) has an account, we sent a link.")
                 .font(MAFont.body)
                 .foregroundStyle(Color.ma.textMuted)
                 .multilineTextAlignment(.center)
             Spacer()
-            PrimaryButton("Back to login", icon: "rectangle.portrait.and.arrow.right") {
+            PrimaryButton("Login", icon: "rectangle.portrait.and.arrow.right") {
                 path.removeAll()
                 path.append(.login)
             }

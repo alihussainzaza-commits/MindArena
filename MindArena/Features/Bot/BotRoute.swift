@@ -24,19 +24,3 @@ extension View {
         }
     }
 }
-
-// Atlas the bot, drawn with a symbol that changes with its mood.
-struct AtlasView: View {
-    var mood: BotMood = .neutral
-    var size: CGFloat = 64
-
-    var body: some View {
-        Image(systemName: mood.icon)
-            .font(.system(size: size * 0.5, weight: .semibold))
-            .foregroundStyle(Color.ma.textOnPrimary)
-            .frame(width: size, height: size)
-            .background(Color.ma.creativity)
-            .clipShape(Circle())
-            .accessibilityLabel(mood.label)
-    }
-}

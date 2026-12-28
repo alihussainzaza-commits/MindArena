@@ -15,29 +15,26 @@ struct ConnectionLostView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Reconnecting") {
-            ScreenHeader(contextLabel: "Player · \(model.room.name)",
-                         title: "Connection interrupted",
-                         subtitle: "Your connection dropped. We're trying to reconnect to room \(model.room.code.isEmpty ? model.room.name : model.room.code).")
+            ScreenHeader(title: "Connection lost") {
+                AtlasActor(act: .offline, actID: 1, size: 120)
+                    .frame(maxWidth: .infinity)
+            }
 
             CardView {
                 VStack(alignment: .leading, spacing: MASpacing.md) {
                     HStack(spacing: MASpacing.md) {
-                        Image(systemName: "wifi.slash")
-                            .font(.title)
-                            .foregroundStyle(Color.ma.textWarning)
-                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(model.isReconnecting ? "Reconnecting…" : "Waiting to reconnect")
+                            Text(model.isReconnecting ? "Reconnecting…" : "Waiting…")
                                 .font(MAFont.section)
                                 .foregroundStyle(Color.ma.textPrimary)
-                            Text("Attempt \(attempt) · tries again every 10 seconds")
+                            Text("Try \(attempt) · every 10 seconds")
                                 .font(MAFont.caption)
                                 .foregroundStyle(Color.ma.textMuted)
                         }
                         Spacer()
                         if model.isReconnecting { ProgressView() }
                     }
-                    Text("Your spot is reserved for \(model.reserveSecondsLeft) more seconds. The live game continues while you're away.")
+                    Text("Your seat is saved for \(model.reserveSecondsLeft) seconds. The game goes on.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textPrimary)
                         .contentTransition(.numericText())
@@ -51,16 +48,16 @@ struct ConnectionLostView: View {
                 MetricTile(value: model.score.formatted(), label: "Saved score", icon: "star")
             }
 
-            InfoNote(text: "When you return, you'll join the current question. Missed questions receive 0 points; saved answers stay safe.",
+            InfoNote(text: "Missed questions score 0. Your answers are saved.",
                      icon: "arrow.uturn.backward")
 
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton(model.isReconnecting ? "Reconnecting…" : "Try reconnecting now",
+                PrimaryButton(model.isReconnecting ? "Reconnecting…" : "Try now",
                               icon: "arrow.clockwise", isEnabled: !model.isReconnecting) {
                     Task { await model.tryReconnectNow() }
                 }
                 SecondaryButton("Leave game", icon: "rectangle.portrait.and.arrow.forward", action: onLeave)
-                Text("Check Wi-Fi or mobile data, then try again.")
+                Text("Check Wi-Fi or mobile data.")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
                     .frame(maxWidth: .infinity)
@@ -75,23 +72,26 @@ struct RejoinedView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Back in") {
-            ScreenHeader(contextLabel: "Player · \(model.room.name)", title: "You're back in")
+            ScreenHeader(title: "You're back!") {
+                AtlasActor(act: .online, actID: 1, size: 120)
+                    .frame(maxWidth: .infinity)
+            }
 
             CardView(fill: Color.ma.bgSelected) {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     Label("Connection restored", systemImage: "wifi")
                         .font(MAFont.section)
                         .foregroundStyle(Color.ma.textCorrect)
-                    Text("You rejoined within 45 seconds. Your previous answers and score (\(model.score.formatted()) points) are preserved.")
+                    Text("Your \(model.score.formatted()) points are saved.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textPrimary)
                 }
             }
             .accessibilityElement(children: .combine)
 
-            InfoNote(text: "You'll return to the current question. Missed questions receive 0 points.", icon: "info.circle")
+            InfoNote(text: "Missed questions score 0.", icon: "info.circle")
 
-            PrimaryButton("Continue the current question", icon: "play.fill") {
+            PrimaryButton("Continue", icon: "play.fill") {
                 model.continueAfterRejoin()
             }
         }
@@ -105,15 +105,14 @@ struct ReconnectTimeoutView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Seat expired") {
-            ScreenHeader(contextLabel: "Player · Connection", title: "Your seat has expired",
-                         subtitle: "The game continued without you")
+            ScreenHeader(title: "You lost your seat")
 
             CardView {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     Label("Saved score: \(score.formatted()) points", systemImage: "star.fill")
                         .font(MAFont.section)
                         .foregroundStyle(Color.ma.textPrimary)
-                    Text("Your place was reserved for 45 seconds. You are now marked as left, but your earned points remain in the room standings.")
+                    Text("You were away for over 45 seconds. Your points still count.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 }
@@ -121,8 +120,8 @@ struct ReconnectTimeoutView: View {
             .accessibilityElement(children: .combine)
 
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Find another room", icon: "magnifyingglass", action: onLeave)
-                SecondaryButton("View your match history", icon: "clock.arrow.circlepath", action: onLeave)
+                PrimaryButton("Find a game", icon: "magnifyingglass", action: onLeave)
+                SecondaryButton("History", icon: "clock.arrow.circlepath", action: onLeave)
             }
         }
     }

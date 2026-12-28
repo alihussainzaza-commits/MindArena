@@ -33,7 +33,7 @@ final class CreateTournamentViewModel {
     // Live rule summary, e.g. "32 players → 5 knockout rounds".
     var ruleSummary: String {
         let rounds = BracketBuilder.rounds(for: settings.playerLimit)
-        return "\(settings.playerLimit) players → \(rounds) knockout rounds. It starts by itself at the date and time you choose, and each round starts when the last one is over."
+        return "\(settings.playerLimit) players, \(rounds) rounds. Starts by itself."
     }
 
     func load() async {
@@ -59,7 +59,7 @@ final class CreateTournamentViewModel {
         } catch let error as TournamentError {
             errorMessage = error.errorDescription
         } catch {
-            errorMessage = "The tournament couldn't be saved. Check your connection and try again."
+            errorMessage = "Couldn't save it. Check your connection."
         }
         return nil
     }
@@ -96,18 +96,18 @@ struct CreateTournamentView: View {
             // Changed later with a button on the event page.
             if model.editing == nil { HostRoleSection(hostPlays: $model.settings.hostPlays) }
 
-            Section("Capacity and privacy") {
+            Section("Players") {
                 Picker("Player limit", selection: $model.settings.playerLimit) {
                     ForEach(TournamentSettings.playerLimits, id: \.self) { Text("\($0) players").tag($0) }
                 }
-                Picker("Room visibility", selection: $model.settings.visibility) {
+                Picker("Visibility", selection: $model.settings.visibility) {
                     ForEach(RoomVisibility.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
             .listRowBackground(Color.ma.bgSurface)
 
-            Section("Game rules") {
+            Section("Rules") {
                 LabeledContent("Format", value: "Knockout")
                 Picker("Answer timer", selection: $model.settings.timerSeconds) {
                     ForEach(RoomSettings.timerOptions, id: \.self) { Text("\($0) seconds").tag($0) }
@@ -115,7 +115,7 @@ struct CreateTournamentView: View {
                 if let quiz = model.settings.quiz {
                     LabeledContent("Longest round", value: "\(TournamentSchedule(questions: quiz.questionCount, timerSeconds: model.settings.timerSeconds).roundMinutes) min")
                 }
-                DatePicker("Start date and time", selection: $model.settings.startAt, in: Date.now...)
+                DatePicker("Start", selection: $model.settings.startAt, in: Date.now...)
                 if model.settings.quiz?.isRandomMix == false {
                     Toggle("Shuffle answers", isOn: $model.settings.shuffleAnswers)
                         .tint(Color.ma.primary)
@@ -148,8 +148,7 @@ struct CreateTournamentView: View {
         .frame(maxWidth: MASpacing.readableWidth)
         .frame(maxWidth: .infinity)
         .maScreenBackground()
-        .navigationTitle(model.editing == nil ? "Create" : "Edit event")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(model.editing == nil ? "Create" : "Edit event", always: true)
         .onAppear {
             if model.editing == nil && model.settings.name.isEmpty {
                 model.settings.name = String("\(hostName)'s cup".prefix(30))
@@ -168,7 +167,7 @@ struct CreateTournamentView: View {
 
     private var buttonTitle: String {
         if model.isPublishing { return "Publishing…" }
-        return model.editing == nil ? "Publish tournament" : "Save changes"
+        return model.editing == nil ? "Publish" : "Save changes"
     }
 }
 

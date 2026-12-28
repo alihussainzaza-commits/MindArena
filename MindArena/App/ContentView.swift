@@ -29,12 +29,32 @@ struct ContentView: View {
 // once after signing up as a creator or host.
 struct RoleHomeView: View {
     @Environment(SessionStore.self) private var session
+    @Environment(AtlasDirector.self) private var atlas: AtlasDirector?
+
+    // First name only, so it fits.
+    private var firstName: String {
+        session.currentUser?.displayName.split(separator: " ").first.map(String.init) ?? "player"
+    }
+
+    // After the "request sent" screen, and not while a guest is still in a room.
+    private var showsWelcome: Bool {
+        session.isNewPlayer && session.justRequestedRole == nil && session.guestRoomCode == nil
+    }
 
     var body: some View {
         @Bindable var session = session
         home
             .safeAreaInset(edge: .top) {
                 if let role = session.grantedRole { newRoleBanner(role) }
+            }
+            .overlay {
+                if showsWelcome {
+                    NewPlayerWelcomeView(name: firstName) {
+                        withFade { session.finishWelcome() }
+                        atlas?.welcomed(name: firstName)
+                    }
+                    .transition(.opacity)
+                }
             }
             .fullScreenCover(item: $session.justRequestedRole) { role in
                 RolePendingView(requestedRole: role) {
@@ -71,7 +91,7 @@ struct RoleHomeView: View {
                 .font(MAFont.rowTitle)
                 .foregroundStyle(Color.ma.textPrimary)
             Spacer()
-            Button("Open dashboard") { session.openGrantedRole() }
+            Button("Open") { session.openGrantedRole() }
                 .font(MAFont.rowTitle)
                 .foregroundStyle(Color.ma.textLink)
                 .frame(minHeight: MASize.hitTarget)
@@ -85,23 +105,18 @@ struct RoleHomeView: View {
 
 struct PlayerTabs: View {
     var body: some View {
-        TabView {
-            Tab("Play", systemImage: "square.grid.2x2") {
-                NavigationStack { PlayerHomeView() }
-            }
-            Tab("Tournaments", systemImage: "trophy") {
+        MATabView([
+            MATab("Play", icon: "gamecontroller") { PlayerHomeView() },
+            MATab("Tournaments", icon: "trophy") {
                 NavigationStack { TournamentListingView().tournamentDestinations() }
-            }
-            Tab("Progress", systemImage: "chart.bar") {
+            },
+            MATab("Progress", icon: "chart.bar") {
                 NavigationStack { ProgressHomeView().progressDestinations().botDestinations() }
-            }
-            Tab("Profile", systemImage: "person.crop.circle") {
+            },
+            MATab("Profile", icon: "person") {
                 NavigationStack { ProfileView(role: .player) }
             }
-        }
-        // Turns into a sidebar on iPad.
-        .tabViewStyle(.sidebarAdaptable)
-        .tint(Color.ma.primary)
+        ])
     }
 }
 
@@ -138,9 +153,9 @@ struct GuestLobbyView: View {
             Spacer()
             EmptyStateView(icon: "door.left.hand.open",
                            title: "You're not in a room",
-                           message: "Leave and enter a game code to join again, or create an account.")
+                           message: "Join again with a code, or create an account.")
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Create an account", icon: "person.badge.plus") {
+                PrimaryButton("Create account", icon: "person.badge.plus") {
                     showCreateAccount = true
                 }
                 SecondaryButton("Leave game", icon: "rectangle.portrait.and.arrow.forward") {

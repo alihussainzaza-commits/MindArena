@@ -45,12 +45,12 @@ struct LevelUpCard: View {
 
     var body: some View {
         if let session, let reward = session.newLevel {
-            CardView(fill: Color.ma.bgSelected) {
+            CardView {
                 VStack(alignment: .leading, spacing: MASpacing.md) {
                     HStack(spacing: MASpacing.md) {
-                        LevelBadge(reward: reward, size: 64)
+                        LevelBadge(reward: reward, size: 60)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Level \(reward.level) reached")
+                            Text("Level \(reward.level)!")
                                 .font(MAFont.contextLabel)
                                 .textCase(.uppercase)
                                 .foregroundStyle(Color.ma.textMuted)
@@ -58,6 +58,8 @@ struct LevelUpCard: View {
                                 .font(MAFont.section)
                                 .foregroundStyle(Color.ma.textPrimary)
                         }
+                        Spacer(minLength: 0)
+                        AtlasActor(act: .celebrate, actID: reward.level, size: 84, showsBubble: false)
                     }
                     Label("Unlocked: \(reward.unlockTitle)", systemImage: "lock.open.fill")
                         .font(MAFont.rowTitle)
@@ -80,10 +82,10 @@ struct LockedRow: View {
         NavigationLink {
             LevelsInfoView()
         } label: {
-            ListRow(title: reward.unlockTitle, detail: "Reach level \(reward.level) to unlock",
+            ListRow(title: reward.unlockTitle, detail: nil,
                     icon: "lock.fill", tint: Color.ma.bgDisabled, trailing: "Level \(reward.level)")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityHint("Locked. Shows all the levels")
     }
 }

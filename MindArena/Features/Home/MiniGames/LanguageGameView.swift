@@ -22,7 +22,7 @@ struct LanguageGameView: View {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
                 if let result = model.result {
                     MiniGameResultView(result: result,
-                                       detail: "\(result.correct) of \(result.total) sentences right first time.",
+                                       detail: "\(result.correct) of \(result.total) right first time",
                                        onPlayAgain: { model.restart() },
                                        onDone: { dismiss() })
                 } else {
@@ -30,13 +30,13 @@ struct LanguageGameView: View {
                 }
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Language")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Language")
         .onChange(of: model.result) { _, result in
             if let result { session.addXP(result.xp) }
         }
@@ -44,9 +44,8 @@ struct LanguageGameView: View {
 
     private var game: some View {
         VStack(alignment: .leading, spacing: MASpacing.lg) {
-            ScreenHeader(contextLabel: "Language · \(model.difficulty.title) · \(model.index + 1) of \(model.rounds.count)",
-                         title: "Put the words in order",
-                         subtitle: "Tap words to build the sentence. Tap a placed word to send it back.")
+            ScreenHeader(contextLabel: "\(model.index + 1) of \(model.rounds.count)", title: "Put the words in order",
+                         subtitle: "Tap a word to move it.")
 
             ProgressBarView(value: Double(model.index) / Double(max(1, model.rounds.count)))
 
@@ -56,7 +55,7 @@ struct LanguageGameView: View {
                     .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
                     .overlay(alignment: .topLeading) {
                         if model.round.answer.isEmpty {
-                            Text("Your sentence appears here")
+                            Text("Your sentence")
                                 .font(MAFont.caption)
                                 .foregroundStyle(Color.ma.textMuted)
                         }
@@ -68,7 +67,7 @@ struct LanguageGameView: View {
             feedbackLabel
 
             if model.feedback == .correct {
-                PrimaryButton(model.isLastRound ? "See results" : "Next sentence", icon: "chevron.right") {
+                PrimaryButton(model.isLastRound ? "Results" : "Next", icon: "chevron.right") {
                     Task { await model.next() }
                 }
             } else {
@@ -109,15 +108,15 @@ struct WordFlow: View {
     var body: some View {
         FlowLayout(spacing: MASpacing.sm) {
             ForEach(words) { word in
-                Button(word.text) { onTap(word) }
-                    .font(MAFont.body.weight(.medium))
-                    .foregroundStyle(style == .placed ? Color.ma.textOnPrimary : Color.ma.textPrimary)
-                    .padding(.horizontal, MASpacing.md)
-                    .frame(minHeight: MASize.hitTarget)
-                    .background(style == .placed ? Color.ma.language : Color.ma.bgSurface)
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(Color.ma.borderInk, lineWidth: style == .placed ? 0 : 1))
-                    .buttonStyle(.plain)
+                Button { onTap(word) } label: {
+                    Text(word.text)
+                        .font(MAFont.body.weight(.bold))
+                        .foregroundStyle(style == .placed ? Color.ma.textOnPrimary : Color.ma.textPrimary)
+                        .padding(.horizontal, MASpacing.lg)
+                        .frame(minHeight: MASize.hitTarget)
+                        .cardSurface(style == .placed ? Color.ma.language : Color.ma.bgSurface, radius: MARadius.tile)
+                }
+                    .buttonStyle(.pressable)
                     .accessibilityHint(style == .placed ? "Removes the word" : "Adds the word")
             }
         }

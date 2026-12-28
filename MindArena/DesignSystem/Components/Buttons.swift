@@ -23,24 +23,14 @@ struct PrimaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: MASpacing.sm) {
-                if let icon {
-                    Image(systemName: icon)
-                }
-                Text(title)
-                    .font(.headline)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: MASize.buttonLarge)
-            .foregroundStyle(isEnabled ? Color.ma.textOnPrimary : Color.ma.textMuted)
-            .background(isEnabled ? Color.ma.primary : Color.ma.bgDisabled)
-            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+            ButtonLabel(title: title, icon: icon, style: isEnabled ? .primary : .disabled)
         }
+        .buttonStyle(.pressable)
         .disabled(!isEnabled)
     }
 }
 
-// Lighter button with a border, for secondary actions.
+// White (or dark) button for the less important action.
 struct SecondaryButton: View {
     let title: String
     var icon: String?
@@ -54,22 +44,61 @@ struct SecondaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: MASpacing.sm) {
-                if let icon {
-                    Image(systemName: icon)
-                }
-                Text(title)
-                    .font(.headline)
+            ButtonLabel(title: title, icon: icon, style: .secondary)
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+// The look of the buttons, also for links that can't use PrimaryButton.
+struct ButtonLabel: View {
+    enum Style { case primary, secondary, disabled, destructive }
+
+    let title: String
+    var icon: String?
+    var style: Style = .primary
+
+    var body: some View {
+        HStack(spacing: MASpacing.sm) {
+            if let icon {
+                Image(systemName: icon)
             }
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: MASize.buttonLarge)
-            .foregroundStyle(Color.ma.textPrimary)
-            .background(Color.ma.bgSurface)
-            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                    .stroke(Color.ma.borderInk, lineWidth: 1)
-            )
+            Text(title)
+        }
+        .font(.headline.weight(.bold))
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, MASpacing.md)
+        .padding(.vertical, MASpacing.sm)
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: MASize.button)
+        .foregroundStyle(text)
+        .cardSurface(fill, edge: edge)
+        .contentShape(Rectangle())
+    }
+
+    private var text: Color {
+        switch style {
+        case .primary, .destructive: Color.ma.textOnPrimary
+        case .secondary: Color.ma.textPrimary
+        case .disabled: Color.ma.textMuted
+        }
+    }
+
+    private var fill: Color {
+        switch style {
+        case .primary: Color.ma.primary
+        case .secondary: Color.ma.bgSurface
+        case .disabled: Color.ma.bgDisabled
+        case .destructive: Color.ma.wrong
+        }
+    }
+
+    private var edge: Color {
+        switch style {
+        case .primary: Color.ma.primaryEdge
+        case .secondary: Color.ma.edge
+        case .disabled: Color.ma.bgDisabled
+        case .destructive: Color.ma.wrongEdge
         }
     }
 }
@@ -87,8 +116,10 @@ struct TextLink: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(.medium))
+                .font(.subheadline.weight(.bold))
                 .foregroundStyle(Color.ma.textLink)
+                .frame(minHeight: MASize.hitTarget)
+                .contentShape(Rectangle())
         }
     }
 }

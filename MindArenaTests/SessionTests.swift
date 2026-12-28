@@ -140,4 +140,17 @@ struct SessionTests {
         #expect(TextSizePref.small.applied(to: .xSmall) == .xSmall)
         #expect(TextSizePref.large.applied(to: .accessibility5) == .accessibility5)
     }
+
+    // MARK: New players
+
+    @Test func onlyNewPlayersAreWelcomed() async {
+        let auth = FakeAuth(saved: user(.player))
+        let store = SessionStore(auth: auth, defaults: defaults)
+        await store.signIn(email: "t@test.com", password: "12345678")
+        #expect(!store.isNewPlayer)
+        await store.signUp(displayName: "Test", email: "t@test.com", password: "12345678", role: .player)
+        #expect(store.isNewPlayer)
+        store.finishWelcome()
+        #expect(!store.isNewPlayer)
+    }
 }

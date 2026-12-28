@@ -23,15 +23,6 @@ final class NotificationCentreViewModel {
 
     var unreadCount: Int { items.filter { !$0.isRead }.count }
 
-    var intro: String {
-        switch role {
-        case .player, .guest: "Achievements, room invitations and tournament reminders."
-        case .quizCreator: "Review results for your quizzes."
-        case .challengeHost: "News about your rooms and events."
-        case .admin: "Review queue and reports."
-        }
-    }
-
     func load() async {
         items = await service.notifications(for: role)
         isLoading = false
@@ -57,16 +48,13 @@ struct NotificationCentreView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Notifications") {
-            ScreenHeader(contextLabel: "\(model.role.displayName) · Notifications",
-                         title: model.unreadCount == 0 ? "You're up to date" : "Your latest updates",
-                         subtitle: model.intro)
+            ScreenHeader(title: model.unreadCount == 0 ? "All read" : "Notifications")
 
             if model.isLoading {
-                ProgressView("Loading notifications…")
-                    .frame(maxWidth: .infinity)
+                LoadingView()
             } else if model.items.isEmpty {
                 EmptyStateView(icon: "bell.slash", title: "No notifications",
-                               message: "New updates will show up here.")
+                               message: "Nothing new.")
             } else {
                 if model.unreadCount > 0 {
                     HStack {
@@ -74,7 +62,7 @@ struct NotificationCentreView: View {
                             .font(MAFont.caption.weight(.semibold))
                             .foregroundStyle(Color.ma.textMuted)
                         Spacer()
-                        TextLink("Mark all as read") {
+                        TextLink("Read all") {
                             Task { await model.markAllRead() }
                         }
                     }
@@ -86,12 +74,10 @@ struct NotificationCentreView: View {
                         } label: {
                             NotificationRow(item: item)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                 }
             }
-
-            InfoNote(text: "Only updates relevant to your verified role are shown.", icon: "lock")
         }
         .task { await model.load() }
         .refreshable { await model.load() }
@@ -136,12 +122,7 @@ private struct NotificationRow: View {
             Spacer()
         }
         .padding(MASpacing.md)
-        .background(item.isRead ? Color.ma.bgSurface : Color.ma.bgSelected)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(item.isRead ? Color.ma.borderInk : Color.ma.primary, lineWidth: 1)
-        )
+        .cardSurface(selected: !item.isRead, selectedFill: Color.ma.bgSelected)
         .accessibilityElement(children: .combine)
         .accessibilityValue(item.isRead ? "Read" : "Unread")
     }

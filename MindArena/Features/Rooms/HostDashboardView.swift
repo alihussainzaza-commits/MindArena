@@ -33,15 +33,13 @@ struct HostDashboardView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Rooms", isWide: true) {
-            ScreenHeader(contextLabel: "Challenge Host · \(hostName)",
-                         title: "Your hosting hub",
-                         subtitle: "Bring players together. Set the rules, launch matches, and keep competitions running.")
+            ScreenHeader(title: "Your games")
 
             if let dashboard = model.dashboard {
                 AdaptiveStack {
-                    MetricTile(value: "\(dashboard.liveGames)", label: "Live game", icon: "play.fill")
+                    MetricTile(value: "\(dashboard.liveGames)", label: "Live", icon: "play.fill")
                     MetricTile(value: "\(dashboard.scheduledEvents)", label: "Scheduled", icon: "calendar")
-                    MetricTile(value: "\(dashboard.playersToday)", label: "Players today", icon: "person.2")
+                    MetricTile(value: "\(dashboard.playersToday)", label: "Today", icon: "person.2")
                 }
 
                 AdaptiveStack(spacing: MASpacing.sm) {
@@ -60,7 +58,7 @@ struct HostDashboardView: View {
                     RoomSectionHeader(title: "Upcoming events")
                     if dashboard.upcoming.isEmpty {
                         EmptyStateView(icon: "calendar", title: "No upcoming events",
-                                       message: "Create a tournament and it will appear here.")
+                                       message: "Create a tournament.")
                     }
                     CardGrid {
                         ForEach(dashboard.upcoming) { event in
@@ -71,13 +69,12 @@ struct HostDashboardView: View {
                                         detail: "\(event.scheduleText) · \(event.registrationText)",
                                         icon: "trophy", tint: Color.ma.general, trailing: "Manage")
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                         }
                     }
                 }
             } else {
-                ProgressView("Loading your hub…")
-                    .frame(maxWidth: .infinity)
+                LoadingView()
             }
         }
         .task(id: router.path.count) {
@@ -96,7 +93,7 @@ struct HostDashboardView: View {
                             .font(MAFont.section)
                             .foregroundStyle(Color.ma.textPrimary)
                         Text(room.status == .lobby
-                             ? "Room \(room.code) · Waiting to start · \(room.players.count) players"
+                             ? "Room \(room.code) · Waiting · \(room.players.count) players"
                              : "Room \(room.code) · Question \(question) of \(room.questionCount) · \(room.players.count) players")
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textMuted)
@@ -113,7 +110,7 @@ struct HostDashboardView: View {
                         router.push(.lobby(room))
                     }
                 } else {
-                    SecondaryButton("Manage live game", icon: "slider.horizontal.3") {
+                    SecondaryButton("Manage", icon: "slider.horizontal.3") {
                         router.push(.live(room))
                     }
                 }

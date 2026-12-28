@@ -22,9 +22,8 @@ struct GuestJoinView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Guest",
-                             title: "Join with a game code",
-                             subtitle: "Enter the 6-character code your host shared.")
+                ScreenHeader(title: "Join a game",
+                             subtitle: "Ask your host for the code.")
 
                 VStack(spacing: MASpacing.md) {
                     MATextField(title: "Room code", text: $roomCode,
@@ -47,7 +46,7 @@ struct GuestJoinView: View {
                     ErrorBanner(message: error)
                 }
 
-                PrimaryButton(isSubmitting ? "Joining…" : "Join room",
+                PrimaryButton(isSubmitting ? "Joining…" : "Join",
                               icon: "arrow.right",
                               isEnabled: canSubmit) {
                     isSubmitting = true
@@ -58,7 +57,7 @@ struct GuestJoinView: View {
                 }
 
                 CardView {
-                    Label("You'll play as a guest in this room only. After the match you can create an account to keep your progress.",
+                    Label("Guests play in this room only. Create an account later to keep your progress.",
                           systemImage: "info.circle")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
@@ -69,11 +68,10 @@ struct GuestJoinView: View {
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Guest join")
+        .screenTitle("Guest join")
         // An error from another screen shouldn't show up here.
         .onAppear { session.authErrorMessage = nil }
-        .navigationBarTitleDisplayMode(.inline)
-    }
+            }
 }
 
 #Preview {

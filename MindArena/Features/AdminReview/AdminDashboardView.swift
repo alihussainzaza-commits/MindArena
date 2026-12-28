@@ -34,9 +34,7 @@ struct AdminDashboardView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Review") {
-            ScreenHeader(contextLabel: "Admin · \(adminName)",
-                         title: "Platform overview",
-                         subtitle: "Protect content quality, review submissions, and keep the community safe.")
+            ScreenHeader(title: "Overview")
 
             if let overview = model.overview {
                 AdaptiveStack {
@@ -47,37 +45,37 @@ struct AdminDashboardView: View {
 
                 CardView {
                     VStack(alignment: .leading, spacing: MASpacing.md) {
-                        Text("Question review queue")
+                        Text("Review queue")
                             .font(MAFont.section)
                             .foregroundStyle(Color.ma.textPrimary)
-                        Text("\(overview.creatorQuestions) creator questions + \(overview.aiDrafts) AI-assisted drafts are waiting for approval.")
+                        Text("\(overview.creatorQuestions) from creators, \(overview.aiDrafts) from AI")
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textMuted)
-                        PrimaryButton("Review submissions", icon: "checkmark.shield") {
+                        PrimaryButton("Review", icon: "checkmark.shield") {
                             router.push(.queue)
                         }
                     }
                 }
 
                 VStack(alignment: .leading, spacing: MASpacing.md) {
-                    RoomSectionHeader(title: "Needs your attention")
+                    RoomSectionHeader(title: "To do")
                     VStack(spacing: MASpacing.sm) {
                         NavigationLink { ReportsView() } label: {
-                            ListRow(title: "Reported content",
+                            ListRow(title: "Reports",
                                     detail: overview.reports == 1 ? "1 open report" : "\(overview.reports) open reports",
                                     icon: "flag", tint: Color.ma.creativity, trailing: "Review")
                         }
                         NavigationLink { RoleRequestsView() } label: {
-                            ListRow(title: "User & role requests",
+                            ListRow(title: "Role requests",
                                     detail: overview.roleRequests == 1 ? "1 request waiting" : "\(overview.roleRequests) requests waiting",
                                     icon: "person.badge.key", tint: Color.ma.language, trailing: "Manage")
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
 
                 VStack(alignment: .leading, spacing: MASpacing.md) {
-                    RoomSectionHeader(title: "Recent moderation", actionTitle: "Audit log") {
+                    RoomSectionHeader(title: "Activity", actionTitle: "View all") {
                         router.push(.activity)
                     }
                     VStack(spacing: MASpacing.sm) {
@@ -85,8 +83,7 @@ struct AdminDashboardView: View {
                     }
                 }
             } else {
-                ProgressView("Loading overview…")
-                    .frame(maxWidth: .infinity)
+                LoadingView()
             }
         }
         .task { await model.load() }
@@ -116,12 +113,7 @@ struct AuditRow: View {
             Spacer()
         }
         .padding(MASpacing.md)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
         .accessibilityElement(children: .combine)
     }
 }
@@ -130,12 +122,14 @@ struct AuditRow: View {
 
 struct AuditLogView: View {
     @State private var entries: [AuditEntry] = []
+    @State private var isLoading = true
 
     var body: some View {
         RoomScreen(navigationTitle: "Activity") {
-            ScreenHeader(contextLabel: "Admin · Activity", title: "Moderation activity",
-                         subtitle: "Every decision is saved with the reviewer, reason and time.")
-            if entries.isEmpty {
+            ScreenHeader(title: "Activity")
+            if isLoading {
+                LoadingView()
+            } else if entries.isEmpty {
                 EmptyStateView(icon: "doc.text", title: "No activity yet")
             } else {
                 VStack(spacing: MASpacing.sm) {
@@ -143,7 +137,10 @@ struct AuditLogView: View {
                 }
             }
         }
-        .task { entries = await FirestoreReviewService().auditLog() }
+        .task {
+            entries = await FirestoreReviewService().auditLog()
+            isLoading = false
+        }
     }
 }
 

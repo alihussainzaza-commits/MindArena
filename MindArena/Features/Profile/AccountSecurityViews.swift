@@ -27,18 +27,16 @@ struct ChangePasswordView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Account · Security",
-                             title: "Change password",
-                             subtitle: "Use at least 8 characters.")
+                ScreenHeader(title: "Change password")
 
                 VStack(spacing: MASpacing.md) {
                     MATextField(title: "Current password", text: $current,
-                                placeholder: "Your current password", icon: "lock",
+                                placeholder: "Current password", icon: "lock",
                                 isSecure: true, textContentType: .password)
                     MATextField(title: "New password", text: $newPassword,
                                 placeholder: "At least 8 characters", icon: "lock",
                                 isSecure: true, textContentType: .newPassword)
-                    MATextField(title: "Confirm new password", text: $confirm,
+                    MATextField(title: "New password again", text: $confirm,
                                 placeholder: "Type it again", icon: "lock",
                                 isSecure: true, textContentType: .newPassword)
                 }
@@ -72,13 +70,13 @@ struct ChangePasswordView: View {
                 }
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Password")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Password")
         .onAppear { session.authErrorMessage = nil }
     }
 }
@@ -104,32 +102,31 @@ struct DeleteAccountView: View {
                 }
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Delete account")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Delete account")
         .navigationBarBackButtonHidden(deleted)
         .onAppear { session.authErrorMessage = nil }
     }
 
     @ViewBuilder
     private var confirmContent: some View {
-        ScreenHeader(contextLabel: "Account · Confirmation",
-                     title: "Delete your account?",
+        ScreenHeader(title: "Delete your account?",
                      subtitle: nil)
 
         CardView {
-            Label("This removes your profile and personal progress. Historical standings retain an anonymised entry. You must verify your identity before deletion.",
+            Label("This deletes your profile and progress forever. Old results show \"Deleted player\". Enter your password.",
                   systemImage: "exclamationmark.triangle")
                 .font(MAFont.body)
                 .foregroundStyle(Color.ma.textPrimary)
         }
 
         MATextField(title: "Password", text: $password,
-                    placeholder: "Enter your password to confirm", icon: "lock",
+                    placeholder: "Your password", icon: "lock",
                     isSecure: true, textContentType: .password)
 
         if let error = session.authErrorMessage {
@@ -138,7 +135,7 @@ struct DeleteAccountView: View {
                 .foregroundStyle(Color.ma.textError)
         }
 
-        DestructiveButton(title: isDeleting ? "Deleting…" : "Confirm account deletion",
+        DestructiveButton(title: isDeleting ? "Deleting…" : "Delete account",
                           icon: "trash") {
             guard password.count >= 8, !isDeleting else { return }
             Task {
@@ -155,18 +152,17 @@ struct DeleteAccountView: View {
 
     @ViewBuilder
     private var deletedContent: some View {
-        ScreenHeader(contextLabel: "Account · Confirmation",
-                     title: "Account deleted",
+        ScreenHeader(title: "Account deleted",
                      subtitle: nil)
 
         CardView {
-            Label("You have been signed out. Historical standings show \"Deleted player\" rather than your identity.",
+            Label("You're signed out. Old results show \"Deleted player\".",
                   systemImage: "checkmark.circle")
                 .font(MAFont.body)
                 .foregroundStyle(Color.ma.textPrimary)
         }
 
-        PrimaryButton("Return to welcome", icon: "house") {
+        PrimaryButton("Done", icon: "house") {
             session.finishDeletion()
         }
     }
@@ -195,9 +191,8 @@ struct GuestCreateAccountView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: MASpacing.lg) {
-                    ScreenHeader(contextLabel: "Guest",
-                                 title: "Keep your progress",
-                                 subtitle: "Create an account and your score from this room stays with you.")
+                    ScreenHeader(title: "Keep your progress",
+                                 subtitle: "Create an account and keep your score.")
 
                     VStack(spacing: MASpacing.md) {
                         MATextField(title: "Display name", text: $displayName,
@@ -231,7 +226,8 @@ struct GuestCreateAccountView: View {
                     }
                 }
                 .padding(.horizontal, MASpacing.page)
-                .padding(.vertical, MASpacing.lg)
+                .padding(.top, MASpacing.xs)
+                .padding(.bottom, MASpacing.xl)
                 .frame(maxWidth: MASpacing.readableWidth)
                 .frame(maxWidth: .infinity)
             }

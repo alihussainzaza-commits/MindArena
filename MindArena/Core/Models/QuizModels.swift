@@ -163,6 +163,15 @@ struct AIRequest: Hashable {
     var avoid: [String] = []
 
     static let counts = [3, 5, 8, 10]
+    static let maxLength = 600
+
+    // A title for a new quiz: the first sentence, without cutting a word in half.
+    var suggestedTitle: String {
+        let first = topic.trimmed.split(whereSeparator: { ".!?\n".contains($0) }).first.map(String.init) ?? ""
+        guard first.trimmed.count > 40 else { return first.trimmed }
+        let cut = first.trimmed.prefix(41)
+        return String(cut[..<(cut.lastIndex(of: " ") ?? cut.index(before: cut.endIndex))])
+    }
 
     var isValid: Bool { !topic.trimmed.isEmpty }
 }

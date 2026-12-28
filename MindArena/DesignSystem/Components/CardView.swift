@@ -9,7 +9,7 @@ import SwiftUI
 
 // Rounded card with a border, used to group content.
 struct CardView<Content: View>: View {
-    var fill: Color = Color.ma.bgHighlight
+    var fill: Color = Color.ma.bgSurface
     var cornerRadius: CGFloat = MARadius.lg
     @ViewBuilder var content: () -> Content
 
@@ -17,12 +17,7 @@ struct CardView<Content: View>: View {
         content()
             .padding(MASpacing.card)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(fill)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(Color.ma.borderInk, lineWidth: 1)
-            )
+            .cardSurface(fill, radius: cornerRadius)
     }
 }
 

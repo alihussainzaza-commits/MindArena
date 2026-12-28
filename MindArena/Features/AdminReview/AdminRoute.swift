@@ -61,27 +61,25 @@ struct AdminTabs: View {
     @State private var activityRouter = AdminRouter()
 
     var body: some View {
-        TabView {
-            Tab("Review", systemImage: "checkmark.shield") {
+        MATabView([
+            MATab("Review", icon: "checkmark.shield", goToStart: { reviewRouter.path.removeAll() }) {
                 NavigationStack(path: $reviewRouter.path) {
                     AdminDashboardView().adminDestinations()
                 }
                 .environment(reviewRouter)
-            }
-            Tab("Reports", systemImage: "flag") {
+            },
+            MATab("Reports", icon: "flag") {
                 NavigationStack { ReportsView() }
-            }
-            Tab("Activity", systemImage: "chart.bar") {
+            },
+            MATab("Activity", icon: "chart.bar", goToStart: { activityRouter.path.removeAll() }) {
                 NavigationStack(path: $activityRouter.path) {
                     AuditLogView().adminDestinations()
                 }
                 .environment(activityRouter)
-            }
-            Tab("Profile", systemImage: "person.crop.circle") {
+            },
+            MATab("Profile", icon: "person") {
                 NavigationStack { ProfileView(role: .admin) }
             }
-        }
-        .tabViewStyle(.sidebarAdaptable)
-        .tint(Color.ma.primary)
+        ])
     }
 }

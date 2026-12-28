@@ -39,7 +39,7 @@ final class TournamentDetailViewModel {
             errorMessage = "This tournament is full."
             return false
         } catch {
-            errorMessage = "You couldn't be registered. Check your connection and try again."
+            errorMessage = "Couldn't register. Check your connection."
             return false
         }
     }
@@ -78,14 +78,13 @@ struct TournamentRegistrationView: View {
         @Bindable var model = model
         let tournament = model.tournament
         return RoomScreen(navigationTitle: tournament.name) {
-            ScreenHeader(contextLabel: "Player · \(tournament.name)",
-                         title: "Your next big challenge",
-                         subtitle: "\(tournament.categoryName) · Hosted by \(tournament.hostName)")
+            ScreenHeader(title: tournament.name,
+                         subtitle: "\(tournament.categoryName) · by \(tournament.hostName)")
 
             CardView {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
-                    Label("\(tournament.scheduleText) · Your local time", systemImage: "calendar")
-                    Label("\(tournament.maxPlayers) places · \(tournament.rounds) knockout rounds", systemImage: "trophy")
+                    Label("\(tournament.scheduleText) ", systemImage: "calendar")
+                    Label("\(tournament.maxPlayers) places · \(tournament.rounds) rounds", systemImage: "trophy")
                     Label(tournament.registrationText, systemImage: "person.3")
                     ProgressBarView(value: Double(tournament.registeredCount) / Double(max(tournament.maxPlayers, 1)))
                 }
@@ -94,10 +93,10 @@ struct TournamentRegistrationView: View {
             }
 
             VStack(alignment: .leading, spacing: MASpacing.md) {
-                RoomSectionHeader(title: "Know before you enter")
-                InfoNote(text: "\(tournament.questionsPerRound) questions per round, \(tournament.timerSeconds) seconds each. Winners advance; ties use total answer time. The rounds start by themselves. Be on the tournament page at the start, or you lose the match.",
+                RoomSectionHeader(title: "Rules")
+                InfoNote(text: "\(tournament.questionsPerRound) questions, \(tournament.timerSeconds)s each. If tied, the faster player wins. Be here in the first minute or you lose.",
                          icon: "list.bullet.clipboard")
-                InfoNote(text: "Champion: \(tournament.rewardBadge) badge +\(tournament.rewardXP) XP. It only starts if at least 2 players register.",
+                InfoNote(text: "Winner: badge + \(tournament.rewardXP) XP. Needs 2 players.",
                          icon: "medal")
             }
 
@@ -108,13 +107,13 @@ struct TournamentRegistrationView: View {
                         .foregroundStyle(Color.ma.textCorrect)
                         .frame(maxWidth: .infinity)
                 } else if !tournament.canEdit || tournament.startAt < .now {
-                    InfoNote(text: "This tournament has already started, but you can watch it.", icon: "eye")
+                    InfoNote(text: "Already started. You can watch.", icon: "eye")
                     NavigationLink(value: TournamentRoute.bracket(tournament)) {
-                        ButtonLabel(title: "Watch the bracket", icon: "square.grid.3x3")
+                        ButtonLabel(title: "Watch", icon: "square.grid.3x3")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 } else {
-                    PrimaryButton(model.isWorking ? "Registering…" : "Register for \(tournament.name)",
+                    PrimaryButton(model.isWorking ? "Registering…" : "Register",
                                   icon: "person.badge.plus",
                                   isEnabled: !model.isWorking && !model.isFull) {
                         Task {
@@ -122,7 +121,7 @@ struct TournamentRegistrationView: View {
                         }
                     }
                 }
-                SecondaryButton("Back to tournaments", icon: "chevron.left") { dismiss() }
+                SecondaryButton("Back", icon: "chevron.left") { dismiss() }
             }
         }
         .alert("Couldn't register", isPresented: Binding(
@@ -154,6 +153,8 @@ private struct PlayerTournamentView: View {
     @Environment(SessionStore.self) private var session: SessionStore?
     @State private var model: TournamentLiveModel
     @State private var showWithdraw = false
+    // Set when the player becomes champion or is knocked out while the page is open.
+    @State private var outcome: Bool?
 
     init(tournament: Tournament, uid: String?) {
         _model = State(initialValue: TournamentLiveModel(tournament: tournament, uid: uid))
@@ -172,6 +173,15 @@ private struct PlayerTournamentView: View {
             await model.listen()
         }
         .task { await model.tick() }
+        .onChange(of: model.isChampion) { _, isChampion in
+            if isChampion { outcome = true }
+        }
+        .onChange(of: model.isKnockedOut) { _, isOut in
+            if isOut { outcome = false }
+        }
+        .overlay {
+            if let outcome { ResultEffect(isWin: outcome).id(outcome) }
+        }
         // The screen stays on, so nobody misses a round because the phone locked.
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -190,8 +200,8 @@ private struct PlayerTournamentView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.xl) {
                 VStack(alignment: .leading, spacing: MASpacing.xl) {
-                    ScreenHeader(contextLabel: "Player · My tournament", title: tournament.name,
-                                 subtitle: "Hosted by \(tournament.hostName) · \(tournament.questionsPerRound) questions, \(tournament.timerSeconds) sec each")
+                    ScreenHeader(title: tournament.name,
+                                 subtitle: "by \(tournament.hostName) · \(tournament.questionsPerRound) questions · \(tournament.timerSeconds)s")
                     TournamentStatusCard(model: model)
                     LevelUpCard()
                 }
@@ -200,10 +210,10 @@ private struct PlayerTournamentView: View {
                 LiveBracket(model: model)
 
                 VStack(alignment: .leading, spacing: MASpacing.md) {
-                    InfoNote(text: "Champion: \(tournament.rewardBadge) badge + \(tournament.rewardXP) XP. Ties are decided by total answer time.",
+                    InfoNote(text: "Winner: badge + \(tournament.rewardXP) XP. If tied, the faster player wins.",
                              icon: "crown")
                     if model.state.phase == .upcoming && tournament.canWithdraw {
-                        TextLink("Withdraw from tournament") { showWithdraw = true }
+                        TextLink("Withdraw") { showWithdraw = true }
                             .frame(maxWidth: .infinity, minHeight: MASize.hitTarget)
                     }
                 }
@@ -214,8 +224,7 @@ private struct PlayerTournamentView: View {
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle(tournament.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(tournament.name)
         .sheet(isPresented: $showWithdraw) {
             WithdrawSheet(tournament: tournament) {
                 Task {
@@ -237,18 +246,16 @@ struct WithdrawSheet: View {
     var body: some View {
         NavigationStack {
             RoomScreen(navigationTitle: "Withdraw") {
-                ScreenHeader(contextLabel: "Player · \(tournament.name)",
-                             title: "Withdraw from \(tournament.name)?",
-                             subtitle: "Your place will become available")
-                InfoNote(text: "You can withdraw until the tournament starts. After that, leaving a match means you lose it.",
+                ScreenHeader(title: "Withdraw?",
+                             subtitle: tournament.name)
+                InfoNote(text: "After the start, leaving means you lose.",
                          icon: "exclamationmark.triangle", tint: Color.ma.textWarning)
-                InfoNote(text: "Your previous completed results stay in history.", icon: "clock.arrow.circlepath")
                 VStack(spacing: MASpacing.sm) {
-                    DestructiveButton(title: "Confirm withdrawal", icon: "rectangle.portrait.and.arrow.forward") {
+                    DestructiveButton(title: "Withdraw", icon: "rectangle.portrait.and.arrow.forward") {
                         dismiss()
                         onConfirm()
                     }
-                    SecondaryButton("Keep my registration") { dismiss() }
+                    SecondaryButton("Stay") { dismiss() }
                 }
             }
         }
@@ -264,17 +271,9 @@ struct DestructiveButton: View {
 
     var body: some View {
         Button(role: .destructive, action: action) {
-            HStack(spacing: MASpacing.sm) {
-                if let icon { Image(systemName: icon) }
-                Text(title).font(.headline)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: MASize.buttonLarge)
-            .foregroundStyle(Color.ma.textOnPrimary)
-            .background(Color.ma.wrong)
-            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+            ButtonLabel(title: title, icon: icon, style: .destructive)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }
 

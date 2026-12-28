@@ -12,32 +12,75 @@ struct MetricTile: View {
     let value: String
     let label: String
     var icon: String?
+    // Set for numbers that count up after a game.
+    private var count: Int?
+    private var sign = ""
+    @ReducedMotion private var reduceMotion
+    @State private var hasCounted = false
+
+    init(value: String, label: String, icon: String? = nil) {
+        self.value = value
+        self.label = label
+        self.icon = icon
+    }
+
+    init(count: Int, sign: String = "", label: String, icon: String? = nil) {
+        self.init(value: sign + count.formatted(), label: label, icon: icon)
+        self.count = count
+        self.sign = sign
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MASpacing.xs) {
+        VStack(spacing: 2) {
             if let icon {
                 Image(systemName: icon)
-                    .foregroundStyle(Color.ma.highlight)
+                    .font(.headline)
+                    .foregroundStyle(Color.ma.textAccent)
             }
-            Text(value)
+            number
                 .font(MAFont.stat)
                 .monospacedDigit()
                 .foregroundStyle(Color.ma.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Text(label)
                 .font(MAFont.caption)
                 .foregroundStyle(Color.ma.textMuted)
+                .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity, minHeight: 77, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 77, maxHeight: .infinity)
         .padding(MASpacing.md)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
         // Read the whole tile as one item for VoiceOver.
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(value) \(label)")
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.9).delay(0.2)) { hasCounted = true }
+        }
+    }
+
+    @ViewBuilder
+    private var number: some View {
+        if let count, !reduceMotion {
+            CountingText(value: hasCounted ? Double(count) : 0, sign: sign)
+        } else {
+            Text(value)
+        }
+    }
+}
+
+// Shows every number on the way to the last one.
+struct CountingText: View, Animatable {
+    var value: Double
+    var sign = ""
+
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+
+    var body: some View {
+        Text(sign + Int(value.rounded()).formatted())
     }
 }
 

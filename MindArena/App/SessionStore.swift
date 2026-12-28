@@ -39,6 +39,9 @@ final class SessionStore {
     // The level the player just reached. The screens show it until it's closed.
     private(set) var newLevel: LevelReward?
 
+    // True right after making an account, so Atlas can welcome the new player once.
+    private(set) var isNewPlayer = false
+
     private let auth: AuthServiceProtocol
     private let defaults: UserDefaults
     private var roleTask: Task<Void, Never>?
@@ -78,6 +81,7 @@ final class SessionStore {
                 displayName: displayName, email: email, password: password, role: role
             )
             self.setSignedIn(user)
+            self.isNewPlayer = true
             if role.requiresApproval {
                 self.justRequestedRole = role
             }
@@ -140,6 +144,8 @@ final class SessionStore {
 
     func closeNewLevel() { newLevel = nil }
 
+    func finishWelcome() { isNewPlayer = false }
+
     // The weekly rank isn't saved on the profile, so it's worked out from the leaderboard.
     // 0 means not ranked this week.
     func refreshWeeklyRank() async {
@@ -179,6 +185,7 @@ final class SessionStore {
                 displayName: displayName, email: email, password: password
             )
             self.setSignedIn(user)
+            self.isNewPlayer = true
         }
     }
 
@@ -216,6 +223,7 @@ final class SessionStore {
         justRequestedRole = nil
         grantedRole = nil
         newLevel = nil
+        isNewPlayer = false
         clearRoomCode()
         phase = .signedOut
     }

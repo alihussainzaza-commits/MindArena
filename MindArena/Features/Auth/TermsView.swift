@@ -71,14 +71,14 @@ struct TermsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Last updated \(TermsContent.updated)",
-                             title: "Terms and Privacy",
+                ScreenHeader(contextLabel: "Last updated \(TermsContent.updated)", title: "Terms and Privacy",
                              subtitle: "The rules for using MindArena and what happens to your data.")
                 group("Terms and Conditions", TermsContent.terms)
                 group("Privacy Policy", TermsContent.privacy)
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
@@ -93,8 +93,7 @@ struct TermsView: View {
             }
         }
         .maScreenBackground()
-        .navigationTitle("Terms and Privacy")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Terms and Privacy")
     }
 
     private func group(_ title: String, _ sections: [TermsSection]) -> some View {
@@ -149,7 +148,7 @@ struct TermsToggle: View {
                 .frame(minHeight: MASize.hitTarget)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
 
             Button {
@@ -160,7 +159,7 @@ struct TermsToggle: View {
                     .foregroundStyle(Color.ma.textLink)
                     .frame(minHeight: MASize.hitTarget)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
         .sheet(isPresented: $showTerms) {
             NavigationStack {

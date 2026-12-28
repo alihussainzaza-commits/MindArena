@@ -32,8 +32,8 @@ struct WelcomeView: View {
                     }
 
                     HStack(spacing: MASpacing.sm) {
-                        Chip(title: "Live rooms", icon: "person.2")
-                        Chip(title: "AI rival", icon: "cpu")
+                        Chip(title: "Rooms", icon: "person.2")
+                        Chip(title: "Atlas", icon: "cpu")
                         Chip(title: "Tournaments", icon: "trophy")
                     }
 
@@ -44,7 +44,7 @@ struct WelcomeView: View {
                         SecondaryButton("Login", icon: "rectangle.portrait.and.arrow.right") {
                             path.append(.login)
                         }
-                        TextLink("Join with a game code") {
+                        TextLink("Join with a code") {
                             path.append(.guestJoin)
                         }
                     }
