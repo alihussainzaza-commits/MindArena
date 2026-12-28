@@ -89,13 +89,6 @@ struct BracketBuilderTests {
         #expect(!event.canEdit)
     }
 
-    @Test func missingPlayerLoses() {
-        #expect(BracketBuilder.walkover(aIsHere: true, bIsHere: true) == nil)
-        #expect(BracketBuilder.walkover(aIsHere: true, bIsHere: false) == .a)
-        #expect(BracketBuilder.walkover(aIsHere: false, bIsHere: true) == .b)
-        #expect(BracketBuilder.walkover(aIsHere: false, bIsHere: false) == .nobody)
-    }
-
     @Test func doubleNoShowGivesTheNextPlayerABye() throws {
         var matches = BracketBuilder.firstRound(players(4))
         matches = decide("r1-1", winner: .nobody, in: matches)

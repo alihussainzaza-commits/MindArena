@@ -41,28 +41,20 @@ struct Tournament: Identifiable, Hashable {
     var rewardBadge: String = "Campus Champion"
     // Whether the signed-in player has a place.
     var isRegistered: Bool = false
-    var isCheckedIn: Bool = false
     var hostId: String = ""
     var quizId: String = ""
 
     var rounds: Int { BracketBuilder.rounds(for: maxPlayers) }
 
-    // Check-in opens an hour before the start, or as soon as the host starts.
-    var isCheckInOpen: Bool {
-        switch status {
-        case .live: true
-        case .scheduled, .registrationOpen: startAt.timeIntervalSinceNow < 3600
-        case .completed, .cancelled: false
-        }
+    var schedule: TournamentSchedule {
+        TournamentSchedule(questions: questionsPerRound, timerSeconds: timerSeconds)
     }
 
     // The rules are fixed once round 1 has started.
     var canEdit: Bool { status == .scheduled || status == .registrationOpen }
 
-    // A place can only be given up before checking in and before round 1.
-    var canWithdraw: Bool {
-        isRegistered && !isCheckedIn && (status == .scheduled || status == .registrationOpen)
-    }
+    // A place can only be given up before round 1.
+    var canWithdraw: Bool { isRegistered && canEdit }
 
     var categoryName: String {
         SeedData.categories.first { $0.token == category }?.name ?? category.rawValue.capitalized
@@ -92,16 +84,6 @@ struct Tournament: Identifiable, Hashable {
     }
 }
 
-// One round on the player's "path to the final".
-struct TournamentRoundStep: Identifiable, Hashable {
-    enum Stage: Hashable { case complete, upNext, locked }
-
-    let id: Int
-    var name: String
-    var stage: Stage
-    var detail: String
-}
-
 // The two places in a match. Nobody means neither player turned up.
 enum MatchSide: String, Hashable {
     case a, b, nobody
@@ -120,9 +102,6 @@ struct BracketMatch: Identifiable, Hashable {
     var playerBId: String?
     // Which place won. Names aren't enough, two players can have the same one.
     var savedSide: MatchSide?
-    // The room the two players meet in, once the host opens it.
-    var roomId: String?
-    var roomCode: String?
 
     // Position in its round, from 1. Ids look like "r2-3".
     var slot: Int { Int(id.split(separator: "-").last ?? "") ?? 1 }
@@ -169,7 +148,8 @@ struct BracketMatch: Identifiable, Hashable {
 struct TournamentRegistration: Identifiable, Hashable {
     let id: String
     var name: String
-    var checkedIn: Bool
+    // Set when the host takes the player out of the tournament.
+    var removedAt: Date?
 }
 
 // A creator offering one of their published quizzes to an event.

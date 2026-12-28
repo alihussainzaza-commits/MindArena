@@ -11,7 +11,8 @@ import FirebaseAuth
 import FirebaseFirestore
 
 // Tournaments saved in Firestore as tournaments/{id}. A player's place is
-// tournaments/{id}/registrations/{uid}, so the count is just the number of docs.
+// tournaments/{id}/registrations/{uid}. What they answer in each round is in
+// tournamentPlays/{tournament_round_uid}, written only by that player.
 struct FirestoreTournamentService: TournamentServiceProtocol {
     private let sample = MockTournamentService()
 
@@ -19,6 +20,7 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
     private var isFirebaseReady: Bool { FirebaseApp.app() != nil && Auth.auth().currentUser != nil }
     private var db: Firestore { Firestore.firestore() }
     private var events: CollectionReference { db.collection("tournaments") }
+    private var plays: CollectionReference { db.collection("tournamentPlays") }
     private var uid: String? { Auth.auth().currentUser?.uid }
 
     // MARK: Listing
@@ -57,13 +59,8 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
 
     func registrations(for tournament: Tournament) async -> [TournamentRegistration] {
         guard isFirebaseReady else { return await sample.registrations(for: tournament) }
-        let snapshot = try? await registrationsRef(tournament.id).order(by: "registeredAt").getDocuments()
-        return (snapshot?.documents ?? []).map { document in
-            let data = document.data()
-            return TournamentRegistration(id: document.documentID,
-                                          name: data["displayName"] as? String ?? "Player",
-                                          checkedIn: data["checkedIn"] as? Bool ?? false)
-        }
+        let snapshot = try? await registrationsRef(tournament.id).getDocuments()
+        return Self.decodePlayers(snapshot?.documents ?? [], startAt: tournament.startAt)
     }
 
     // MARK: Player actions
@@ -71,47 +68,38 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
     func register(for tournament: Tournament) async throws -> Tournament {
         guard isFirebaseReady else { return try await sample.register(for: tournament) }
         guard let uid else { throw RoomJoinError.notFound }
-        let count = try await registrationCount(tournament.id)
-        guard count < tournament.maxPlayers else { throw RoomJoinError.full }
+        guard ServerClock.now < tournament.startAt else { throw TournamentError.alreadyStarted }
+        let place = registrationsRef(tournament.id).document(uid)
+        // A removed player keeps their old place, so they can't come back.
+        guard try await !place.getDocument().exists else { throw TournamentError.removed }
+        guard await registrations(for: tournament).count < tournament.maxPlayers else { throw RoomJoinError.full }
 
         // Copy the name in so the host's list doesn't need extra reads.
         let profile = try await db.collection("users").document(uid).getDocument().data()
-        try await registrationsRef(tournament.id).document(uid).setData([
+        try await place.setData([
             "displayName": profile?["displayName"] as? String ?? "Player",
-            "registeredAt": FieldValue.serverTimestamp(),
-            "checkedIn": false
+            "registeredAt": FieldValue.serverTimestamp()
         ])
         // Two players can take the last place at the same moment. The later one gives it back.
-        let places = try await registrationsRef(tournament.id).order(by: "registeredAt").getDocuments().documents
-        if let place = places.firstIndex(where: { $0.documentID == uid }), place >= tournament.maxPlayers {
-            try await registrationsRef(tournament.id).document(uid).delete()
+        let everyone = await registrations(for: tournament)
+        if let position = everyone.firstIndex(where: { $0.id == uid }), position >= tournament.maxPlayers {
+            try await place.delete()
             throw RoomJoinError.full
         }
         var updated = tournament
         updated.isRegistered = true
-        updated.isCheckedIn = false
-        updated.registeredCount = places.count
+        updated.registeredCount = everyone.count
         return updated
     }
 
-    // Withdrawing before check-in frees the place.
+    // Withdrawing before the start frees the place.
     func withdraw(from tournament: Tournament) async throws -> Tournament {
         guard isFirebaseReady else { return try await sample.withdraw(from: tournament) }
         guard let uid else { throw RoomJoinError.notFound }
         try await registrationsRef(tournament.id).document(uid).delete()
         var updated = tournament
         updated.isRegistered = false
-        updated.registeredCount = try await registrationCount(tournament.id)
-        return updated
-    }
-
-    // Tells the host this player is here. Without it they get a no-show loss.
-    func checkIn(to tournament: Tournament) async throws -> Tournament {
-        guard isFirebaseReady else { return try await sample.checkIn(to: tournament) }
-        guard let uid else { throw RoomJoinError.notFound }
-        try await registrationsRef(tournament.id).document(uid).updateData(["checkedIn": true])
-        var updated = tournament
-        updated.isCheckedIn = true
+        updated.registeredCount = await registrations(for: tournament).count
         return updated
     }
 
@@ -173,180 +161,136 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
                                       body: "Reason: \(reason.rawValue). Your place has been released.")
     }
 
-    // MARK: Bracket and rounds
-
-    // The saved bracket once the host has started. Before that it's a preview
-    // of round 1 from the registrations in sign-up order.
-    func bracket(for tournament: Tournament) async -> [BracketMatch] {
-        guard isFirebaseReady else { return await sample.bracket(for: tournament) }
-        let saved = await loadMatches(tournament.id)
-        if !saved.isEmpty { return saved }
-        return BracketBuilder.firstRound(await entrants(for: tournament))
+    func remove(_ playerID: String, from tournament: Tournament) async throws {
+        guard isFirebaseReady else { return }
+        try await registrationsRef(tournament.id).document(playerID)
+            .updateData(["removedAt": FieldValue.serverTimestamp()])
+        await NotificationSender.send(to: playerID, icon: "person.slash", title: "Removed from \(tournament.name)",
+                                      body: "The host took you out of this tournament.")
     }
 
-    // Rounds the player has won are complete, the round of their next match is up next.
-    func progression(for tournament: Tournament) async -> [TournamentRoundStep] {
-        guard isFirebaseReady else { return await sample.progression(for: tournament) }
-        let matches = await loadMatches(tournament.id)
-        let total = max(matches.map(\.round).max() ?? BracketBuilder.rounds(for: tournament.maxPlayers), 1)
-        let mine = matches.filter { $0.playerAId == uid || $0.playerBId == uid }
-        return (1...total).map { round in
-            let name = BracketBuilder.roundName(round, of: total)
-            if let match = mine.first(where: { $0.round == round }) {
-                if match.isDecided {
-                    let won = match.winnerId == uid
-                    return TournamentRoundStep(id: round, name: name, stage: .complete,
-                                               detail: match.isBye ? "Bye · you advance" : (won ? "Won" : "Knocked out"))
-                }
-                let opponent = match.playerAId == uid ? match.playerB : match.playerA
-                return TournamentRoundStep(id: round, name: name, stage: .upNext,
-                                           detail: "vs \(opponent ?? "winner of the last round") · join when the host opens the room")
+    // MARK: Live tournament
+
+    // Sends everything again when the event, a registration or an answer changes.
+    func watch(_ tournament: Tournament) -> AsyncStream<TournamentSnapshot> {
+        guard isFirebaseReady else { return sample.watch(tournament) }
+        ServerClock.start()
+        return AsyncStream { continuation in
+            let feed = TournamentFeed(tournament: tournament, uid: uid) { continuation.yield($0) }
+            feed.listen(event: events.document(tournament.id), registrations: registrationsRef(tournament.id),
+                        plays: plays.whereField("tournamentId", isEqualTo: tournament.id))
+            let task = Task { feed.setSavedMatches(await loadMatches(tournament.id)) }
+            continuation.onTermination = { _ in
+                task.cancel()
+                Task { @MainActor in feed.stop() }
             }
-            if round == 1 && matches.isEmpty {
-                return TournamentRoundStep(id: round, name: name, stage: .upNext,
-                                           detail: "Starts \(tournament.scheduleText). Check in before your match.")
+        }
+    }
+
+    // Everyone in a round gets the same questions. Each round starts at a
+    // different one, so the order isn't the same every time.
+    func questions(for tournament: Tournament, round: Int) async -> [LiveQuestion] {
+        var room = GameRoom(id: "\(tournament.id)-r\(round)", code: "", name: tournament.name,
+                            hostName: tournament.hostName, quizTitle: tournament.quizTitle,
+                            category: tournament.category, questionCount: tournament.questionsPerRound,
+                            timerSeconds: tournament.timerSeconds, maxPlayers: 2)
+        room.quizId = tournament.quizId
+        room.shuffleAnswers = tournament.shuffleAnswers
+        let all = await FirestoreRoomService().questions(for: room)
+        guard !all.isEmpty else { return [] }
+        let first = (round - 1) * 3 % all.count
+        return Array(all[first...] + all[..<first])
+    }
+
+    func join(_ play: TournamentPlay) async throws {
+        guard isFirebaseReady else { return }
+        try await plays.document(play.id).setData([
+            "tournamentId": play.tournamentId, "round": play.round,
+            "uid": play.uid, "opponentId": play.opponentId, "pairKey": play.pairKey,
+            "questionCount": play.questionCount, "timerSeconds": play.timerSeconds,
+            "joinedAt": FieldValue.serverTimestamp(),
+            "results": [Bool](), "seconds": [Double](), "points": 0
+        ])
+    }
+
+    func save(_ play: TournamentPlay) async throws {
+        guard isFirebaseReady else { return }
+        var data: [String: Any] = ["results": play.results, "seconds": play.seconds, "points": play.points]
+        // The server sets the times, because phone clocks can be wrong.
+        if play.finishedAt != nil { data["finishedAt"] = FieldValue.serverTimestamp() }
+        if play.leftAt != nil { data["leftAt"] = FieldValue.serverTimestamp() }
+        try await plays.document(play.id).updateData(data)
+    }
+
+    // The winner isn't put in championId, which gave the prize without checking for fair play.
+    func close(_ tournament: Tournament, state: TournamentState) async {
+        guard isFirebaseReady, tournament.hostId == uid else { return }
+        var data: [String: Any] = ["status": state.status.rawValue]
+        if let champion = BracketBuilder.champion(state.matches) { data["champion"] = champion }
+        if state.status == .cancelled { data["cancelReason"] = CancelReason.lowRegistration.rawValue }
+        try? await events.document(tournament.id).updateData(data)
+    }
+
+    // MARK: Rewards
+
+    // Each match is saved once under its own id, so opening the event again adds nothing.
+    func collectRewards(_ snapshot: TournamentSnapshot, state: TournamentState) async -> TournamentRewards {
+        guard isFirebaseReady, let uid, snapshot.savedMatches.isEmpty else { return .init() }
+        let recorder = GameRecorder(userRef: db.collection("users").document(uid))
+        let event = snapshot.tournament
+        var rewards = TournamentRewards()
+
+        for match in state.matches where match.isDecided && !match.isBye {
+            guard let mine = snapshot.play(of: uid, round: match.round),
+                  match.playerAId == uid || match.playerBId == uid else { continue }
+            let won = match.winnerId == uid
+            let blocked: Bool
+            do { blocked = try await isBoosting(mine, decidedAt: state.decidedAt[match.id]) } catch { continue }
+            if blocked { rewards.blockedRounds.insert(match.round) }
+
+            let opponent = snapshot.play(of: mine.opponentId, round: match.round)
+            let opponentName = (match.playerAId == uid ? match.playerB : match.playerA) ?? "Player"
+            let myName = (match.playerAId == uid ? match.playerA : match.playerB) ?? "You"
+            let xp = blocked ? 0 : XPEngine.multiplayer(correct: mine.correct, placement: won ? 1 : 2)
+            let entry = HistoryEntry(id: "\(event.id)-r\(match.round)", title: "\(event.name) · \(BracketBuilder.roundName(match.round, of: state.totalRounds))",
+                                     mode: .tournament, category: event.category, placement: won ? "1st of 2" : "2nd of 2",
+                                     points: mine.points, correct: mine.correct, total: mine.questionCount, xp: xp, date: .now,
+                                     standings: [
+                                        MatchStanding(id: uid, place: won ? 1 : 2, name: myName, points: mine.points, isCurrentUser: true),
+                                        MatchStanding(id: mine.opponentId, place: won ? 2 : 1, name: opponentName, points: opponent?.points ?? 0)
+                                     ].sorted { $0.place < $1.place })
+            var game = GameEvent(mode: .tournament, category: event.category, correct: mine.correct, total: mine.questionCount)
+            // Blocked matches don't count for the win badges either.
+            if !blocked {
+                game.placement = won ? 1 : 2
+                game.quickCorrect = zip(mine.results, mine.seconds).filter { $0 && $1 < ScoringEngine.quickAnswerSeconds }.count
+                let half = mine.questionCount / 2
+                let mineAtHalf = mine.results.prefix(half).filter { $0 }.count
+                game.wasBehindAtHalf = mineAtHalf < (opponent?.results.prefix(half).filter { $0 }.count ?? 0)
             }
-            return TournamentRoundStep(id: round, name: name, stage: .locked, detail: "Winners advance")
+            if await recorder.record(entry, event: game, countsForWeek: true) != nil { rewards.newXP += xp }
         }
+
+        let isChampion = state.phase == .finished && state.matches.first { $0.round == state.totalRounds }?.winnerId == uid
+        // Winning with a given away match doesn't earn the prize.
+        if isChampion && rewards.blockedRounds.isEmpty {
+            let entry = HistoryEntry(id: "champion-\(event.id)", title: "Champion · \(event.name)",
+                                     mode: .tournament, category: event.category, placement: "1st · Champion",
+                                     points: 0, correct: 0, total: 0, xp: XPEngine.championBonus, date: .now)
+            var game = GameEvent(mode: .tournament, category: event.category, correct: 0, total: 0)
+            game.isChampion = true
+            if await recorder.record(entry, event: game, countsForWeek: true) != nil { rewards.newXP += XPEngine.championBonus }
+        }
+        return rewards
     }
 
-    // MARK: Running the rounds
-
-    // Saves round 1 and marks the event live.
-    func start(_ tournament: Tournament) async -> [BracketMatch] {
-        guard isFirebaseReady else { return await sample.start(tournament) }
-        let players = await entrants(for: tournament)
-        let matches = BracketBuilder.firstRound(players)
-        guard !matches.isEmpty else { return [] }
-        await save(matches, in: tournament.id)
-        try? await events.document(tournament.id).updateData(["status": TournamentStatus.live.rawValue])
-        await NotificationSender.send(toAll: players.map(\.id), icon: "trophy",
-                                      title: "\(tournament.name) has started",
-                                      body: "Check in on the tournament page now or you get a no-show loss.")
-        return matches
-    }
-
-    // A private 2-player room using the event's quiz and timer.
-    func openRoom(for match: BracketMatch, in tournament: Tournament) async throws -> GameRoom {
-        guard isFirebaseReady else { return try await sample.openRoom(for: match, in: tournament) }
-        let quiz = QuizSummary(id: tournament.quizId, title: tournament.quizTitle, category: tournament.category,
-                               difficulty: .medium, questionCount: tournament.questionsPerRound,
-                               timePerQuestion: tournament.timerSeconds, creatorName: "", plays: 0)
-        var settings = RoomSettings()
-        settings.name = String("\(match.playerA ?? "") vs \(match.playerB ?? "")".prefix(30))
-        settings.quiz = quiz
-        settings.playerLimit = 2
-        settings.visibility = .private
-        settings.timerSeconds = tournament.timerSeconds
-        settings.shuffleAnswers = tournament.shuffleAnswers
-        var room = try await FirestoreRoomService().createRoom(settings, hostName: tournament.hostName)
-        // Lets the players' phones save this match as a tournament game.
-        try await db.collection("rooms").document(room.id).updateData(["tournamentId": tournament.id])
-        room.tournamentId = tournament.id
-        try await matchesRef(tournament.id).document(match.id)
-            .updateData(["roomId": room.id, "roomCode": room.code])
-        await NotificationSender.send(toAll: [match.playerAId, match.playerBId].compactMap { $0 }, icon: "play.circle",
-                                      title: "Your match room is open",
-                                      body: "\(tournament.name): \(match.playerA ?? "") vs \(match.playerB ?? ""). Join from the tournament page.")
-        return room
-    }
-
-    // Picks the winner from the room scores (ties go to the faster player), moves
-    // them on and closes the room. The final crowns the champion.
-    func finish(_ match: BracketMatch, in tournament: Tournament) async -> [BracketMatch] {
-        guard isFirebaseReady else { return await sample.finish(match, in: tournament) }
-        var matches = await loadMatches(tournament.id)
-        guard let index = matches.firstIndex(where: { $0.id == match.id }),
-              !matches[index].isDecided,
-              let roomId = matches[index].roomId else { return matches }
-        let roomRef = db.collection("rooms").document(roomId)
-        let players = (try? await roomRef.collection("players").getDocuments())?.documents ?? []
-        let answers = (try? await roomRef.collection("answers").getDocuments())?.documents ?? []
-
-        // If the match never started, only a player who came to the room can win it.
-        let hasPlayed = (try? await roomRef.getDocument())?.data()?["status"] as? String != RoomStatus.lobby.rawValue
-        let aIsHere = players.contains { $0.documentID == matches[index].playerAId }
-        let bIsHere = players.contains { $0.documentID == matches[index].playerBId }
-        if !hasPlayed && aIsHere == bIsHere { return matches }
-
-        func score(_ id: String?) -> Int {
-            players.first { $0.documentID == id }?.data()["score"] as? Int ?? 0
-        }
-        // A player who never joined gets the slowest possible time.
-        func time(_ id: String?) -> Double {
-            guard players.contains(where: { $0.documentID == id }) else { return .infinity }
-            let times = answers.filter { $0.data()["uid"] as? String == id }
-                .map { Double($0.data()["timeTakenMs"] as? Int ?? 0) / 1000 }
-            return BracketBuilder.totalTime(answers: times, questions: tournament.questionsPerRound,
-                                            timer: tournament.timerSeconds)
-        }
-        let current = matches[index]
-        // Someone who left or didn't reconnect in 45 s loses, even with more points.
-        func isGone(_ id: String?) -> Bool {
-            let status = players.first { $0.documentID == id }?.data()["status"] as? String
-            return status == PlayerConnection.left.rawValue || status == PlayerConnection.removed.rawValue
-        }
-        let aIsGone = isGone(current.playerAId)
-        let bIsGone = isGone(current.playerBId)
-        if aIsGone != bIsGone {
-            matches[index].decide(aIsGone ? .b : .a)
-        } else {
-            matches[index].decide(BracketBuilder.winner(scoreA: score(current.playerAId), scoreB: score(current.playerBId),
-                                                        timeA: time(current.playerAId), timeB: time(current.playerBId)))
-        }
-        matches = await saveResult(matches, in: tournament)
-        try? await roomRef.updateData(["status": RoomStatus.ended.rawValue])
-        return matches
-    }
-
-    // Uses the newest check-ins, in case the player arrived a moment ago.
-    func giveNoShow(_ match: BracketMatch, in tournament: Tournament) async -> [BracketMatch] {
-        guard isFirebaseReady else { return await sample.giveNoShow(match, in: tournament) }
-        var matches = await loadMatches(tournament.id)
-        guard let index = matches.firstIndex(where: { $0.id == match.id }),
-              matches[index].isReady, !matches[index].isDecided,
-              let snapshot = try? await registrationsRef(tournament.id).getDocuments() else { return matches }
-        let here = Set(snapshot.documents.filter { $0.data()["checkedIn"] as? Bool == true }.map(\.documentID))
-        let current = matches[index]
-        guard let winner = BracketBuilder.walkover(aIsHere: here.contains(current.playerAId ?? ""),
-                                                   bIsHere: here.contains(current.playerBId ?? "")) else { return matches }
-        matches[index].decide(winner)
-        let missing = [current.playerAId, current.playerBId].compactMap { $0 }.filter { !here.contains($0) }
-        await NotificationSender.send(toAll: missing, icon: "person.slash", title: "No-show in \(tournament.name)",
-                                      body: "You didn't check in for your match, so you're out of the tournament.")
-        return await saveResult(matches, in: tournament)
-    }
-
-    // Moves the winners on and saves the bracket. The final crowns the champion.
-    private func saveResult(_ decided: [BracketMatch], in tournament: Tournament) async -> [BracketMatch] {
-        let matches = BracketBuilder.advance(decided)
-        await save(matches, in: tournament.id)
-        guard BracketBuilder.isOver(matches) else { return matches }
-
-        if let champion = BracketBuilder.champion(matches) {
-            // The champion's own phone picks up the reward using championId.
-            let lastRound = matches.map(\.round).max()
-            let championId = matches.first { $0.round == lastRound }?.winnerId
-            try? await events.document(tournament.id).updateData([
-                "status": TournamentStatus.completed.rawValue,
-                "champion": champion,
-                "championId": championId ?? ""
-            ])
-            await NotificationSender.send(to: championId ?? "", icon: "crown.fill",
-                                          title: "You won \(tournament.name)!",
-                                          body: "Open Progress to collect your \(XPEngine.championBonus) XP and Campus Champion badge.")
-        } else {
-            // Nobody turned up for the final.
-            try? await events.document(tournament.id).updateData(["status": TournamentStatus.completed.rawValue])
-        }
-        return matches
-    }
-
-    func myMatch(in tournament: Tournament) async -> BracketMatch? {
-        guard isFirebaseReady, let uid else { return await sample.myMatch(in: tournament) }
-        return await loadMatches(tournament.id).first {
-            ($0.playerAId == uid || $0.playerBId == uid) && !$0.isDecided && $0.roomCode != nil
-        }
+    // Looks at every match these two had, in all tournaments, up to this one.
+    private func isBoosting(_ play: TournamentPlay, decidedAt: Date?) async throws -> Bool {
+        guard !play.opponentId.isEmpty else { return false }
+        let snapshot = try await plays.whereField("pairKey", isEqualTo: play.pairKey).getDocuments(source: .server)
+        let shared = snapshot.documents.compactMap { Self.decodePlay($0.data()) }
+            .filter { $0.joinedAt <= play.joinedAt.addingTimeInterval(TournamentSchedule.joinWindow) }
+        return FairPlay.isBoosting(shared, now: decidedAt ?? play.joinedAt)
     }
 
     // Creators offer quizzes with the quiz creator work, so these are still samples.
@@ -364,10 +308,7 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         events.document(id).collection("matches")
     }
 
-    private func entrants(for tournament: Tournament) async -> [BracketBuilder.Entrant] {
-        await registrations(for: tournament).map { .init(id: $0.id, name: $0.name) }
-    }
-
+    // Only events from before the automatic rounds have these.
     private func loadMatches(_ id: String) async -> [BracketMatch] {
         let snapshot = try? await matchesRef(id).getDocuments()
         return (snapshot?.documents ?? []).compactMap { document in
@@ -377,44 +318,26 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
                                 playerA: data["playerA"] as? String, playerB: data["playerB"] as? String,
                                 winner: data["winner"] as? String, isBye: data["isBye"] as? Bool ?? false,
                                 playerAId: data["playerAId"] as? String, playerBId: data["playerBId"] as? String,
-                                savedSide: (data["winnerSide"] as? String).flatMap(MatchSide.init),
-                                roomId: data["roomId"] as? String, roomCode: data["roomCode"] as? String)
+                                savedSide: (data["winnerSide"] as? String).flatMap(MatchSide.init))
         }
         .sorted { ($0.round, $0.slot) < ($1.round, $1.slot) }
     }
 
-    // Empty values are left out, Firestore can't store nil.
-    private func save(_ matches: [BracketMatch], in id: String) async {
-        let batch = db.batch()
-        for match in matches {
-            var data: [String: Any] = ["round": match.round, "slot": match.slot, "isBye": match.isBye]
-            let optional: [String: String?] = [
-                "playerA": match.playerA, "playerB": match.playerB, "winner": match.winner,
-                "winnerSide": match.savedSide?.rawValue,
-                "playerAId": match.playerAId, "playerBId": match.playerBId,
-                "roomId": match.roomId, "roomCode": match.roomCode
-            ]
-            for (key, value) in optional {
-                if let value { data[key] = value }
-            }
-            batch.setData(data, forDocument: matchesRef(id).document(match.id), merge: true)
-        }
-        try? await batch.commit()
-    }
-
-    private func registrationCount(_ id: String) async throws -> Int {
-        let result = try await registrationsRef(id).count.getAggregation(source: .server)
-        return result.count.intValue
-    }
-
-    // Adds the live count and whether the signed-in user has a place.
+    // Adds the players and works out if the event is running or over.
     private func load(_ document: DocumentSnapshot) async throws -> Tournament? {
         guard let data = document.data(), var tournament = Self.decode(data, id: document.documentID) else { return nil }
-        tournament.registeredCount = try await registrationCount(document.documentID)
-        if let uid {
-            let place = try await registrationsRef(document.documentID).document(uid).getDocument()
-            tournament.isRegistered = place.exists
-            tournament.isCheckedIn = place.data()?["checkedIn"] as? Bool ?? false
+        let documents = try await registrationsRef(tournament.id).getDocuments().documents
+        // Finished events keep everyone, also demo players added later.
+        let players = Self.decodePlayers(documents, startAt: tournament.canEdit ? tournament.startAt : .distantFuture)
+        tournament.registeredCount = players.filter { $0.removedAt == nil }.count
+        tournament.isRegistered = players.contains { $0.id == uid }
+        // Live was only saved by the old version, where the host ran the rounds.
+        if tournament.status == .live { tournament.status = .completed }
+        if tournament.canEdit && ServerClock.now >= tournament.startAt {
+            let answers = try await plays.whereField("tournamentId", isEqualTo: tournament.id).getDocuments().documents
+            let snapshot = TournamentSnapshot(tournament: tournament, registrations: players,
+                                              plays: answers.compactMap { Self.decodePlay($0.data()) })
+            tournament.status = snapshot.state(at: ServerClock.now).status
         }
         return tournament
     }
@@ -466,5 +389,98 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
             "rewardXP": tournament.rewardXP,
             "rewardBadge": tournament.rewardBadge
         ]
+    }
+
+    // In sign-up order. Anyone who got in after the start doesn't have a place.
+    static func decodePlayers(_ documents: [QueryDocumentSnapshot], startAt: Date) -> [TournamentRegistration] {
+        documents.compactMap { document -> (TournamentRegistration, Date)? in
+            let data = document.data(with: .estimate)
+            let registeredAt = (data["registeredAt"] as? Timestamp)?.dateValue() ?? .distantPast
+            guard registeredAt < startAt else { return nil }
+            return (TournamentRegistration(id: document.documentID, name: data["displayName"] as? String ?? "Player",
+                                           removedAt: (data["removedAt"] as? Timestamp)?.dateValue()), registeredAt)
+        }
+        .sorted { ($0.1, $0.0.id) < ($1.1, $1.0.id) }
+        .map(\.0)
+    }
+
+    static func decodePlay(_ data: [String: Any]) -> TournamentPlay? {
+        guard let tournamentId = data["tournamentId"] as? String, let round = data["round"] as? Int,
+              let uid = data["uid"] as? String,
+              let joinedAt = (data["joinedAt"] as? Timestamp)?.dateValue() else { return nil }
+        return TournamentPlay(tournamentId: tournamentId, round: round, uid: uid,
+                              opponentId: data["opponentId"] as? String ?? "",
+                              questionCount: data["questionCount"] as? Int ?? 10,
+                              timerSeconds: data["timerSeconds"] as? Int ?? 20, joinedAt: joinedAt,
+                              results: data["results"] as? [Bool] ?? [],
+                              seconds: (data["seconds"] as? [NSNumber] ?? []).map(\.doubleValue),
+                              points: data["points"] as? Int ?? 0,
+                              finishedAt: (data["finishedAt"] as? Timestamp)?.dateValue(),
+                              leftAt: (data["leftAt"] as? Timestamp)?.dateValue())
+    }
+}
+
+// Listens to one tournament and puts its parts together.
+private final class TournamentFeed {
+    private var snapshot: TournamentSnapshot
+    private let uid: String?
+    private let onChange: (TournamentSnapshot) -> Void
+    private var listeners: [ListenerRegistration] = []
+    // Nothing is sent until every part has come from the server. With half of
+    // it, a player could look absent.
+    private var missing: Set<String> = ["event", "players", "plays", "matches"]
+
+    init(tournament: Tournament, uid: String?, onChange: @escaping (TournamentSnapshot) -> Void) {
+        snapshot = TournamentSnapshot(tournament: tournament)
+        self.uid = uid
+        self.onChange = onChange
+    }
+
+    func listen(event: DocumentReference, registrations: CollectionReference, plays: Query) {
+        listeners.append(event.addSnapshotListener(includeMetadataChanges: true) { [weak self] document, _ in
+            guard let self, let document, isReady("event", document.metadata), let data = document.data(),
+                  var latest = FirestoreTournamentService.decode(data, id: document.documentID) else { return }
+            latest.registeredCount = snapshot.tournament.registeredCount
+            latest.isRegistered = snapshot.tournament.isRegistered
+            snapshot.tournament = latest
+            send()
+        })
+        listeners.append(registrations.addSnapshotListener(includeMetadataChanges: true) { [weak self] result, _ in
+            guard let self, let result, isReady("players", result.metadata) else { return }
+            let players = FirestoreTournamentService.decodePlayers(result.documents, startAt: snapshot.tournament.startAt)
+            snapshot.registrations = players
+            snapshot.tournament.registeredCount = players.filter { $0.removedAt == nil }.count
+            snapshot.tournament.isRegistered = players.contains { $0.id == self.uid }
+            send()
+        })
+        listeners.append(plays.addSnapshotListener(includeMetadataChanges: true) { [weak self] result, _ in
+            guard let self, let result, isReady("plays", result.metadata) else { return }
+            snapshot.plays = result.documents.compactMap {
+                FirestoreTournamentService.decodePlay($0.data(with: .estimate))
+            }
+            send()
+        })
+    }
+
+    func setSavedMatches(_ matches: [BracketMatch]) {
+        snapshot.savedMatches = matches
+        missing.remove("matches")
+        send()
+    }
+
+    func stop() {
+        listeners.forEach { $0.remove() }
+        listeners = []
+    }
+
+    // The first answer has to come from the server. After that the phone's copy is fine.
+    private func isReady(_ part: String, _ metadata: SnapshotMetadata) -> Bool {
+        if missing.contains(part) && metadata.isFromCache { return false }
+        missing.remove(part)
+        return true
+    }
+
+    private func send() {
+        if missing.isEmpty { onChange(snapshot) }
     }
 }

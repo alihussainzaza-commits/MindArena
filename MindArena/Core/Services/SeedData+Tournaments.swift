@@ -34,25 +34,6 @@ extension SeedData {
                    status: .completed, isRegistered: true)
     ]
 
-    // Alex won round 1 and plays Jo next.
-    static func progression(for tournament: Tournament) -> [TournamentRoundStep] {
-        let total = tournament.rounds
-        return (1...max(total, 1)).map { round in
-            let name = BracketBuilder.roundName(round, of: total)
-            switch round {
-            case 1:
-                return TournamentRoundStep(id: round, name: name, stage: .complete,
-                                           detail: "Won 1,240 – 980 vs. Lee Kim")
-            case 2:
-                return TournamentRoundStep(id: round, name: name, stage: .upNext,
-                                           detail: "Alex Morgan vs. Jo Chen · \(tournament.startAt.addingTimeInterval(1800).formatted(date: .omitted, time: .shortened))")
-            default:
-                return TournamentRoundStep(id: round, name: name, stage: .locked,
-                                           detail: "Winners advance")
-            }
-        }
-    }
-
     // A slice of the Campus Cup bracket around Alex's branch.
     static let sampleBracket: [BracketMatch] = [
         BracketMatch(id: "r1-1", round: 1, playerA: "Alex Morgan", playerB: "Lee Kim", winner: "Alex Morgan"),
@@ -65,16 +46,39 @@ extension SeedData {
     ]
 
     static let sampleRegistrations: [TournamentRegistration] = [
-        TournamentRegistration(id: "alex", name: "Alex Morgan", checkedIn: true),
-        TournamentRegistration(id: "jo", name: "Jo Chen", checkedIn: true),
-        TournamentRegistration(id: "sam", name: "Sam Patel", checkedIn: true),
-        TournamentRegistration(id: "mia", name: "Mia Torres", checkedIn: false),
-        TournamentRegistration(id: "lee", name: "Lee Kim", checkedIn: false),
-        TournamentRegistration(id: "noah", name: "Noah Ali", checkedIn: false)
+        TournamentRegistration(id: "alex", name: "Alex Morgan"),
+        TournamentRegistration(id: "jo", name: "Jo Chen"),
+        TournamentRegistration(id: "sam", name: "Sam Patel"),
+        TournamentRegistration(id: "mia", name: "Mia Torres"),
+        TournamentRegistration(id: "lee", name: "Lee Kim"),
+        TournamentRegistration(id: "noah", name: "Noah Ali")
     ]
 
     static let sampleSubmissions: [QuizSubmission] = [
         QuizSubmission(id: "sub-1", quizTitle: "Mind Sprint", creatorName: "Nina Park", questionCount: 10),
         QuizSubmission(id: "sub-2", quizTitle: "Pattern Builder", creatorName: "Nina Park", questionCount: 8)
     ]
+
+    // A tournament in the middle of round 1, for previews: Alex is done and waits for the others.
+    static func liveSnapshot(now: Date) -> TournamentSnapshot {
+        var event = tournaments[0]
+        event.startAt = now.addingTimeInterval(-70)
+        event.status = .live
+        func play(_ uid: String, vs opponent: String, _ results: [Bool], done: Bool) -> TournamentPlay {
+            TournamentPlay(tournamentId: event.id, round: 1, uid: uid, opponentId: opponent,
+                           questionCount: 10, timerSeconds: 20, joinedAt: event.startAt,
+                           results: results, seconds: results.map { _ in 5 },
+                           points: results.filter { $0 }.count * 450,
+                           finishedAt: done ? now.addingTimeInterval(-5) : nil)
+        }
+        let good = [true, true, false, true, true, true, true, false, true, true]
+        let bad = [true, false, false, true, false, true, false, false, true, false]
+        return TournamentSnapshot(tournament: event, registrations: [
+            .init(id: "alex", name: "Alex Morgan"), .init(id: "jo", name: "Jo Chen"),
+            .init(id: "lee", name: "Lee Kim"), .init(id: "noah", name: "Noah Ali")
+        ], plays: [
+            play("alex", vs: "noah", good, done: true), play("noah", vs: "alex", bad, done: true),
+            play("jo", vs: "lee", Array(good.prefix(6)), done: false), play("lee", vs: "jo", Array(bad.prefix(4)), done: false)
+        ])
+    }
 }

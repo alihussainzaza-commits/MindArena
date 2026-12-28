@@ -100,16 +100,6 @@ enum BracketBuilder {
     // Takes the winner's place when neither player turned up.
     static let noShow = "No-show"
 
-    // Who goes through when someone is missing. Nil means both are here, so they play.
-    static func walkover(aIsHere: Bool, bIsHere: Bool) -> MatchSide? {
-        switch (aIsHere, bIsHere) {
-        case (true, true): nil
-        case (true, false): .a
-        case (false, true): .b
-        case (false, false): .nobody
-        }
-    }
-
     // A player whose opponent's match had no winner goes through like a bye.
     private static func fillEmptyPlace(_ match: inout BracketMatch) {
         guard !match.isDecided, let a = match.playerA, let b = match.playerB,

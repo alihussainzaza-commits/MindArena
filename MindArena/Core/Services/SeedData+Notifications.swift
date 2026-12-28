@@ -19,7 +19,7 @@ extension SeedData {
         AppNotification(id: "p2", role: .player, icon: "person.2", title: "Room invitation",
                         body: "Maya invited you to Mind Sprint (MIND42).", date: ago(hours: 3)),
         AppNotification(id: "p3", role: .player, icon: "trophy", title: "Campus Cup starts soon",
-                        body: "Check in before your first match on Jan 2.", date: ago(hours: 20), isRead: true),
+                        body: "Be on the tournament page on Jan 2. It starts by itself.", date: ago(hours: 20), isRead: true),
 
         // Quiz creator
         AppNotification(id: "c1", role: .quizCreator, icon: "arrow.uturn.backward", title: "Memory Match needs edits",

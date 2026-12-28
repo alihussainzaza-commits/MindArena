@@ -31,7 +31,7 @@ final class CreateTournamentViewModel {
     // Live rule summary, e.g. "32 players → 5 knockout rounds".
     var ruleSummary: String {
         let rounds = BracketBuilder.rounds(for: settings.playerLimit)
-        return "\(settings.playerLimit) players → \(rounds) knockout rounds. For a single match, select Game room above."
+        return "\(settings.playerLimit) players → \(rounds) knockout rounds. It starts by itself at the date and time you choose, and each round starts when the last one is over."
     }
 
     func load() async {
@@ -108,6 +108,9 @@ struct CreateTournamentView: View {
                 LabeledContent("Format", value: "Knockout")
                 Picker("Answer timer", selection: $model.settings.timerSeconds) {
                     ForEach(RoomSettings.timerOptions, id: \.self) { Text("\($0) seconds").tag($0) }
+                }
+                if let quiz = model.settings.quiz {
+                    LabeledContent("Longest round", value: "\(TournamentSchedule(questions: quiz.questionCount, timerSeconds: model.settings.timerSeconds).roundMinutes) min")
                 }
                 DatePicker("Start date and time", selection: $model.settings.startAt, in: Date.now...)
                 Toggle("Shuffle answers", isOn: $model.settings.shuffleAnswers)

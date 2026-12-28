@@ -95,17 +95,17 @@ struct HostEventManagementView: View {
 
             CardGrid {
                 if tournament.status != .cancelled {
-                    actionRow(tournament.status == .live ? "Run rounds" : "Start and run rounds",
+                    actionRow(tournament.status == .live ? "Watch live" : "Tournament and bracket",
                               icon: "play.circle", route: .rounds(tournament))
                 }
                 if tournament.canEdit {
                     actionRow("Edit schedule and rules", icon: "slider.horizontal.3", route: .editEvent(tournament))
                 }
                 actionRow("Review submitted quizzes", icon: "tray.full", route: .submissions(tournament))
-                actionRow("View registrations and bracket", icon: "person.3", route: .registrations(tournament))
+                actionRow("Players", icon: "person.3", route: .registrations(tournament))
             }
 
-            InfoNote(text: "Withdrawals before check-in free a place. Missing players receive a no-show loss; byes fill incomplete brackets.",
+            InfoNote(text: "The tournament and its rounds start by themselves, also when you aren't here. Players who don't show up lose their match.",
                      icon: "info.circle")
 
             if tournament.status != .completed && tournament.status != .cancelled {
@@ -145,13 +145,16 @@ struct HostRegistrationsView: View {
 
     private let service: TournamentServiceProtocol = FirestoreTournamentService()
 
-    private var checkedIn: Int { registrations.filter(\.checkedIn).count }
+    @State private var removing: TournamentRegistration?
+    @State private var hasFailed = false
+
+    private var isOver: Bool { tournament.status == .completed || tournament.status == .cancelled }
 
     var body: some View {
         RoomScreen(navigationTitle: "Registrations") {
             ScreenHeader(contextLabel: "Challenge Host · \(tournament.name)",
-                         title: "Registrations & rounds",
-                         subtitle: "\(tournament.registrationText) · \(checkedIn) checked in")
+                         title: "Players",
+                         subtitle: tournament.registrationText)
 
             if isLoading {
                 ProgressView("Loading players…")
@@ -167,13 +170,20 @@ struct HostRegistrationsView: View {
                             Text(registration.name)
                                 .font(MAFont.rowTitle)
                             Spacer()
-                            Label(registration.checkedIn ? "Checked in" : "Awaiting check-in",
-                                  systemImage: registration.checkedIn ? "checkmark.circle.fill" : "clock")
-                                .font(MAFont.caption.weight(.semibold))
-                                .foregroundStyle(registration.checkedIn ? Color.ma.textCorrect : Color.ma.textMuted)
+                            if registration.removedAt != nil {
+                                Text("Removed")
+                                    .font(MAFont.caption)
+                                    .foregroundStyle(Color.ma.textMuted)
+                            } else if !isOver {
+                                Button("Remove") { removing = registration }
+                                    .font(MAFont.caption.weight(.semibold))
+                                    .foregroundStyle(Color.ma.textError)
+                                    .frame(minHeight: MASize.hitTarget)
+                                    .accessibilityLabel("Remove \(registration.name)")
+                            }
                         }
+                        .buttonStyle(.plain)
                         .listRowBackground(Color.ma.bgSurface)
-                        .accessibilityElement(children: .combine)
                     }
                 }
                 .listStyle(.insetGrouped)
@@ -183,7 +193,7 @@ struct HostRegistrationsView: View {
                 .foregroundStyle(Color.ma.textPrimary)
             }
 
-            InfoNote(text: "Withdrawals free a place before check-in. No-shows lose their round; empty slots become byes.",
+            InfoNote(text: "You can remove a player at any time. During a match their opponent goes through.",
                      icon: "info.circle")
 
             PrimaryButton("View tournament bracket", icon: "square.grid.3x3") {
@@ -192,6 +202,24 @@ struct HostRegistrationsView: View {
         }
         .task { await load() }
         .refreshable { await load() }
+        .confirmationDialog("Remove \(removing?.name ?? "this player")?", isPresented: Binding(
+            get: { removing != nil },
+            set: { if !$0 { removing = nil } }
+        ), titleVisibility: .visible, presenting: removing) { player in
+            Button("Remove", role: .destructive) {
+                Task {
+                    do { try await service.remove(player.id, from: tournament) } catch { hasFailed = true }
+                    await load()
+                }
+            }
+        } message: { _ in
+            Text("They can't come back to this tournament.")
+        }
+        .alert("The player couldn't be removed", isPresented: $hasFailed) {
+            Button("OK") {}
+        } message: {
+            Text("Check your connection and try again.")
+        }
     }
 
     private func load() async {

@@ -13,7 +13,6 @@ enum TournamentRoute: Hashable {
     case registration(Tournament)
     case details(Tournament)
     case bracket(Tournament)
-    case matchLobby(Tournament)
 }
 
 extension View {
@@ -29,8 +28,6 @@ extension View {
                 TournamentDetailsView(tournament: tournament)
             case .bracket(let tournament):
                 BracketView(tournament: tournament, isHost: false)
-            case .matchLobby(let tournament):
-                TournamentMatchLobbyView(tournament: tournament)
             }
         }
     }
