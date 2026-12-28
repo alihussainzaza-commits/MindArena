@@ -37,9 +37,10 @@ final class TournamentListViewModel {
     var visible: [Tournament] {
         switch tab {
         case .upcoming:
-            tournaments.filter { $0.status == .registrationOpen || $0.status == .scheduled }
+            // Running events come first, people can watch them.
+            tournaments.filter { $0.status == .live } + tournaments.filter(\.canEdit)
         case .myEvents:
-            tournaments.filter { $0.isRegistered && $0.status != .completed }
+            tournaments.filter { $0.isRegistered && $0.status != .completed && $0.status != .cancelled }
         case .completed:
             tournaments.filter { $0.status == .completed }
         }
@@ -76,7 +77,7 @@ struct TournamentListingView: View {
                             ForEach(others) { tournament in
                                 NavigationLink(value: route(for: tournament)) {
                                     ListRow(title: tournament.name,
-                                            detail: "\(tournament.categoryName) · \(tournament.scheduleText) · \(tournament.rounds) rounds",
+                                            detail: "\(tournament.categoryName) · \(tournament.status == .live ? "Live now" : tournament.scheduleText) · \(tournament.rounds) rounds",
                                             icon: "trophy", tint: tournament.category.color,
                                             trailing: "View details")
                                 }
@@ -104,9 +105,10 @@ struct TournamentListingView: View {
         }
     }
 
-    // Registered players go straight to their progress; others see the registration page.
+    // Registered players go straight to their tournament page. Others can register, or watch once it started.
     private func route(for tournament: Tournament) -> TournamentRoute {
-        tournament.isRegistered ? .details(tournament) : .registration(tournament)
+        if tournament.isRegistered { return .details(tournament) }
+        return tournament.canEdit ? .registration(tournament) : .bracket(tournament)
     }
 
     private func featuredCard(_ tournament: Tournament) -> some View {
@@ -123,7 +125,11 @@ struct TournamentListingView: View {
                             .foregroundStyle(Color.ma.textMuted)
                     }
                     Spacer()
-                    if tournament.isRegistered {
+                    if tournament.status == .live {
+                        Label("Live", systemImage: "dot.radiowaves.left.and.right")
+                            .font(MAFont.caption.weight(.semibold))
+                            .foregroundStyle(Color.ma.textError)
+                    } else if tournament.isRegistered {
                         Label("Registered", systemImage: "checkmark.circle.fill")
                             .font(MAFont.caption.weight(.semibold))
                             .foregroundStyle(Color.ma.textCorrect)
