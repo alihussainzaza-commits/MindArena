@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SwiftUI
 import Testing
 @testable import MindArena
 
@@ -127,10 +128,64 @@ struct AtlasDirectorTests {
         #expect(AtlasAct.idleMoves.count >= 5)
         #expect(AtlasAct.tapReactions.count >= 6)
         let all = AtlasAct.idleMoves + AtlasAct.tapReactions
-            + [.hello("Alex"), .happyLook, .asleep, .wakeUp, .okayOkay, .celebrate, .win, .loss, .nothingFound, .offline, .online, .listen]
+            + AtlasAct.winReactions + AtlasAct.lossReactions + AtlasAct.beatenReactions + AtlasAct.botWinReactions
+            + [.hello("Alex"), .happyLook, .asleep, .wakeUp, .okayOkay, .landing, .yoyo, .whirl, .celebrate, .nothingFound, .offline, .online, .listen]
         for act in all {
             #expect(!act.steps.isEmpty)
             #expect((act.bubble?.split(separator: " ").count ?? 0) <= 5)
+        }
+    }
+
+    // MARK: Holding him
+
+    @Test func shakingUpAndDown() {
+        var drag = DragTracker()
+        for y in [0, -20, -45, -20, 10, -20, -45, 0] { drag.move(to: CGSize(width: 2, height: y)) }
+        #expect(drag.kind == .upAndDown)
+    }
+
+    @Test(arguments: [1.0, -1.0])
+    func movingInACircle(direction: Double) {
+        var drag = DragTracker()
+        for step in 0...24 {
+            let angle = Double(step) / 20 * 2 * .pi * direction
+            drag.move(to: CGSize(width: cos(angle) * 40 - 40, height: sin(angle) * 40))
+        }
+        #expect(drag.kind == .circle)
+    }
+
+    @Test func movingSidewaysOrOnlyHoldingIsNothing() {
+        var drag = DragTracker()
+        #expect(drag.kind == .still)
+        for x in [0, 20, 45, 20, -10, 20, 45] { drag.move(to: CGSize(width: x, height: 1)) }
+        #expect(drag.kind == .still)
+    }
+
+    @Test func eachMoveHasItsOwnReaction() {
+        let director = ready()
+        for (move, act) in [(DragTracker.Move.still, AtlasAct.landing), (.upAndDown, .yoyo), (.circle, .whirl)] {
+            director.grabbed(at: at(1))
+            // Nothing else starts while he is held.
+            #expect(director.act == nil)
+            director.tick(at: at(500))
+            #expect(director.act == nil)
+            director.released(after: move, at: at(501))
+            #expect(director.act == act)
+            director.finished(director.actID, at: at(503))
+        }
+    }
+
+    // MARK: After a game
+
+    @Test(arguments: [GameOutcome.won, .lost, .beatAtlas, .lostToAtlas])
+    func reactionChangesEveryGame(outcome: GameOutcome) {
+        let director = AtlasDirector(random: { _ in 0 })
+        var last: AtlasAct?
+        for _ in 1...10 {
+            let next = director.reaction(to: outcome)
+            #expect(outcome.reactions.contains(next))
+            #expect(next != last)
+            last = next
         }
     }
 }

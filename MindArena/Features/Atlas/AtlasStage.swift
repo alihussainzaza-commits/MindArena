@@ -14,6 +14,8 @@ struct AtlasActor: View {
     var actID = 0
     var size: CGFloat = 110
     var isAlive = true
+    // While a finger holds him, this is used instead of his own pose.
+    var heldPose: AtlasPose?
     // Off where the words are already next to him.
     var showsBubble = true
     var onFinish: () -> Void = {}
@@ -29,6 +31,7 @@ struct AtlasActor: View {
     private var isMoving: Bool { isAlive && !reduceMotion && scenePhase == .active }
 
     private var shownPose: AtlasPose {
+        if let heldPose { return heldPose }
         var shown = pose
         shown.eyesClosed = isBlinking
         return shown
@@ -110,18 +113,22 @@ struct AtlasStage: View {
     @Environment(\.scenePhase) private var scenePhase
     @ReducedMotion private var reduceMotion
 
+    // Where the finger has moved him, nil when nobody holds him.
+    @State private var tracker: DragTracker?
+
     private var isAsleep: Bool { director?.isAsleep ?? false }
     private var isWaiting: Bool { scenePhase == .active && !isAsleep && !reduceMotion }
 
     var body: some View {
-        Button {
-            director?.tapped()
-        } label: {
-            AtlasActor(act: director?.act, actID: director?.actID ?? 0, size: size, isAlive: !isAsleep) {
-                if let director { director.finished(director.actID) }
-            }
+        AtlasActor(act: director?.act, actID: director?.actID ?? 0, size: size, isAlive: !isAsleep,
+                   heldPose: tracker?.pose(size: size, reduceMotion: reduceMotion)) {
+            if let director { director.finished(director.actID) }
         }
-        .buttonStyle(.plain)
+        .contentShape(Rectangle())
+        .onTapGesture { director?.tapped() }
+        .gesture(hold)
+        // Feels like picking something up.
+        .sensoryFeedback(.impact(weight: .light), trigger: tracker == nil)
         .onAppear { director?.appeared(name: name) }
         .onDisappear { director?.disappeared() }
         // Checks once a second if it's time for a funny move. Stops when he sleeps.
@@ -133,6 +140,47 @@ struct AtlasStage: View {
             }
         }
         .accessibilityLabel("Atlas")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    // Hold him for a moment, then he follows the finger. A quick swipe still scrolls the page.
+    private var hold: some Gesture {
+        LongPressGesture(minimumDuration: 0.2)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .onChanged { value in
+                guard case .second(true, let drag) = value else { return }
+                if tracker == nil {
+                    director?.grabbed()
+                    withAnimation(.spring(duration: 0.25)) { tracker = DragTracker() }
+                }
+                guard let drag else { return }
+                withAnimation(.interactiveSpring(duration: 0.12)) { tracker?.move(to: drag.translation) }
+            }
+            .onEnded { _ in letGo() }
+    }
+
+    private func letGo() {
+        guard let move = tracker?.kind else { return }
+        withAnimation(.spring(duration: 0.3)) { tracker = nil }
+        director?.released(after: move)
+    }
+}
+
+// Atlas after a game. He reacts differently every time.
+struct AtlasReaction: View {
+    let outcome: GameOutcome
+    var size: CGFloat = 130
+    // Off when another Atlas on the page is already celebrating.
+    var isActive = true
+    @Environment(AtlasDirector.self) private var director: AtlasDirector?
+    @State private var act: AtlasAct?
+
+    var body: some View {
+        AtlasActor(act: act, actID: act == nil ? 0 : 1, size: size, showsBubble: false)
+            .onAppear {
+                guard isActive, act == nil else { return }
+                act = director?.reaction(to: outcome) ?? outcome.reactions.first
+            }
     }
 }
 
@@ -154,7 +202,8 @@ struct SpeechBubble: View {
 
 #Preview("All acts · dark") {
     @Previewable @State var id = 0
-    let acts = AtlasAct.idleMoves + AtlasAct.tapReactions + [.okayOkay, .hello("Alex"), .celebrate, .win, .loss, .nothingFound, .offline, .online, .listen]
+    let acts = AtlasAct.idleMoves + AtlasAct.tapReactions + [.okayOkay, .landing, .yoyo, .whirl, .hello("Alex"), .celebrate, .nothingFound, .offline, .online, .listen]
+        + AtlasAct.winReactions + AtlasAct.lossReactions + AtlasAct.beatenReactions + AtlasAct.botWinReactions
     ScrollView {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 110))], spacing: 50) {
             ForEach(acts, id: \.self) { AtlasActor(act: $0, actID: id, size: 90) }

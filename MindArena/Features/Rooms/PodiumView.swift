@@ -88,13 +88,12 @@ struct PodiumView: View {
     }
 }
 
-// The top of the results page: the title, confetti and the podium.
+// The top of the results page: the title and the podium.
 struct ResultsHeader: View {
     let title: String
     let subtitle: String
     let standings: [MatchStanding]
     var myColor: Color = Color.ma.primary
-    @ReducedMotion private var reduceMotion
 
     var body: some View {
         VStack(spacing: MASpacing.xs) {
@@ -113,9 +112,6 @@ struct ResultsHeader: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .headerBlock(bottomPadding: standings.isEmpty ? MASpacing.lg : 0)
-        .overlay(alignment: .top) {
-            if !reduceMotion && !standings.isEmpty { ConfettiBurst().frame(height: 300).padding(.top, -90) }
-        }
     }
 }
 
@@ -134,13 +130,14 @@ struct OtherPlaces: View {
 
 // Atlas with a few kind words after a game.
 struct AtlasNote: View {
-    let act: AtlasAct?
+    let outcome: GameOutcome
+    var isActive = true
     var title: String?
     let text: String
 
     var body: some View {
         HStack(alignment: .bottom, spacing: MASpacing.sm) {
-            AtlasActor(act: act, actID: 1, size: 92, showsBubble: false)
+            AtlasReaction(outcome: outcome, size: 92, isActive: isActive)
             VStack(alignment: .leading, spacing: 2) {
                 if let title {
                     Text(title).font(MAFont.section)
@@ -164,7 +161,7 @@ struct AtlasNote: View {
             ResultsHeader(title: "Results", subtitle: "Mind Sprint", standings: (1...5).map {
                 MatchStanding(id: "p\($0)", place: $0, name: "Player \($0)", points: 900 - $0 * 100, isCurrentUser: $0 == 2)
             })
-            AtlasNote(act: .loss, title: "So close!", text: "Practise Reasoning against Atlas.")
+            AtlasNote(outcome: .lost, title: "So close!", text: "Practise Reasoning against Atlas.")
         }
         .padding(.horizontal, MASpacing.page)
     }

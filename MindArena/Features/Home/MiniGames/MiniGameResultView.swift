@@ -18,8 +18,14 @@ struct MiniGameResultView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: MASpacing.lg) {
             ScreenHeader(title: result.isPerfect ? "Perfect!" : "Well done!", subtitle: detail) {
-                AtlasActor(act: result.isPerfect ? .win : .happyLook, actID: 1, size: 120, showsBubble: false)
-                    .frame(maxWidth: .infinity)
+                Group {
+                    if result.isPerfect {
+                        AtlasReaction(outcome: .won, size: 120)
+                    } else {
+                        AtlasActor(act: .happyLook, actID: 1, size: 120, showsBubble: false)
+                    }
+                }
+                .frame(maxWidth: .infinity)
             }
 
             LevelUpCard()
@@ -41,6 +47,10 @@ struct MiniGameResultView: View {
             SecondaryButton("Done", action: onDone)
         }
         .onAppear { SoundPlayer.shared.play(.finished) }
+        // Practice can't be lost, so there's only confetti for a perfect game.
+        .overlay(alignment: .top) {
+            if result.isPerfect { ResultEffect(isWin: true).frame(height: 700) }
+        }
     }
 }
 

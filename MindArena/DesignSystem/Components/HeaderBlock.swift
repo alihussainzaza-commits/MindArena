@@ -12,6 +12,20 @@ extension EnvironmentValues {
     @Entry var opensFromCard = false
 }
 
+// How high the header is and its colour, so the bar at the top can match it.
+struct HeaderInfo: Equatable {
+    var height: CGFloat
+    var fill: Color
+}
+
+private struct HeaderInfoKey: PreferenceKey {
+    static let defaultValue: HeaderInfo? = nil
+
+    static func reduce(value: inout HeaderInfo?, nextValue: () -> HeaderInfo?) {
+        value = value ?? nextValue()
+    }
+}
+
 // The coloured block at the top of a page, with round corners at the bottom.
 // It's drawn behind the header and reaches the edges of the screen and the top.
 struct HeaderBlock: ViewModifier {
@@ -40,6 +54,7 @@ struct HeaderBlock: ViewModifier {
                     let center = hasCharacter ? CGPoint(x: left + geo.size.width - 48, y: above + 44)
                                               : CGPoint(x: page - 38, y: above - 56)
                     block(circle: center)
+                        .preference(key: HeaderInfoKey.self, value: HeaderInfo(height: geo.size.height, fill: fill))
                         .frame(width: page, height: geo.size.height + above)
                         .offset(x: -left, y: -above)
                 }
@@ -91,22 +106,46 @@ private struct ScreenTitle: ViewModifier {
     let always: Bool
     // The level header is dark in light mode too, so the clock has to be white on it.
     let darkHeader: Bool
-    @State private var isScrolled = false
+    @Environment(\.tabBarSpace) private var tabBarSpace
+    @State private var header: HeaderInfo?
+    @State private var scrolled: CGFloat = 0
+
+    private var isScrolled: Bool { scrolled > 80 }
+    // True when the header has left the screen.
+    private var isPastHeader: Bool { scrolled > (header?.height ?? 0) }
 
     func body(content: Content) -> some View {
         content
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 80 } action: { _, scrolled in
-                isScrolled = scrolled
+            // In steps of 10, so the page isn't updated for every point.
+            .onScrollGeometryChange(for: CGFloat.self) { geo in
+                ((geo.contentOffset.y + geo.contentInsets.top) / 10).rounded(.down) * 10
+            } action: { _, new in
+                scrolled = min(max(new, 0), 2000)
+            }
+            .onPreferenceChange(HeaderInfoKey.self) { header = $0 }
+            // iOS blurs the page behind the bar in its own grey. This keeps the colour of the page.
+            .scrollEdgeEffectHidden(true, for: .top)
+            .overlay(alignment: .top) {
+                if scrolled > 0 {
+                    Color.clear.frame(height: 0)
+                        .background(isPastHeader ? Color.ma.bgBase : (header?.fill ?? Color.ma.bgBase), ignoresSafeAreaEdges: .top)
+                        .accessibilityHidden(true)
+                }
+            }
+            // The last button of a page always ends above the tab bar.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if tabBarSpace > 0 { Color.clear.frame(height: tabBarSpace) }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(darkHeader && !isScrolled ? .dark : nil, for: .navigationBar)
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+            .toolbarColorScheme(darkHeader && !isPastHeader ? .dark : nil, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text(title)
                         .font(.headline.weight(.bold))
                         .fontDesign(.rounded)
-                        .foregroundStyle(Color.ma.textPrimary)
+                        .foregroundStyle(darkHeader && !isPastHeader ? Color.ma.textOnHeader : Color.ma.textPrimary)
                         .opacity(isScrolled || always ? 1 : 0)
                 }
             }

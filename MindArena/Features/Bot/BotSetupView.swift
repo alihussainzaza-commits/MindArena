@@ -64,10 +64,9 @@ struct BotSetupView: View {
                 .buttonStyle(.pressable)
             }
         }
-        // Extra room at the bottom so the tab bar doesn't cover the last button.
-        .contentMargins(.bottom, MASpacing.xl * 3, for: .scrollContent)
         .fullScreenCover(item: $matchSetup) { setup in
             BotFlowView(setup: setup)
+                .environment(\.tabBarSpace, 0)
         }
     }
 }

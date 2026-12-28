@@ -554,6 +554,10 @@ struct HostMatchResultsView: View {
             }
         }
         .navigationBarBackButtonHidden()
+        // A host who only watched celebrates the winner.
+        .overlay {
+            if !standings.isEmpty { ResultEffect(isWin: !room.hostPlays || standings[0].isCurrentUser) }
+        }
         .navigationDestination(isPresented: $showReview) { AnswerReviewView(model: mine) }
         .task {
             guard room.hostPlays, mine.result == nil else { return }

@@ -244,6 +244,7 @@ struct RoomLobbyView: View {
         .onChange(of: scenePhase) { _, phase in model.appMoved(to: phase) }
         .fullScreenCover(isPresented: $model.isMatchPresented, onDismiss: model.resetAfterMatch) {
             MatchFlowView(room: model.room, playerID: model.currentUserID)
+                .environment(\.tabBarSpace, 0)
         }
         .onChange(of: model.isDone) { _, done in
             if done { exit() }

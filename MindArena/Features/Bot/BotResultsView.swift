@@ -17,7 +17,7 @@ struct BotResultsView: View {
     var body: some View {
         RoomScreen(navigationTitle: "Results") {
             ScreenHeader(title: result.playerWon ? "You won!" : "So close!") {
-                AtlasActor(act: result.playerWon ? .win : .loss, actID: 1, size: 130, showsBubble: false)
+                AtlasReaction(outcome: result.playerWon ? .beatAtlas : .lostToAtlas)
                     .frame(maxWidth: .infinity)
             }
 
@@ -60,6 +60,7 @@ struct BotResultsView: View {
             }
         }
         .navigationBarBackButtonHidden()
+        .overlay { ResultEffect(isWin: result.playerWon) }
     }
 
     private var saveTitle: String {

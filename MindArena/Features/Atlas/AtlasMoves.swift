@@ -14,7 +14,10 @@ extension AtlasAct {
     // His face when motion is reduced. Then nothing else moves.
     var face: AtlasFace {
         switch self {
-        case .hello, .happyLook, .juggle, .dance, .win, .online, .celebrate: .happy
+        case .hello, .happyLook, .juggle, .dance, .win, .online, .celebrate, .littleDance, .bow, .landing: .happy
+        case .winJump, .winFlip, .yoyo, .clap, .highFive: .laughing
+        case .cheerUp, .hug, .humble: .kind
+        case .faint, .whirl: .dizzy
         case .asleep, .nap: .asleep
         case .wakeUp, .knock, .antennaPop, .backflip: .surprised
         case .search, .nothingFound: .thinking
@@ -118,6 +121,64 @@ extension AtlasAct {
                     Step(AtlasPose(face: .happy, prop: .confetti), 1.6), rest]
         case .win:
             return danceSteps(face: .laughing) + danceSteps(face: .happy) + [rest]
+        case .winJump:
+            // Three jumps, each one higher.
+            let down = AtlasPose(face: .laughing, leftArm: 100, rightArm: 100, squash: 0.86)
+            func up(_ height: Double) -> AtlasPose { AtlasPose(face: .laughing, leftArm: 165, rightArm: 165, y: -height) }
+            return [Step(down, 0.15), Step(up(20), 0.22), Step(down, 0.16), Step(up(36), 0.25), Step(down, 0.16),
+                    Step(up(54), 0.3), Step(down, 0.18), rest]
+        case .winFlip:
+            return AtlasAct.backflip.steps + [wave(165), wave(125), wave(165), rest]
+        case .cheerUp:
+            // Pumps his fist: you can do it.
+            let low = AtlasPose(face: .kind, rightArm: 95, headTilt: 5)
+            let high = AtlasPose(face: .happy, rightArm: 160, headTilt: 5, y: -8)
+            return [Step(AtlasPose(face: .kind, headTilt: -6), 0.5), Step(low, 0.25), Step(high, 0.2), Step(low, 0.2), Step(high, 0.2),
+                    Step(AtlasPose(face: .kind), 0.4)]
+        case .hug:
+            // Opens his arms and closes them.
+            return [Step(AtlasPose(face: .kind, leftArm: 100, rightArm: 100, scale: 1.08), 0.5),
+                    Step(AtlasPose(face: .happy, leftArm: -38, rightArm: -38, headTilt: 7, scale: 1.12), 0.45),
+                    Step(AtlasPose(face: .happy, leftArm: -38, rightArm: -38, headTilt: -7, scale: 1.12), 0.6),
+                    Step(AtlasPose(face: .kind), 0.4)]
+
+        case .bow:
+            // He lost, so he bows to the winner.
+            return [Step(AtlasPose(face: .surprised), 0.45), Step(AtlasPose(face: .happy, leftArm: -30, rightArm: 60, headTilt: 0, headDrop: 24, squash: 0.9), 0.45),
+                    Step(AtlasPose(face: .happy, leftArm: -30, rightArm: 60, headDrop: 24, squash: 0.9), 0.6), rest]
+        case .faint:
+            // Falls over, waits, and jumps up again.
+            return [Step(AtlasPose(face: .surprised, leftArm: 120, rightArm: 120, y: -10), 0.35), Step(AtlasPose(face: .dizzy, turn: 14), 0.3),
+                    Step(AtlasPose(face: .dizzy, x: 40, y: 26, turn: 84), 0.4, .easeIn(duration: 0.35)),
+                    Step(AtlasPose(face: .dizzy, x: 40, y: 26, turn: 84, prop: .stars), 0.9),
+                    Step(AtlasPose(face: .laughing, leftArm: 150, rightArm: 150, y: -18), 0.35), rest]
+        case .clap:
+            let open = AtlasPose(face: .laughing, leftArm: 60, rightArm: 60)
+            let shut = AtlasPose(face: .laughing, leftArm: -48, rightArm: -48, y: -3)
+            return [Step(open, 0.2)] + (0..<5).flatMap { _ in [Step(shut, 0.13), Step(open, 0.13)] } + [rest]
+        case .littleDance:
+            return danceSteps(face: .happy) + [Step(AtlasPose(face: .kind, rightArm: 70), 0.6), Step(AtlasPose(face: .kind), 0.3)]
+        case .highFive:
+            return [Step(AtlasPose(face: .happy, rightArm: 150, scale: 1.1), 0.4), Step(AtlasPose(face: .laughing, rightArm: 120, headTilt: 6, scale: 1.24), 0.14),
+                    Step(AtlasPose(face: .laughing, rightArm: 160, scale: 1.06), 0.3), rest]
+        case .humble:
+            // Happy for a moment, then kind to the player.
+            return [Step(AtlasPose(face: .happy, leftArm: 130, rightArm: 130, y: -14), 0.3), Step(AtlasPose(face: .kind, look: left, headTilt: -8), 0.6),
+                    Step(AtlasPose(face: .kind, leftArm: 60, rightArm: 60, headTilt: 5), 0.6), Step(AtlasPose(face: .kind), 0.3)]
+
+        case .landing:
+            return [Step(AtlasPose(face: .surprised, squash: 0.86), 0.15), Step(AtlasPose(face: .happy, y: -8, squash: 1.05), 0.18), rest]
+        case .yoyo:
+            // Keeps bouncing after he was shaken up and down, a bit less every time.
+            func high(_ y: Double) -> AtlasPose { AtlasPose(face: .laughing, leftArm: 165, rightArm: 165, y: -y, squash: 1.1) }
+            func low(_ squash: Double) -> AtlasPose { AtlasPose(face: .laughing, leftArm: 40, rightArm: 40, y: 6, squash: squash) }
+            return [Step(high(56), 0.24), Step(low(0.74), 0.2), Step(high(38), 0.22), Step(low(0.82), 0.18), Step(high(18), 0.18), Step(low(0.92), 0.16), rest]
+        case .whirl:
+            // Spins on by himself, then everything turns around him.
+            return [Step(AtlasPose(face: .dizzy, leftArm: 95, rightArm: 95, turn: 720), 0.9, .easeOut(duration: 0.9)),
+                    Step(AtlasPose(face: .dizzy, headTilt: 14, x: 10, turn: 720, prop: .stars), 0.4), Step(AtlasPose(face: .dizzy, headTilt: -14, x: -10, turn: 720, prop: .stars), 0.4),
+                    Step(AtlasPose(face: .dizzy, headTilt: 8, turn: 720, prop: .stars), 0.4), Step(AtlasPose(face: .kind, turn: 720), 0.4),
+                    Step(AtlasPose(face: .happy), 0.02, .linear(duration: 0))]
         case .loss:
             return [Step(AtlasPose(face: .kind, headTilt: -8), 0.6), Step(AtlasPose(face: .kind, rightArm: 70, headTilt: -8), 0.8),
                     Step(AtlasPose(face: .kind), 0.4)]

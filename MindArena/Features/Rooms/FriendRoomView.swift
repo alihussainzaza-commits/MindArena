@@ -36,6 +36,7 @@ struct FriendRoomSection: View {
         .task { await findOpenRoom() }
         .fullScreenCover(isPresented: $isShown, onDismiss: { Task { await findOpenRoom() } }) {
             FriendRoomFlow(openRoom: openRoom)
+                .environment(\.tabBarSpace, 0)
         }
     }
 

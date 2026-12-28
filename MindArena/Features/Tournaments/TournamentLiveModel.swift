@@ -57,6 +57,13 @@ final class TournamentLiveModel {
     var isCancelled: Bool { tournament.status == .cancelled }
     var myMatch: BracketMatch? { isPlayer ? state.currentMatch(of: uid) : nil }
 
+    // For the animation on the player's page.
+    var isKnockedOut: Bool { state.isOut(uid) }
+    var isChampion: Bool {
+        guard let uid, state.phase == .finished else { return false }
+        return state.matches.first { $0.round == state.totalRounds }?.winnerId == uid
+    }
+
     // The last match this player finished, for the result message.
     var lastMatch: BracketMatch? {
         state.matches.last { $0.isDecided && !$0.isBye && ($0.playerAId == uid || $0.playerBId == uid) }

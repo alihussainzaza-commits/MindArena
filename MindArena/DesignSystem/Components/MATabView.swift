@@ -25,6 +25,11 @@ struct MATab: Identifiable {
     }
 }
 
+extension EnvironmentValues {
+    // How much of the bottom our own tab bar covers. 0 when there is none.
+    @Entry var tabBarSpace: CGFloat = 0
+}
+
 // Pages that need the whole screen, like a live game, hide the tab bar.
 @MainActor
 @Observable
@@ -55,10 +60,6 @@ struct MATabView: View {
                     tab.page()
                         .id(starts[tab.id] ?? 0)
                         .toolbar(usesOwnBar ? .hidden : .automatic, for: .tabBar)
-                        // Room for the bar, so it never covers the last button of a page.
-                        .safeAreaInset(edge: .bottom, spacing: 0) {
-                            if showsOwnBar { Color.clear.frame(height: MATabBar.height) }
-                        }
                 }
             }
         }
@@ -72,6 +73,9 @@ struct MATabView: View {
         // The keyboard covers the bar instead of pushing it up.
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .environment(bar)
+        // Every page leaves this much room at the end, see ScreenTitle. Space added here
+        // around the NavigationStack doesn't reach the pages inside it.
+        .environment(\.tabBarSpace, showsOwnBar ? MATabBar.height : 0)
     }
 
     private func open(_ tab: MATab) {
@@ -89,7 +93,7 @@ struct MATabView: View {
 
 // A floating bar with an orange pill on the open tab.
 struct MATabBar: View {
-    static let height: CGFloat = 70
+    static let height: CGFloat = 80
     let tabs: [MATab]
     let selection: String
     let onTap: (MATab) -> Void

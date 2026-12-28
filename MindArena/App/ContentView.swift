@@ -29,12 +29,32 @@ struct ContentView: View {
 // once after signing up as a creator or host.
 struct RoleHomeView: View {
     @Environment(SessionStore.self) private var session
+    @Environment(AtlasDirector.self) private var atlas: AtlasDirector?
+
+    // First name only, so it fits.
+    private var firstName: String {
+        session.currentUser?.displayName.split(separator: " ").first.map(String.init) ?? "player"
+    }
+
+    // After the "request sent" screen, and not while a guest is still in a room.
+    private var showsWelcome: Bool {
+        session.isNewPlayer && session.justRequestedRole == nil && session.guestRoomCode == nil
+    }
 
     var body: some View {
         @Bindable var session = session
         home
             .safeAreaInset(edge: .top) {
                 if let role = session.grantedRole { newRoleBanner(role) }
+            }
+            .overlay {
+                if showsWelcome {
+                    NewPlayerWelcomeView(name: firstName) {
+                        withFade { session.finishWelcome() }
+                        atlas?.welcomed(name: firstName)
+                    }
+                    .transition(.opacity)
+                }
             }
             .fullScreenCover(item: $session.justRequestedRole) { role in
                 RolePendingView(requestedRole: role) {

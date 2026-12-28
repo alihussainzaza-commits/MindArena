@@ -168,13 +168,18 @@ struct MatchResultsView: View {
             }
         }
         .navigationBarBackButtonHidden()
+        .overlay {
+            if let result = model.result { ResultEffect(isWin: hasWon(result)) }
+        }
     }
+
+    private func hasWon(_ result: MatchResult) -> Bool { result.standings.first?.isCurrentUser ?? false }
 
     // Only one Atlas moves, so he stands still here when a new level or badge is celebrated above.
     private func note(_ result: MatchResult) -> some View {
-        let hasWon = result.standings.first?.isCurrentUser ?? false
+        let hasWon = hasWon(result)
         let isCelebrating = session?.newLevel != nil || result.badgeTitle != nil
-        return AtlasNote(act: isCelebrating ? nil : hasWon ? .win : .loss,
+        return AtlasNote(outcome: hasWon ? .won : .lost, isActive: !isCelebrating,
                          title: hasWon ? "You won!" : "So close!", text: result.strengthTip)
     }
 }

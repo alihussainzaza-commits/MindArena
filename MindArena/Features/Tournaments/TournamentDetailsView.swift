@@ -153,6 +153,8 @@ private struct PlayerTournamentView: View {
     @Environment(SessionStore.self) private var session: SessionStore?
     @State private var model: TournamentLiveModel
     @State private var showWithdraw = false
+    // Set when the player becomes champion or is knocked out while the page is open.
+    @State private var outcome: Bool?
 
     init(tournament: Tournament, uid: String?) {
         _model = State(initialValue: TournamentLiveModel(tournament: tournament, uid: uid))
@@ -171,6 +173,15 @@ private struct PlayerTournamentView: View {
             await model.listen()
         }
         .task { await model.tick() }
+        .onChange(of: model.isChampion) { _, isChampion in
+            if isChampion { outcome = true }
+        }
+        .onChange(of: model.isKnockedOut) { _, isOut in
+            if isOut { outcome = false }
+        }
+        .overlay {
+            if let outcome { ResultEffect(isWin: outcome).id(outcome) }
+        }
         // The screen stays on, so nobody misses a round because the phone locked.
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
