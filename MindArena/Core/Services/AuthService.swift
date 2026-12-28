@@ -8,8 +8,9 @@
 import Foundation
 
 // Errors we can show the user during sign in / sign up / joining a room.
-enum AuthError: LocalizedError {
+enum AuthError: LocalizedError, Equatable {
     case invalidCredentials
+    case invalidEmail
     case duplicateEmail
     case weakPassword
     case invalidDisplayName
@@ -24,6 +25,7 @@ enum AuthError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidCredentials: "That email or password doesn't match. Try again."
+        case .invalidEmail: "Check the email address. It should look like you@example.com."
         case .duplicateEmail: "An account with this email already exists."
         case .weakPassword: "Your password must be at least 8 characters."
         case .invalidDisplayName: "Your display name must be 2–30 characters."

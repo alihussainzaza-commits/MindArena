@@ -24,6 +24,12 @@ struct AdminMember: Identifiable, Hashable {
     let displayName: String
 }
 
+enum RoleRequestError: LocalizedError {
+    case accountDeleted
+
+    var errorDescription: String? { "This account was deleted. Decline the request to clear it." }
+}
+
 protocol RoleRequestServiceProtocol: Sendable {
     func pendingRequests() async throws -> [RoleRequest]
     func admins() async throws -> [AdminMember]
@@ -101,6 +107,11 @@ struct FirestoreRoleRequestService: RoleRequestServiceProtocol {
     }
 
     private func review(_ request: RoleRequest, approved: Bool, by admin: AppUser) async throws {
+        let userRef = db.collection("users").document(request.uid)
+        // Someone can delete their account while the request is waiting. Then there's no
+        // profile to change, and updating it would make the whole batch fail.
+        let hasProfile = try await userRef.getDocument().exists
+        if approved && !hasProfile { throw RoleRequestError.accountDeleted }
         let batch = db.batch()
 
         batch.updateData([
@@ -113,7 +124,7 @@ struct FirestoreRoleRequestService: RoleRequestServiceProtocol {
         if approved {
             userChanges["role"] = request.requestedRole.rawValue
         }
-        batch.updateData(userChanges, forDocument: db.collection("users").document(request.uid))
+        if hasProfile { batch.updateData(userChanges, forDocument: userRef) }
 
         batch.setData([
             "actorId": admin.id,
@@ -125,6 +136,7 @@ struct FirestoreRoleRequestService: RoleRequestServiceProtocol {
         ], forDocument: db.collection("auditLog").document())
 
         try await batch.commit()
+        guard hasProfile else { return }
         await NotificationSender.send(to: request.uid, icon: approved ? "checkmark.seal" : "xmark.seal",
                                       title: approved ? "You're now a \(request.requestedRole.displayName)" : "Role request declined",
                                       body: approved ? "Go to your home screen to open your new dashboard."

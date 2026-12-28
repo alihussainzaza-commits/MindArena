@@ -129,7 +129,7 @@ final class FirebaseAuthService: AuthServiceProtocol {
     func requestEmailChange(to email: String) async throws {
         guard let current = Auth.auth().currentUser else { throw AuthError.invalidCredentials }
         do {
-            try await current.sendEmailVerification(beforeUpdatingEmail: email)
+            try await current.sendEmailVerification(beforeUpdatingEmail: Self.cleanEmail(email))
         } catch {
             throw Self.map(error)
         }
@@ -210,7 +210,9 @@ final class FirebaseAuthService: AuthServiceProtocol {
             try await user.reauthenticate(with: credential)
             return user
         } catch {
-            throw AuthError.wrongPassword
+            // Only a wrong password says so. Being offline has its own message.
+            let reason = Self.map(error)
+            throw reason == .invalidCredentials ? .wrongPassword : reason
         }
     }
 
@@ -256,13 +258,14 @@ final class FirebaseAuthService: AuthServiceProtocol {
     }
 
     // Turns Firebase errors into the messages our screens already use.
-    private static func map(_ error: Error) -> AuthError {
+    static func map(_ error: Error) -> AuthError {
         let nsError = error as NSError
         print("Firebase auth error \(nsError.code): \(nsError.localizedDescription)")
         switch AuthErrorCode(rawValue: nsError.code) {
         case .emailAlreadyInUse: return .duplicateEmail
         case .weakPassword: return .weakPassword
-        case .wrongPassword, .invalidCredential, .userNotFound, .invalidEmail: return .invalidCredentials
+        case .wrongPassword, .invalidCredential, .userNotFound: return .invalidCredentials
+        case .invalidEmail: return .invalidEmail
         case .networkError: return .other("No connection to the server. Check your internet and try again.")
         case .tooManyRequests: return .other("Too many tries. Wait a minute and try again.")
         case .userDisabled: return .other("This account has been disabled.")

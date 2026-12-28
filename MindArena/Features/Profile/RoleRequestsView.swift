@@ -56,7 +56,11 @@ final class RoleRequestsViewModel {
             }
             requests.removeAll { $0.id == request.id }
             errorMessage = nil
+        } catch let error as RoleRequestError {
+            message = nil
+            errorMessage = error.localizedDescription
         } catch {
+            message = nil
             errorMessage = "Couldn't save it. Try again."
         }
         busyRequestID = nil

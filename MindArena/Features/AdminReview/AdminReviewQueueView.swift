@@ -28,10 +28,16 @@ final class ReviewQueueViewModel {
     }
 
     // Questions in the selected tab, grouped by quiz.
-    var groups: [(quiz: String, questions: [ReviewQuestion])] {
+    // By id, because a new version has the same title as the old quiz.
+    var groups: [(id: String, quiz: String, questions: [ReviewQuestion])] {
         let filtered = questions.filter { $0.status == tab }
-        let titles = filtered.map(\.quizTitle).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        return titles.map { title in (title, filtered.filter { $0.quizTitle == title }) }
+        // The sample questions have no quiz id.
+        func key(_ question: ReviewQuestion) -> String { question.quizId.isEmpty ? question.quizTitle : question.quizId }
+        let ids = filtered.map(key).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        return ids.map { id in
+            let inQuiz = filtered.filter { key($0) == id }
+            return (id, inQuiz.first?.quizTitle ?? "Quiz", inQuiz)
+        }
     }
 
     func load() async {
@@ -124,7 +130,7 @@ struct AdminReviewQueueView: View {
                 EmptyStateView(icon: "checkmark.seal", title: "Nothing here",
                                message: model.tab == .pending ? "All done!" : nil)
             } else {
-                ForEach(model.groups, id: \.quiz) { group in
+                ForEach(model.groups, id: \.id) { group in
                     VStack(alignment: .leading, spacing: MASpacing.sm) {
                         RoomSectionHeader(title: group.quiz)
                         ForEach(group.questions) { question in

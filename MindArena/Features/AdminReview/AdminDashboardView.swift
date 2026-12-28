@@ -122,11 +122,14 @@ struct AuditRow: View {
 
 struct AuditLogView: View {
     @State private var entries: [AuditEntry] = []
+    @State private var isLoading = true
 
     var body: some View {
         RoomScreen(navigationTitle: "Activity") {
             ScreenHeader(title: "Activity")
-            if entries.isEmpty {
+            if isLoading {
+                LoadingView()
+            } else if entries.isEmpty {
                 EmptyStateView(icon: "doc.text", title: "No activity yet")
             } else {
                 VStack(spacing: MASpacing.sm) {
@@ -134,7 +137,10 @@ struct AuditLogView: View {
                 }
             }
         }
-        .task { entries = await FirestoreReviewService().auditLog() }
+        .task {
+            entries = await FirestoreReviewService().auditLog()
+            isLoading = false
+        }
     }
 }
 

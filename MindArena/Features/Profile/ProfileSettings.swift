@@ -87,6 +87,8 @@ struct AccountDetailsView: View {
         .maScreenBackground()
         .screenTitle("Account details")
         .onAppear {
+            // An error from another screen shouldn't show up here.
+            session.authErrorMessage = nil
             // Fill the fields with the current values.
             if let user = session.currentUser {
                 displayName = user.displayName
@@ -101,7 +103,9 @@ struct AccountDetailsView: View {
             $0.displayName = displayName.trimmingCharacters(in: .whitespaces)
         }
         savedMessage = "Saved"
-        let newEmail = email.trimmingCharacters(in: .whitespaces)
+        session.authErrorMessage = nil
+        showSaved = false
+        let newEmail = FirebaseAuthService.cleanEmail(email)
         if newEmail.caseInsensitiveCompare(session.currentUser?.email ?? "") != .orderedSame {
             guard await session.requestEmailChange(to: newEmail) else { return }
             savedMessage = "Saved. Check \(newEmail) to verify it."
