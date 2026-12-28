@@ -86,9 +86,16 @@ struct QuizQuestion: Identifiable, Hashable {
     var media: QuestionMedia?
     var isAIGenerated = false
 
-    // A question needs text, four answers and an explanation.
+    // A question needs text, four different answers and an explanation.
     var isComplete: Bool {
-        !text.trimmed.isEmpty && options.allSatisfy { !$0.trimmed.isEmpty } && !explanation.trimmed.isEmpty
+        !text.trimmed.isEmpty && options.allSatisfy { !$0.trimmed.isEmpty } && !hasRepeatedAnswer
+            && !explanation.trimmed.isEmpty
+    }
+
+    // Two answers that are the same would make one of them wrong for no reason.
+    var hasRepeatedAnswer: Bool {
+        let filled = options.map(\.trimmed).filter { !$0.isEmpty }
+        return Set(filled).count < filled.count
     }
 }
 

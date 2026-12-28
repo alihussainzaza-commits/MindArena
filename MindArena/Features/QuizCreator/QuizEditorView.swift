@@ -480,7 +480,7 @@ struct QuizEditorView: View {
                     }
                 }
                 if !(model.quiz?.canSubmit ?? false) {
-                    Text("To submit, give the quiz a title and fill in every question, answer and explanation.")
+                    Text("To submit, give the quiz a title and fill in every question, explanation and four different answers.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 }
