@@ -87,7 +87,7 @@ struct PlayerTabs: View {
     var body: some View {
         TabView {
             Tab("Play", systemImage: "square.grid.2x2") {
-                NavigationStack { PlayerHomeView() }
+                PlayerHomeView()
             }
             Tab("Tournaments", systemImage: "trophy") {
                 NavigationStack { TournamentListingView().tournamentDestinations() }

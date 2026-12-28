@@ -1,0 +1,93 @@
+//
+//  LevelHeader.swift
+//  MindArena
+//
+//  Created by Yousif Husain Kadhem on 28/12/2026.
+//
+
+import SwiftUI
+
+// The coloured top of the Play page: who you are, your level and xp, and Atlas.
+struct LevelHeader: View {
+    let user: AppUser
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var isTopLevel: Bool { user.level >= LevelReward.allCases.count }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: MASpacing.md) {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(user.displayName)
+                        .font(MAFont.body)
+                    Text("Level \(user.level)")
+                        .font(MAFont.pageTitle)
+                    Text(LevelSystem.title(forLevel: user.level))
+                        .font(MAFont.pageTitle)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                // Very large text needs the whole width.
+                if !typeSize.isAccessibilitySize {
+                    AtlasView(mood: .happy, size: 124)
+                }
+            }
+
+            XPBar(value: LevelSystem.progressInLevel(fromTotalXP: user.totalXP))
+
+            AdaptiveStack {
+                Text("\(user.totalXP.formatted()) XP")
+                Spacer()
+                if !isTopLevel {
+                    Text("\(LevelSystem.xpToNextLevel(fromTotalXP: user.totalXP).formatted()) XP to Level \(user.level + 1)")
+                }
+            }
+            .font(MAFont.caption.weight(.semibold))
+
+            if !isTopLevel {
+                Label("Next: \(LevelSystem.reward(forLevel: user.level + 1).unlockTitle)", systemImage: "lock.fill")
+                    .font(MAFont.caption)
+            }
+
+            AdaptiveStack {
+                HStack(spacing: MASpacing.sm) {
+                    LevelBadge(reward: LevelSystem.reward(forLevel: user.level), size: 36)
+                    Text(user.weeklyRank > 0 ? "Weekly rank #\(user.weeklyRank)" : "Not ranked yet")
+                        .font(MAFont.rowTitle)
+                }
+                Spacer()
+                NavigationLink(value: HomeRoute.levelsInfo) {
+                    Text("Levels & XP")
+                        .font(MAFont.rowTitle)
+                        .padding(.horizontal, MASpacing.lg)
+                        .frame(minHeight: MASize.hitTarget)
+                        .background(Color.ma.textOnHeader.opacity(0.14), in: Capsule())
+                }
+                .buttonStyle(.pressable)
+            }
+        }
+        .foregroundStyle(Color.ma.textOnHeader)
+        .levelHeaderBlock()
+    }
+}
+
+// Lime bar on the dark header.
+private struct XPBar: View {
+    let value: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            Capsule().fill(Color.ma.textOnPrimary.opacity(0.5))
+                .overlay(alignment: .leading) {
+                    Capsule().fill(Color.ma.accent)
+                        .frame(width: max(14, geo.size.width * min(max(value, 0), 1)))
+                }
+        }
+        .frame(height: 14)
+        .motion(.spring(duration: 0.8), value: value)
+        .accessibilityElement()
+        .accessibilityLabel("Level progress")
+        .accessibilityValue("\(Int(value * 100)) percent")
+    }
+}

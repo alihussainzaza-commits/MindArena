@@ -90,7 +90,7 @@ struct CreatorTabs: View {
                 .environment(router)
             }
             Tab("Play", systemImage: "gamecontroller") {
-                NavigationStack { PlayerHomeView() }
+                PlayerHomeView()
             }
             Tab("Profile", systemImage: "person.crop.circle") {
                 NavigationStack { ProfileView(role: .quizCreator) }

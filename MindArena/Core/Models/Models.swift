@@ -75,6 +75,19 @@ enum CategoryToken: String, Codable, CaseIterable {
     }
 }
 
+extension CategoryToken {
+    // What you do there, in a few words. The longer text in Firestore isn't shown.
+    var shortLine: String {
+        switch self {
+        case .reasoning: "Solve logic puzzles"
+        case .memory: "Find matching pairs"
+        case .creativity: "Write quick ideas"
+        case .language: "Put words in order"
+        case .general: "Science, history and more"
+        }
+    }
+}
+
 // A challenge category the player can browse.
 struct Category: Identifiable, Hashable {
     let id: String

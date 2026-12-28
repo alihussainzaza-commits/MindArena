@@ -50,17 +50,24 @@ extension View {
         modifier(HeaderBlock(fill: Color.ma.bgSurface, edge: Color.ma.edge, glow: Color.ma.headerGlow))
     }
 
+    // The coloured header with the player's level.
+    func levelHeaderBlock() -> some View {
+        modifier(HeaderBlock(fill: Color.ma.levelHeader, edge: .clear, glow: Color.ma.textOnHeader.opacity(0.1)))
+    }
+
     // The page's name. The bar only shows it after the big title has scrolled away,
     // so it isn't there twice.
     // Forms have no big title, so they always show it.
-    func screenTitle(_ title: String, always: Bool = false) -> some View {
-        modifier(ScreenTitle(title: title, always: always))
+    func screenTitle(_ title: String, always: Bool = false, darkHeader: Bool = false) -> some View {
+        modifier(ScreenTitle(title: title, always: always, darkHeader: darkHeader))
     }
 }
 
 private struct ScreenTitle: ViewModifier {
     let title: String
     let always: Bool
+    // The level header is dark in light mode too, so the clock has to be white on it.
+    let darkHeader: Bool
     @State private var isScrolled = false
 
     func body(content: Content) -> some View {
@@ -70,6 +77,7 @@ private struct ScreenTitle: ViewModifier {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(darkHeader && !isScrolled ? .dark : nil, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text(title)

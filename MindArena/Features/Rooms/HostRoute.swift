@@ -103,7 +103,7 @@ struct HostTabs: View {
             }
             // Hosts can also join other people's games.
             Tab("Play", systemImage: "gamecontroller") {
-                NavigationStack { PlayerHomeView() }
+                PlayerHomeView()
             }
             Tab("Profile", systemImage: "person.crop.circle") {
                 NavigationStack { ProfileView(role: .challengeHost) }
