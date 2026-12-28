@@ -122,6 +122,7 @@ final class BotMatchViewModel {
 
     private func addToReview(choice: Int?) {
         guard let question else { return }
+        QuestionPoolService.markSeen([question])
         review.append(AnswerReviewItem(id: question.id, number: index + 1, question: question.text,
                                        options: question.options, correctIndex: question.correctIndex,
                                        chosenIndex: choice, explanation: question.explanation))
@@ -202,29 +203,10 @@ final class BotMatchViewModel {
     }
 }
 
-// Questions for a bot match, from the published quizzes of the chosen category.
+// Questions for a bot match, from the category's question pool.
 enum BotQuestions {
     static func load(for category: CategoryToken) async -> [LiveQuestion] {
-        let rooms = FirestoreRoomService()
-        // Previews have no quizzes in Firestore, so they use the samples.
-        guard rooms.syncsLive else { return SeedData.liveQuestions }
-        var questions: [LiveQuestion] = []
-        for quiz in await FirestoreQuizService().publishedQuizzes(in: category).shuffled() {
-            // The room service already reads a quiz's questions, so describe the quiz as a room.
-            var room = GameRoom(id: "bot-\(quiz.id)", code: "", name: quiz.title, hostName: "Atlas",
-                                quizTitle: quiz.title, category: category, questionCount: quiz.questionCount,
-                                timerSeconds: quiz.timePerQuestion, maxPlayers: 2)
-            room.quizId = quiz.id
-            questions = unique(questions + (await rooms.questions(for: room)))
-            // Enough to pick from without reading every quiz.
-            if questions.count >= 30 { break }
-        }
-        return questions.shuffled()
-    }
-
-    // Two quizzes can have the same question with different ids.
-    static func unique(_ questions: [LiveQuestion]) -> [LiveQuestion] {
-        var seen: Set<String> = []
-        return questions.filter { seen.insert($0.text.lowercased()).inserted }
+        // More than one game needs, so Atlas can follow the player's level.
+        await QuestionPoolService.draw(24, in: category)
     }
 }

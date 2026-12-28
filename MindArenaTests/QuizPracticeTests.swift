@@ -13,7 +13,7 @@ import Testing
 private final class FakePracticeService: QuizPracticeServiceProtocol {
     private(set) var saved: [QuizPracticeResult] = []
 
-    func questions(for quiz: QuizSummary) async -> [LiveQuestion] {
+    func questions(for quiz: QuizSummary, level: Difficulty) async -> [LiveQuestion] {
         (1...2).map {
             LiveQuestion(id: "\($0)", text: "Question \($0)", options: ["a", "b", "c", "d"],
                          correctIndex: 1, explanation: "")

@@ -175,13 +175,12 @@ enum AIError: LocalizedError {
 // MARK: - Leaderboard
 
 enum LeaderboardScope: Hashable, CaseIterable {
-    case weekly, allTime, friends
+    case weekly, allTime
 
     var title: String {
         switch self {
         case .weekly: "Weekly"
         case .allTime: "All time"
-        case .friends: "Friends"
         }
     }
 }

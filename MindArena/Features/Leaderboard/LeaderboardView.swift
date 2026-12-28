@@ -50,7 +50,7 @@ struct LeaderboardView: View {
             if let mine = model.mine { myCard(mine) }
 
             HStack {
-                RoomSectionHeader(title: model.scope == .friends ? "Friend group" : "Top players")
+                RoomSectionHeader(title: "Top players")
                 Spacer()
                 Menu {
                     Button("All categories") { model.category = nil }
@@ -83,7 +83,7 @@ struct LeaderboardView: View {
     private func myCard(_ mine: MyRanking) -> some View {
         CardView(fill: Color.ma.bgSelected) {
             VStack(alignment: .leading, spacing: MASpacing.xs) {
-                Text(model.scope == .allTime ? "Your all-time position" : (model.scope == .friends ? "Your friend-group position" : "Your position"))
+                Text(model.scope == .allTime ? "Your all-time position" : "Your position")
                     .font(MAFont.contextLabel)
                     .textCase(.uppercase)
                     .foregroundStyle(Color.ma.textMuted)
@@ -107,10 +107,8 @@ struct LeaderboardView: View {
     private var footer: some View {
         if model.scope == .weekly {
             InfoNote(text: "Week of \(Date.now.weekRangeText) · Resets at midnight on Sunday.", icon: "clock")
-        } else if model.scope == .allTime {
-            InfoNote(text: "Every completed ranked match contributes. Updated after each match.", icon: "clock")
         } else {
-            InfoNote(text: "Only accepted friends are included.", icon: "person.2")
+            InfoNote(text: "Every completed ranked match contributes. Updated after each match.", icon: "clock")
         }
         if model.category != nil {
             InfoNote(text: "Category rankings use all the XP earned in \(model.categoryName).", icon: "line.3.horizontal.decrease.circle")

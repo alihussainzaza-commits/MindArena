@@ -56,7 +56,7 @@ final class QuizPracticeViewModel {
 
     func load() async {
         isLoading = true
-        questions = await service.questions(for: quiz).map { question in
+        questions = await service.questions(for: quiz, level: difficulty).map { question in
             // Points follow the difficulty the player picked.
             var question = question
             question.difficulty = difficulty
@@ -120,6 +120,11 @@ final class QuizPracticeViewModel {
     }
 
     func restart() {
+        // A random mix gets new questions, a quiz stays the same.
+        if quiz.isRandomMix {
+            questions = []
+            Task { await load() }
+        }
         gameID = UUID().uuidString
         index = 0
         score = 0
