@@ -27,6 +27,10 @@ protocol ReviewServiceProtocol: Sendable {
     func approve(_ question: ReviewQuestion, by admin: String) async throws -> ReviewQuestion
     func reject(_ question: ReviewQuestion, feedback: String, by admin: String) async throws -> ReviewQuestion
     func auditLog() async -> [AuditEntry]
+    // Players send reports, admins close them.
+    func report(_ report: QuestionReport) async throws
+    func openReports() async -> [QuestionReport]
+    func closeReport(_ report: QuestionReport, by admin: String) async throws
 }
 
 // MARK: - Test version
@@ -38,10 +42,14 @@ final class MockReviewService: ReviewServiceProtocol {
 
     private var questions = SeedData.reviewQueue
     private var log = SeedData.auditLog
+    private var reports = [
+        QuestionReport(id: "report-1", question: "Which shape has the most sides?", answer: "Octagon", quizTitle: "Mind Sprint",
+                       reason: QuestionReport.Reason.unclear.rawValue, reporterName: "Alex Morgan", date: .now.addingTimeInterval(-3600))
+    ]
 
     func overview() async -> AdminOverview {
         let pending = questions.filter { $0.status == .pending }
-        var overview = SeedData.adminOverview
+        var overview = AdminOverview(reports: reports.count, roleRequests: 2)
         overview.toReview = pending.count
         overview.creatorQuestions = pending.filter { $0.source == .creator }.count
         overview.aiDrafts = pending.filter { $0.source == .ai }.count
@@ -74,6 +82,15 @@ final class MockReviewService: ReviewServiceProtocol {
 
     func auditLog() async -> [AuditEntry] {
         log.sorted { $0.date > $1.date }
+    }
+
+    func report(_ report: QuestionReport) async throws { reports.append(report) }
+
+    func openReports() async -> [QuestionReport] { reports }
+
+    func closeReport(_ report: QuestionReport, by admin: String) async throws {
+        reports.removeAll { $0.id == report.id }
+        record(actor: admin, action: "Closed a report about \"\(report.question)\"", reason: report.reason)
     }
 
     private func save(_ question: ReviewQuestion) {

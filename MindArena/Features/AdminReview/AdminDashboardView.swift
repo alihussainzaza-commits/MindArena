@@ -29,7 +29,6 @@ struct AdminDashboardView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AdminRouter.self) private var router
     @State private var model = AdminDashboardViewModel()
-    @State private var comingSoon: String?
 
     private var adminName: String { session.currentUser?.displayName ?? SeedData.admin.displayName }
 
@@ -43,7 +42,7 @@ struct AdminDashboardView: View {
                 AdaptiveStack {
                     MetricTile(value: "\(overview.toReview)", label: "To review", icon: "tray.full")
                     MetricTile(value: "\(overview.reports)", label: "Reports", icon: "flag")
-                    MetricTile(value: "\(overview.onlineNow)", label: "Online now", icon: "person.2")
+                    MetricTile(value: "\(overview.roleRequests)", label: "Role requests", icon: "person.badge.key")
                 }
 
                 CardView {
@@ -63,14 +62,14 @@ struct AdminDashboardView: View {
                 VStack(alignment: .leading, spacing: MASpacing.md) {
                     RoomSectionHeader(title: "Needs your attention")
                     VStack(spacing: MASpacing.sm) {
-                        Button { comingSoon = "Reported content" } label: {
+                        NavigationLink { ReportsView() } label: {
                             ListRow(title: "Reported content",
-                                    detail: "\(overview.reportedQuestions) questions · \(overview.roomReports) room report",
+                                    detail: overview.reports == 1 ? "1 open report" : "\(overview.reports) open reports",
                                     icon: "flag", tint: Color.ma.creativity, trailing: "Review")
                         }
                         NavigationLink { RoleRequestsView() } label: {
                             ListRow(title: "User & role requests",
-                                    detail: "\(overview.creatorRequests) creator requests · \(overview.adminInvites) admin invitation",
+                                    detail: overview.roleRequests == 1 ? "1 request waiting" : "\(overview.roleRequests) requests waiting",
                                     icon: "person.badge.key", tint: Color.ma.language, trailing: "Manage")
                         }
                     }
@@ -91,14 +90,6 @@ struct AdminDashboardView: View {
             }
         }
         .task { await model.load() }
-        .alert(comingSoon ?? "", isPresented: Binding(
-            get: { comingSoon != nil },
-            set: { if !$0 { comingSoon = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("This section is coming soon.")
-        }
     }
 }
 

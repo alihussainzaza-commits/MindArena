@@ -72,6 +72,26 @@ struct AuditEntry: Identifiable, Hashable {
     var date: Date
 }
 
+// A problem a player found in a question.
+struct QuestionReport: Identifiable, Hashable {
+    enum Reason: String, CaseIterable, Identifiable {
+        case wrongAnswer = "The answer is wrong"
+        case unclear = "The question is unclear"
+        case inappropriate = "It isn't appropriate"
+        case other = "Something else"
+
+        var id: String { rawValue }
+    }
+
+    let id: String
+    var question: String
+    var answer: String
+    var quizTitle: String
+    var reason: String
+    var reporterName: String
+    var date: Date
+}
+
 // The three things an admin ticks before approving.
 enum QualityCheck: String, CaseIterable, Identifiable {
     case verified = "Answer and explanation verified"
@@ -83,13 +103,9 @@ enum QualityCheck: String, CaseIterable, Identifiable {
 
 // Numbers for the admin dashboard.
 struct AdminOverview: Hashable {
-    var toReview: Int
-    var reports: Int
-    var onlineNow: Int
-    var creatorQuestions: Int
-    var aiDrafts: Int
-    var reportedQuestions: Int
-    var roomReports: Int
-    var creatorRequests: Int
-    var adminInvites: Int
+    var toReview = 0
+    var reports = 0
+    var creatorQuestions = 0
+    var aiDrafts = 0
+    var roleRequests = 0
 }

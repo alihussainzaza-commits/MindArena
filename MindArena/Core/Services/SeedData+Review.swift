@@ -8,13 +8,6 @@
 import Foundation
 
 extension SeedData {
-    static let adminOverview = AdminOverview(
-        toReview: 18, reports: 3, onlineNow: 42,
-        creatorQuestions: 12, aiDrafts: 6,
-        reportedQuestions: 2, roomReports: 1,
-        creatorRequests: 2, adminInvites: 1
-    )
-
     // Questions waiting for review, from Nina's quizzes.
     static let reviewQueue: [ReviewQuestion] = [
         ReviewQuestion(id: "rq1", quizTitle: "Mind Sprint Extension", creatorName: "Nina Park",
