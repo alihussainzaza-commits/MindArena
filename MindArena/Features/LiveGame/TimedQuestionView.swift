@@ -74,45 +74,33 @@ struct TimedQuestionView<FinishButton: View>: View {
 
     private var questionContent: some View {
         RoomScreen(navigationTitle: model.room.name) {
-            ScreenHeader(contextLabel: "Player · \(model.room.name)",
-                         title: "Question \(min(model.index + 1, max(model.questions.count, 1))) of \(max(model.questions.count, 1))")
+            QuestionHeader(index: min(model.index, max(model.questions.count, 1) - 1), count: max(model.questions.count, 1),
+                           score: model.score, secondsLeft: model.hasTimer ? model.timeLeft : nil,
+                           totalSeconds: model.timerSeconds, isStopped: model.isFrozen || model.phase != .choosing)
                 .id(AnswerMoments.topID)
 
-            AdaptiveStack {
-                MetricTile(value: model.hasTimer ? "\(model.timeLeft)s" : "–", label: model.hasTimer ? "Time left" : "No timer", icon: "clock")
-                MetricTile(value: model.score.formatted(), label: "Your score", icon: "star")
-            }
-
-            ProgressBarView(value: model.progress)
-
             if model.isHostAway {
-                InfoNote(text: "The host lost connection. The game is paused for up to \(model.link?.hostSecondsLeft ?? 0) seconds while they reconnect.",
+                InfoNote(text: "Host offline. Waiting \(model.link?.hostSecondsLeft ?? 0) seconds.",
                          icon: "wifi.exclamationmark", tint: Color.ma.textWarning)
             } else if model.isHostGone {
-                InfoNote(text: "The host didn't come back in 45 seconds, so the game has ended. Your points are kept.",
+                InfoNote(text: "The host didn't return in 45 seconds. Your points are saved.",
                          icon: "flag.checkered", tint: Color.ma.textWarning)
             } else if model.isPaused {
-                InfoNote(text: "The host paused the game. The timer is frozen and your answers are kept.",
+                InfoNote(text: "Paused. Your answers are saved.",
                          icon: "pause.circle.fill", tint: Color.ma.textWarning)
             }
 
             if let question = model.question {
-                QuestionCard(question: question)
+                QuestionCard(question: question, label: "\(question.category.name) · \(question.difficulty.title)")
 
-                VStack(spacing: MASpacing.sm) {
-                    ForEach(question.options.indices, id: \.self) { choice in
-                        AnswerOptionButton(letter: LiveQuestion.letters[choice],
-                                           text: question.options[choice],
-                                           state: optionState(choice, question: question)) {
-                            model.select(choice)
-                        }
-                    }
-                }
+                AnswerGrid(question: question,
+                           state: { model.phase.state(of: $0, selected: model.selected, correct: question.correctIndex) },
+                           onSelect: { model.select($0) })
 
                 VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(for: question) }
                     .id(AnswerMoments.feedbackID)
             } else {
-                ProgressView(model.questionsFailed ? "The questions couldn't be loaded. Trying again…" : "Loading questions…")
+                ProgressView(model.questionsFailed ? "Couldn't load. Trying again…" : "Loading…")
                     .frame(maxWidth: .infinity)
             }
         }
@@ -125,14 +113,13 @@ struct TimedQuestionView<FinishButton: View>: View {
         switch model.phase {
         case .choosing:
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Submit answer", icon: "checkmark", isEnabled: model.selected != nil && !model.isFrozen) {
+                PrimaryButton("Submit", icon: "checkmark", isEnabled: model.selected != nil && !model.isFrozen) {
                     model.submit()
                 }
-                Text(model.selected == nil ? "Choose an answer to continue" : "\(model.answeredCount) of \(model.totalPlayers) players answered")
+                Text(model.selected == nil ? "Pick an answer" : "\(model.answeredCount) of \(model.totalPlayers) answered")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
-                InfoNote(text: "\(model.hasTimer ? "\(model.timerSeconds) seconds per question" : "No time limit") · Correct + speed bonus. Progress saves after every submitted answer.",
-                         icon: "bolt")
+                if model.hasTimer { InfoNote(text: "Faster answers score more.", icon: "bolt") }
             }
         case .locked(let choice, let points):
             AnswerFeedbackCard(outcome: choice == question.correctIndex ? .correct(points: points) : .wrong,
@@ -140,8 +127,8 @@ struct TimedQuestionView<FinishButton: View>: View {
             nextButton
         case .timedOut:
             AnswerFeedbackCard(outcome: .timedOut(message: model.answerWasLate
-                                                  ? "Your answer arrived after time ran out, so it scores 0."
-                                                  : "No answer was sent, so this one scores 0."),
+                                                  ? "Too late, 0 points."
+                                                  : "No answer, 0 points."),
                                question: question) { totalScore }
             nextButton
         }
@@ -149,7 +136,7 @@ struct TimedQuestionView<FinishButton: View>: View {
 
     private var totalScore: some View {
         HStack {
-            Text("Total score")
+            Text("Score")
                 .foregroundStyle(Color.ma.textMuted)
             Spacer()
             Text(model.score.formatted())
@@ -164,7 +151,7 @@ struct TimedQuestionView<FinishButton: View>: View {
     private var nextButton: some View {
         if model.isHostDriven && !model.isFinished {
             // In a live room the host starts the next question for everyone.
-            Label("Waiting for the host to start the next question…", systemImage: "hourglass")
+            Label("Waiting for the host…", systemImage: "hourglass")
                 .font(MAFont.caption.weight(.medium))
                 .foregroundStyle(Color.ma.textMuted)
                 .symbolEffect(.pulse, isActive: !reduceMotion)
@@ -172,48 +159,8 @@ struct TimedQuestionView<FinishButton: View>: View {
         } else if model.isLastQuestion || model.isFinished {
             finishButton()
         } else {
-            PrimaryButton("Next question", icon: "arrow.right") { model.nextQuestion() }
+            PrimaryButton("Next", icon: "arrow.right") { model.nextQuestion() }
         }
-    }
-
-    private func optionState(_ choice: Int, question: LiveQuestion) -> AnswerOptionButton.OptionState {
-        switch model.phase {
-        case .choosing:
-            return model.selected == choice ? .selected : .idle
-        case .locked(let picked, _):
-            if choice == question.correctIndex { return .correct }
-            return choice == picked ? .wrong : .locked
-        case .timedOut:
-            return choice == question.correctIndex ? .correct : .locked
-        }
-    }
-}
-
-// The question text with its category.
-private struct QuestionCard: View {
-    let question: LiveQuestion
-
-    private var categoryName: String {
-        SeedData.categories.first { $0.token == question.category }?.name ?? ""
-    }
-
-    var body: some View {
-        CardView {
-            VStack(alignment: .leading, spacing: MASpacing.sm) {
-                Text("\(categoryName) · \(question.difficulty.title)")
-                    .font(MAFont.contextLabel)
-                    .textCase(.uppercase)
-                    .foregroundStyle(Color.ma.textMuted)
-                Text(question.text)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.ma.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let media = question.media {
-                    QuestionMediaView(media: media, showsDetails: false)
-                }
-            }
-        }
-        .accessibilityElement(children: question.media == nil ? .combine : .contain)
     }
 }
 
@@ -224,70 +171,104 @@ struct AnswerOptionButton: View {
     let letter: String
     let text: String
     let state: OptionState
+    // In the 2x2 grid the letter is above the text.
+    var isTile = false
     let action: () -> Void
 
     @ReducedMotion private var reduceMotion
-    // Goes up when this answer turns out wrong, which starts the shake.
+    // Goes up when this answer turns out wrong (shake) or right (bounce).
     @State private var shakes = 0
+    @State private var bounces = 0
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: MASpacing.md) {
-                Text(letter)
-                    .font(.headline)
-                    .frame(width: 34, height: 34)
-                    .background(letterBackground, in: Circle())
-                    .foregroundStyle(isFilled ? Color.ma.textOnPrimary : Color.ma.textPrimary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(text)
-                        .font(isFilled ? MAFont.rowTitle.weight(.semibold) : MAFont.rowTitle)
-                        .foregroundStyle(Color.ma.textPrimary)
-                        .multilineTextAlignment(.leading)
-                    if state == .wrong {
-                        Text("Your answer")
-                            .font(MAFont.caption)
-                            .foregroundStyle(Color.ma.textMuted)
+            Group {
+                if isTile {
+                    VStack(alignment: .leading, spacing: MASpacing.md) {
+                        HStack {
+                            letterBox
+                            Spacer()
+                            stateIcon
+                        }
+                        Spacer(minLength: 0)
+                        words
                     }
-                }
-                Spacer()
-                if let icon {
-                    Image(systemName: icon)
-                        .font(.title3)
-                        .foregroundStyle(tint)
-                        .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+                    .frame(maxWidth: .infinity, minHeight: 92, maxHeight: .infinity, alignment: .topLeading)
+                } else {
+                    HStack(spacing: MASpacing.md) {
+                        letterBox
+                        words
+                        Spacer(minLength: 0)
+                        stateIcon
+                    }
+                    .frame(minHeight: 40)
                 }
             }
             .padding(MASpacing.md)
-            .frame(minHeight: MASize.input)
-            .background(isFilled ? tint.opacity(0.16) : Color.clear)
-            .background(Color.ma.bgSurface)
-            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                    .stroke(isFilled ? tint : Color.ma.borderInk, lineWidth: isFilled ? 2 : 1)
-            )
+            .modifier(CardSurface(fill: fill, radius: MARadius.md, edge: edge, outline: isFilled ? tint : nil))
         }
-        .buttonStyle(AnswerPressStyle())
+        .buttonStyle(.pressable)
         .disabled(state != .idle && state != .selected)
         .opacity(state == .locked ? 0.55 : 1)
-        .scaleEffect(!reduceMotion && (state == .selected || state == .correct) ? 1.02 : 1)
-        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.4), value: state)
+        .motion(.spring(duration: 0.3, bounce: 0.3), value: state)
         .keyframeAnimator(initialValue: CGFloat.zero, trigger: shakes) { view, x in
             view.offset(x: x)
         } keyframes: { _ in
             KeyframeTrack {
-                LinearKeyframe(-8, duration: 0.07)
-                LinearKeyframe(8, duration: 0.09)
-                LinearKeyframe(-5, duration: 0.08)
+                LinearKeyframe(-7, duration: 0.07)
+                LinearKeyframe(7, duration: 0.09)
+                LinearKeyframe(-4, duration: 0.08)
                 LinearKeyframe(0, duration: 0.07)
             }
         }
+        .keyframeAnimator(initialValue: 1.0, trigger: bounces) { view, scale in
+            view.scaleEffect(scale)
+        } keyframes: { _ in
+            KeyframeTrack {
+                SpringKeyframe(1.06, duration: 0.14)
+                SpringKeyframe(1, duration: 0.3)
+            }
+        }
         .onChange(of: state) { _, new in
-            if new == .wrong && !reduceMotion { shakes += 1 }
+            guard !reduceMotion else { return }
+            if new == .wrong { shakes += 1 }
+            if new == .correct { bounces += 1 }
         }
         .accessibilityLabel("\(letter). \(text)")
         .accessibilityValue(accessibilityState)
         .accessibilityAddTraits(state == .selected ? .isSelected : [])
+    }
+
+    private var letterBox: some View {
+        Text(letter)
+            .font(MAFont.section)
+            .frame(width: 34, height: 34)
+            .background(isFilled ? tint : Color.ma.bgHighlight, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .foregroundStyle(isFilled ? Color.ma.textOnPrimary : Color.ma.textPrimary)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(text)
+                .font(MAFont.section)
+                .foregroundStyle(Color.ma.textPrimary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            if state == .wrong {
+                Text("Your answer")
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textPrimary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var stateIcon: some View {
+        if let icon {
+            Image(systemName: icon)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(iconColor)
+        }
     }
 
     // Picked, right and wrong answers are coloured in, the others stay plain.
@@ -295,7 +276,7 @@ struct AnswerOptionButton: View {
 
     private var icon: String? {
         switch state {
-        case .selected: "largecircle.fill.circle"
+        case .selected: "checkmark"
         case .correct: "checkmark.circle.fill"
         case .wrong: "xmark.circle.fill"
         case .idle, .locked: nil
@@ -310,8 +291,31 @@ struct AnswerOptionButton: View {
         }
     }
 
-    private var letterBackground: Color {
-        isFilled ? tint : Color.ma.bgSelected
+    // Dark enough to see on the light tints.
+    private var iconColor: Color {
+        switch state {
+        case .correct: Color.ma.textCorrect
+        case .wrong: Color.ma.textError
+        default: Color.ma.textAccent
+        }
+    }
+
+    private var fill: Color {
+        switch state {
+        case .idle, .locked: Color.ma.bgSurface
+        case .selected: Color.ma.primaryTint
+        case .correct: Color.ma.correctTint
+        case .wrong: Color.ma.wrongTint
+        }
+    }
+
+    private var edge: Color {
+        switch state {
+        case .idle, .locked: Color.ma.edge
+        case .selected: Color.ma.primaryEdge
+        case .correct: Color.ma.correctEdge
+        case .wrong: Color.ma.wrongEdge
+        }
     }
 
     private var accessibilityState: String {
@@ -322,17 +326,6 @@ struct AnswerOptionButton: View {
         case .wrong: "Your answer, incorrect"
         case .locked: "Locked"
         }
-    }
-}
-
-// Answers sink a little while they're being pressed.
-private struct AnswerPressStyle: ButtonStyle {
-    @ReducedMotion private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

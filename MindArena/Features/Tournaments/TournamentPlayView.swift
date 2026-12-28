@@ -17,8 +17,10 @@ struct TournamentPlayView: View {
             RoomScreen(navigationTitle: model.tournament.name) {
                 if let question = model.question, let play = model.play {
                     header(play)
-                    questionCard(question)
-                    answers(question)
+                    QuestionCard(question: question)
+                    AnswerGrid(question: question,
+                               state: { model.phase.state(of: $0, selected: model.selected, correct: question.correctIndex) },
+                               onSelect: { model.select($0) })
                     VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(question) }
                         .id(AnswerMoments.feedbackID)
                 }
@@ -36,21 +38,22 @@ struct TournamentPlayView: View {
         .confirmationDialog("Give up this match?", isPresented: $isLeaving, titleVisibility: .visible) {
             Button("Give up", role: .destructive) { model.leaveMatch() }
         } message: {
-            Text("Your opponent goes through and you're out of the tournament.")
+            Text("You'll be out of the tournament.")
         }
     }
 
     @ViewBuilder
     private func header(_ play: TournamentPlay) -> some View {
-        ScreenHeader(contextLabel: BracketBuilder.roundName(play.round, of: model.state.totalRounds),
-                     title: "Question \(model.index + 1) of \(model.questions.count)")
-            .id(AnswerMoments.topID)
-
-        AdaptiveStack {
-            MetricTile(value: model.phase == .choosing ? "\(model.timeLeft)s" : "–", label: "Time left", icon: "clock")
-            MetricTile(value: play.points.formatted(), label: "Your score", icon: "star")
-            MetricTile(value: (model.opponentPlay?.points ?? 0).formatted(), label: opponentName, icon: "person")
+        QuestionHeader(label: BracketBuilder.roundName(play.round, of: model.state.totalRounds), index: model.index,
+                       count: model.questions.count, score: play.points, secondsLeft: model.timeLeft,
+                       totalSeconds: play.timerSeconds, isStopped: model.phase != .choosing) {
+            Text("\(opponentName): \((model.opponentPlay?.points ?? 0).formatted())")
+                .font(MAFont.caption)
+                .monospacedDigit()
+                .foregroundStyle(Color.ma.textMuted)
         }
+        .id(AnswerMoments.topID)
+
         if !play.results.isEmpty { AnswerDots(results: play.results) }
     }
 
@@ -58,62 +61,24 @@ struct TournamentPlayView: View {
         model.snapshot.registrations.first { $0.id == model.play?.opponentId }?.name ?? "Opponent"
     }
 
-    private func questionCard(_ question: LiveQuestion) -> some View {
-        CardView {
-            VStack(alignment: .leading, spacing: MASpacing.sm) {
-                Text(question.text)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.ma.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let media = question.media {
-                    QuestionMediaView(media: media, showsDetails: false)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func answers(_ question: LiveQuestion) -> some View {
-        VStack(spacing: MASpacing.sm) {
-            ForEach(question.options.indices, id: \.self) { choice in
-                AnswerOptionButton(letter: LiveQuestion.letters[choice], text: question.options[choice],
-                                   state: state(of: choice, in: question)) {
-                    model.select(choice)
-                }
-            }
-        }
-    }
-
     @ViewBuilder
     private func feedback(_ question: LiveQuestion) -> some View {
         switch model.phase {
         case .choosing:
-            PrimaryButton("Submit answer", icon: "checkmark", isEnabled: model.selected != nil) { model.submit() }
+            PrimaryButton("Submit", icon: "checkmark", isEnabled: model.selected != nil) { model.submit() }
         case .locked(let choice, let points):
             AnswerFeedbackCard(outcome: choice == question.correctIndex ? .correct(points: points) : .wrong,
                                question: question) { nextNote }
         case .timedOut:
-            AnswerFeedbackCard(outcome: .timedOut(message: "No answer was sent, so this one scores 0."),
+            AnswerFeedbackCard(outcome: .timedOut(message: "No answer, 0 points."),
                                question: question) { nextNote }
         }
     }
 
     private var nextNote: some View {
-        Text(model.play?.finishedAt == nil ? "The next question starts by itself." : "That was the last question.")
+        Text(model.play?.finishedAt == nil ? "Next question is coming." : "That was the last one.")
             .font(MAFont.caption)
             .foregroundStyle(Color.ma.textMuted)
-    }
-
-    private func state(of choice: Int, in question: LiveQuestion) -> AnswerOptionButton.OptionState {
-        switch model.phase {
-        case .choosing:
-            return model.selected == choice ? .selected : .idle
-        case .locked(let picked, _):
-            if choice == question.correctIndex { return .correct }
-            return choice == picked ? .wrong : .locked
-        case .timedOut:
-            return choice == question.correctIndex ? .correct : .locked
-        }
     }
 }
 

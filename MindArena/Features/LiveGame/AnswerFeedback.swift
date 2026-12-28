@@ -48,6 +48,7 @@ struct AnswerFeedbackCard<Footer: View>: View {
         .scaleEffect(appeared || reduceMotion ? 1 : 0.94)
         .opacity(appeared || reduceMotion ? 1 : 0)
         .onAppear {
+            guard !reduceMotion else { return }
             withAnimation(.spring(duration: 0.4, bounce: 0.35)) { appeared = true }
         }
         .accessibilityElement(children: .combine)
@@ -83,7 +84,7 @@ struct AnswerFeedbackCard<Footer: View>: View {
         }
         .padding(MASpacing.card)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(0.18))
+        .background(headerTint)
     }
 
     private func pointBadges(_ points: Int) -> some View {
@@ -137,7 +138,7 @@ struct AnswerFeedbackCard<Footer: View>: View {
                 .foregroundStyle(Color.ma.gold)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Why this is right")
+                Text("Why?")
                     .font(MAFont.caption.weight(.bold))
                     .foregroundStyle(Color.ma.textPrimary)
                 Text(question.explanation)
@@ -148,7 +149,7 @@ struct AnswerFeedbackCard<Footer: View>: View {
             Spacer(minLength: 0)
         }
         .padding(MASpacing.md)
-        .background(Color.ma.bgSelected, in: RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+        .background(Color.ma.bgHighlight, in: RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
     }
 
     // MARK: Text and colour for each outcome
@@ -171,7 +172,7 @@ struct AnswerFeedbackCard<Footer: View>: View {
     private var subtitle: String {
         switch outcome {
         case .correct: ""
-        case .wrong: "No points this time. You'll get the next one."
+        case .wrong: "You'll get the next one."
         case .timedOut(let message): message
         }
     }
@@ -188,7 +189,15 @@ struct AnswerFeedbackCard<Footer: View>: View {
         switch outcome {
         case .correct: Color.ma.correct
         case .wrong: Color.ma.wrong
-        case .timedOut: Color.ma.textWarning
+        case .timedOut: Color.ma.general
+        }
+    }
+
+    private var headerTint: Color {
+        switch outcome {
+        case .correct: Color.ma.correctTint
+        case .wrong: Color.ma.wrongTint
+        case .timedOut: Color.ma.warningTint
         }
     }
 }

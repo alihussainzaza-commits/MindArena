@@ -28,7 +28,7 @@ struct QuizPracticeView: View {
                     } else if let question = model.question {
                         game(question)
                     } else if model.isLoading {
-                        ProgressView("Loading questions…")
+                        ProgressView("Loading…")
                             .frame(maxWidth: .infinity, minHeight: 240)
                     } else {
                         loadFailed
@@ -55,7 +55,7 @@ struct QuizPracticeView: View {
     private var loadFailed: some View {
         VStack(spacing: MASpacing.lg) {
             EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load the questions",
-                           message: "Check your connection and try again.")
+                           message: "Check your connection.")
             PrimaryButton("Try again", icon: "arrow.clockwise") {
                 Task { await model.load() }
             }
@@ -64,45 +64,21 @@ struct QuizPracticeView: View {
 
     @ViewBuilder
     private func game(_ question: LiveQuestion) -> some View {
-        ScreenHeader(contextLabel: "Practice · \(model.difficulty.title)",
-                     title: "Question \(model.index + 1) of \(model.questions.count)")
+        QuestionHeader(label: model.difficulty.title, index: model.index, count: model.questions.count, score: model.score,
+                       secondsLeft: model.hasTimer ? model.timeLeft : nil, totalSeconds: model.secondsPerQuestion,
+                       isStopped: model.phase != .choosing)
             .id(AnswerMoments.topID)
 
-        HStack(spacing: MASpacing.md) {
-            MetricTile(value: model.hasTimer ? "\(model.timeLeft)s" : "–",
-                       label: model.hasTimer ? "Time left" : "No timer", icon: "clock")
-            MetricTile(value: model.score.formatted(), label: "Your score", icon: "star")
-        }
+        QuestionCard(question: question)
 
-        ProgressBarView(value: model.progress)
-
-        CardView {
-            VStack(alignment: .leading, spacing: MASpacing.sm) {
-                Text(question.text)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.ma.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let media = question.media {
-                    QuestionMediaView(media: media, showsDetails: false)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-
-        VStack(spacing: MASpacing.sm) {
-            ForEach(question.options.indices, id: \.self) { choice in
-                AnswerOptionButton(letter: LiveQuestion.letters[choice],
-                                   text: question.options[choice],
-                                   state: state(of: choice, in: question)) {
-                    model.select(choice)
-                }
-            }
-        }
+        AnswerGrid(question: question,
+                   state: { model.phase.state(of: $0, selected: model.selected, correct: question.correctIndex) },
+                   onSelect: { model.select($0) })
 
         VStack(alignment: .leading, spacing: MASpacing.lg) {
             switch model.phase {
             case .choosing:
-                PrimaryButton("Submit answer", icon: "checkmark", isEnabled: model.selected != nil) {
+                PrimaryButton("Submit", icon: "checkmark", isEnabled: model.selected != nil) {
                     model.submit()
                 }
             case .locked(let choice, let points):
@@ -110,7 +86,7 @@ struct QuizPracticeView: View {
                                    question: question) { EmptyView() }
                 nextButton
             case .timedOut:
-                AnswerFeedbackCard(outcome: .timedOut(message: "No answer was sent, so this one scores 0."),
+                AnswerFeedbackCard(outcome: .timedOut(message: "No answer, 0 points."),
                                    question: question) { EmptyView() }
                 nextButton
             }
@@ -119,21 +95,9 @@ struct QuizPracticeView: View {
     }
 
     private var nextButton: some View {
-        PrimaryButton(model.isLastQuestion ? (model.isSaving ? "Saving…" : "See results") : "Next question",
+        PrimaryButton(model.isLastQuestion ? (model.isSaving ? "Saving…" : "Results") : "Next",
                       icon: "arrow.right", isEnabled: !model.isSaving) {
             Task { await model.next() }
-        }
-    }
-
-    private func state(of choice: Int, in question: LiveQuestion) -> AnswerOptionButton.OptionState {
-        switch model.phase {
-        case .choosing:
-            return model.selected == choice ? .selected : .idle
-        case .locked(let picked, _):
-            if choice == question.correctIndex { return .correct }
-            return choice == picked ? .wrong : .locked
-        case .timedOut:
-            return choice == question.correctIndex ? .correct : .locked
         }
     }
 }
