@@ -150,20 +150,50 @@ service cloud.firestore {
         || (canHost() && request.resource.data.hostId == request.auth.uid);
       allow update, delete: if isAdmin() || resource.data.hostId == request.auth.uid;
 
-      // A player registers or withdraws themselves. The host can check people in.
+      // A player registers or withdraws themselves, only before the start. The host
+      // can remove players at any time, and a removed player can't come back.
       match /registrations/{uid} {
+        function notStarted() {
+          let event = get(/databases/$(database)/documents/tournaments/$(eventId)).data;
+          return event.status in ['registrationOpen', 'scheduled'] && request.time < event.startAt;
+        }
         allow read: if signedIn();
-        allow create: if isAdmin() || (isSelf(uid)
-          && get(/databases/$(database)/documents/tournaments/$(eventId)).data.status
-             in ['registrationOpen', 'scheduled']);
-        allow update, delete: if isSelf(uid) || isEventHost(eventId) || isAdmin();
+        allow create: if isAdmin() || (isSelf(uid) && notStarted()
+          && request.resource.data.registeredAt == request.time
+          && !('removedAt' in request.resource.data));
+        allow update: if isEventHost(eventId) || isAdmin();
+        allow delete: if isEventHost(eventId) || isAdmin()
+          || (isSelf(uid) && notStarted() && !('removedAt' in resource.data));
       }
 
-      // Bracket matches are run by the host.
+      // Only events from before the automatic rounds have these.
       match /matches/{matchId} {
         allow read: if signedIn();
         allow write: if isEventHost(eventId) || isAdmin();
       }
+    }
+
+    // What a player answered in one tournament match. Only that player writes it,
+    // answers can only be added, and the server sets the times.
+    match /tournamentPlays/{playId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && playId == request.resource.data.tournamentId + '_r' + string(request.resource.data.round)
+                     + '_' + request.auth.uid
+        && exists(/databases/$(database)/documents/tournaments/$(request.resource.data.tournamentId)/registrations/$(request.auth.uid))
+        && request.resource.data.joinedAt == request.time
+        && request.resource.data.results.size() == 0
+        && request.resource.data.points == 0;
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && !('finishedAt' in resource.data) && !('leftAt' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['results', 'seconds', 'points', 'finishedAt', 'leftAt'])
+        && request.resource.data.results.size() >= resource.data.results.size()
+        && request.resource.data.results.size() <= resource.data.questionCount
+        && (!('finishedAt' in request.resource.data) || request.resource.data.finishedAt == request.time)
+        && (!('leftAt' in request.resource.data) || request.resource.data.leftAt == request.time);
+      allow delete: if isAdmin();
     }
 
     function quizOwner(quizId) {
@@ -204,7 +234,7 @@ service cloud.firestore {
     match /{collection}/{doc=**} {
       allow read, write: if signedIn()
         && !(collection in ['users', 'roleRequests', 'categories', 'rooms', 'tournaments',
-                            'auditLog', 'reports', 'quizzes']);
+                            'auditLog', 'reports', 'quizzes', 'tournamentPlays']);
     }
   }
 }

@@ -60,23 +60,22 @@ extension DemoSeeder {
             var names = Array(entrantNames.prefix(tournament.registeredCount))
             if tournament.isRegistered, let alexID, !names.isEmpty {
                 names.removeLast()
-                batch.setData(registration(SeedData.player.displayName, checkedIn: true, order: 0),
+                batch.setData(registration(SeedData.player.displayName, order: 0),
                               forDocument: eventRef.collection("registrations").document(alexID))
             }
             for (index, name) in names.enumerated() {
                 let id = name.lowercased().replacingOccurrences(of: " ", with: "-")
-                batch.setData(registration(name, checkedIn: index < 3, order: index + 1),
+                batch.setData(registration(name, order: index + 1),
                               forDocument: eventRef.collection("registrations").document(id))
             }
         }
         try await batch.commit()
     }
 
-    private static func registration(_ name: String, checkedIn: Bool, order: Int) -> [String: Any] {
+    private static func registration(_ name: String, order: Int) -> [String: Any] {
         [
             "displayName": name,
-            "registeredAt": Timestamp(date: Date.now.addingTimeInterval(Double(order))),
-            "checkedIn": checkedIn
+            "registeredAt": Timestamp(date: Date.now.addingTimeInterval(Double(order)))
         ]
     }
 
