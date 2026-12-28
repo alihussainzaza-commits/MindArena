@@ -97,7 +97,7 @@ final class QuizEditorViewModel {
             return true
         } catch {
             isSaved = false
-            errorMessage = "The draft couldn't be saved. Check your connection and try again."
+            errorMessage = "Couldn't save it. Check your connection."
             return false
         }
     }
@@ -115,7 +115,7 @@ final class QuizEditorViewModel {
             self.quiz = try await service.submit(quiz)
             return true
         } catch {
-            errorMessage = "The quiz couldn't be submitted. Check your connection and try again."
+            errorMessage = "Couldn't submit it. Check your connection."
             return false
         }
     }
@@ -132,7 +132,7 @@ final class QuizEditorViewModel {
             try await service.save(copy)
             return copy.id
         } catch {
-            errorMessage = "The new version couldn't be created. Check your connection and try again."
+            errorMessage = "Couldn't make a new version. Check your connection."
             return nil
         }
     }
@@ -175,10 +175,10 @@ struct QuizEditorView: View {
             } else if model.isLoaded {
                 RoomScreen(navigationTitle: "Quiz") {
                     EmptyStateView(icon: "questionmark.folder", title: "Quiz not found",
-                                   message: "It may have been deleted. Go back to your quizzes.")
+                                   message: "It may be deleted.")
                 }
             } else {
-                ProgressView("Loading quiz…").frame(maxWidth: .infinity, maxHeight: .infinity).maScreenBackground()
+                LoadingView().frame(maxWidth: .infinity, maxHeight: .infinity).maScreenBackground()
             }
         }
         .task { await model.load() }
@@ -219,7 +219,7 @@ struct QuizEditorView: View {
 
             if model.quiz?.revisionOf != nil, !isLocked {
                 Section {
-                    Label("This is a new version of a published quiz. It replaces the old one once the admin approves it.",
+                    Label("New version. It replaces the old one after approval.",
                           systemImage: "arrow.triangle.2.circlepath")
                         .font(MAFont.caption)
                 }
@@ -315,7 +315,7 @@ struct QuizEditorView: View {
             )) {
                 ForEach(RoomSettings.timerOptions, id: \.self) { Text("\($0) seconds").tag($0) }
             }
-            Text("Difficulty sets the question value. The timer is set separately.")
+            Text("Harder questions give more points.")
                 .font(MAFont.caption)
                 .foregroundStyle(Color.ma.textMuted)
         }
@@ -344,12 +344,12 @@ struct QuizEditorView: View {
             if let media = question.media {
                 QuestionMediaView(media: media)
                 if !isLocked {
-                    Button("Remove attachment", role: .destructive) {
+                    Button("Remove file", role: .destructive) {
                         model.updateQuestion { $0.media = nil }
                     }
                 }
             } else if isLocked {
-                Text("No attachment")
+                Text("No file")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
             } else {
@@ -456,7 +456,7 @@ struct QuizEditorView: View {
                     .font(MAFont.caption.weight(.semibold))
                     .foregroundStyle(Color.ma.textCorrect)
             }
-            SecondaryButton("Preview quiz", icon: "eye") {
+            SecondaryButton("Preview", icon: "eye") {
                 Task {
                     // Locked quizzes are already saved and can't be saved again.
                     let ready = isLocked ? true : await model.saveDraft()
@@ -468,13 +468,13 @@ struct QuizEditorView: View {
                     SecondaryButton(model.isSaving ? "Saving…" : "Save draft", icon: "square.and.arrow.down") {
                         Task { await model.saveDraft() }
                     }
-                    PrimaryButton("Submit for review", icon: "paperplane",
+                    PrimaryButton("Submit", icon: "paperplane",
                                   isEnabled: (model.quiz?.canSubmit ?? false) && !model.isSaving) {
                         Task { if await model.submit() { router.replaceTop(with: .submitted(quizID)) } }
                     }
                 }
                 if !(model.quiz?.canSubmit ?? false) {
-                    Text("To submit, give the quiz a title and fill in every question, explanation and four different answers.")
+                    Text("Needs a title, and 4 different answers and an explanation for every question.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 }
@@ -502,7 +502,7 @@ struct QuestionMediaSheet: View {
         NavigationStack {
             RoomScreen(navigationTitle: "Media") {
                 if let uploadedURL {
-                    ScreenHeader(contextLabel: "Quiz Creator · Media", title: "Attachment ready")
+                    ScreenHeader(title: "File added")
                     if kind == .image, let url = URL(string: uploadedURL) {
                         AsyncImage(url: url) { image in
                             image.resizable().scaledToFit()
@@ -513,24 +513,24 @@ struct QuestionMediaSheet: View {
                         .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
                         .accessibilityLabel(altText)
                     }
-                    InfoNote(text: "\(kind.title) uploaded. Text alternative saved. The attachment will be included in admin review.",
+                    InfoNote(text: "\(kind.title) and text version saved.",
                              icon: "checkmark.circle")
-                    PrimaryButton("Back to question", icon: "chevron.left") {
+                    PrimaryButton("Back", icon: "chevron.left") {
                         onAttach(QuestionMedia(kind: kind, altText: altText.trimmed, url: uploadedURL))
                         dismiss()
                     }
                 } else {
-                    ScreenHeader(contextLabel: "Quiz Creator · Media", title: "Add context to a question",
-                                 subtitle: "Choose a supported attachment. Always provide a text alternative so everyone can understand the question.")
+                    ScreenHeader(title: "Add a file",
+                                 subtitle: "Add a text version for everyone.")
                     VStack(spacing: MASpacing.sm) {
                         ForEach(MediaKind.allCases) { option in
                             RadioCard(title: option.title, subtitle: "Up to \(option.limitMB) MB",
                                       icon: option.icon, isSelected: kind == option) { kind = option }
                         }
                     }
-                    MATextField(title: "Text alternative / transcript", text: $altText,
+                    MATextField(title: "Text version", text: $altText,
                                 placeholder: "e.g. A sequence of four numbers, doubling each time.")
-                    InfoNote(text: "One attachment per question. Media and transcripts are reviewed together.", icon: "info.circle")
+                    InfoNote(text: "One file per question.", icon: "info.circle")
 
                     if let errorMessage {
                         Label(errorMessage, systemImage: "exclamationmark.triangle")
@@ -542,7 +542,7 @@ struct QuestionMediaSheet: View {
                         ProgressView("Uploading…")
                             .frame(maxWidth: .infinity)
                     } else if kind == .audio {
-                        PrimaryButton("Choose audio file", icon: "waveform",
+                        PrimaryButton("Choose audio", icon: "waveform",
                                       isEnabled: !altText.trimmed.isEmpty) { showAudioPicker = true }
                     } else {
                         PhotosPicker(selection: $photoItem, matching: kind == .image ? .images : .videos) {
@@ -553,7 +553,7 @@ struct QuestionMediaSheet: View {
                         .opacity(altText.trimmed.isEmpty ? 0.5 : 1)
                     }
                     if altText.trimmed.isEmpty {
-                        Text("A text alternative is required.")
+                        Text("Write the text version first.")
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textMuted)
                     }
@@ -579,7 +579,7 @@ struct QuestionMediaSheet: View {
             await upload(data, fileName: "question.\(type?.preferredFilenameExtension ?? "jpg")",
                          mimeType: type?.preferredMIMEType ?? "image/jpeg")
         } catch {
-            errorMessage = "We couldn't read that file. Try another one."
+            errorMessage = "Couldn't read that file. Try another one."
         }
     }
 
@@ -588,7 +588,7 @@ struct QuestionMediaSheet: View {
         let allowed = url.startAccessingSecurityScopedResource()
         defer { if allowed { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url) else {
-            errorMessage = "We couldn't read that file. Try another one."
+            errorMessage = "Couldn't read that file. Try another one."
             return
         }
         let type = UTType(filenameExtension: url.pathExtension)

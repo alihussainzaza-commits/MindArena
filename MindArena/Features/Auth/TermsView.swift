@@ -71,8 +71,7 @@ struct TermsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Last updated \(TermsContent.updated)",
-                             title: "Terms and Privacy",
+                ScreenHeader(contextLabel: "Last updated \(TermsContent.updated)", title: "Terms and Privacy",
                              subtitle: "The rules for using MindArena and what happens to your data.")
                 group("Terms and Conditions", TermsContent.terms)
                 group("Privacy Policy", TermsContent.privacy)

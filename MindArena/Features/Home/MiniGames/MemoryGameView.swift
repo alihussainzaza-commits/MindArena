@@ -46,9 +46,8 @@ struct MemoryGameView: View {
 
     private var game: some View {
         VStack(alignment: .leading, spacing: MASpacing.lg) {
-            ScreenHeader(contextLabel: "Memory · \(model.difficulty.title)",
-                         title: "Find the pairs",
-                         subtitle: "Tap two cards. Matching pairs stay face up; different cards turn back over.")
+            ScreenHeader(title: "Find the pairs",
+                         subtitle: "Tap two cards.")
 
             HStack {
                 Label("\(model.board.moves) moves", systemImage: "hand.tap")

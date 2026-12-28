@@ -164,8 +164,7 @@ struct MatchResultsView: View {
                     }
                 }
             } else {
-                ProgressView("Loading…")
-                    .frame(maxWidth: .infinity)
+                LoadingView()
             }
         }
         .navigationBarBackButtonHidden()

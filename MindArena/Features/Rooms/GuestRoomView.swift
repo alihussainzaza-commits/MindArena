@@ -30,7 +30,7 @@ final class GuestRoomViewModel {
         } catch let error as RoomJoinError {
             errorMessage = "\(error.errorDescription ?? "") \(error.advice)"
         } catch {
-            errorMessage = "We couldn't load the room. Check your connection and try again."
+            errorMessage = "Couldn't load the room. Check your connection."
         }
     }
 }
@@ -58,7 +58,7 @@ struct GuestRoomView: View {
                     SecondaryButton("Leave", icon: "rectangle.portrait.and.arrow.forward", action: onLeave)
                 }
             } else {
-                ProgressView("Opening room \(model.code)…")
+                LoadingView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .maScreenBackground()
             }

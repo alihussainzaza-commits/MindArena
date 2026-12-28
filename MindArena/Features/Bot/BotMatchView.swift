@@ -99,8 +99,7 @@ struct BotMatchView: View {
                 VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(for: question) }
                     .id(AnswerMoments.feedbackID)
             } else if model.isLoading {
-                ProgressView("Loading…")
-                    .frame(maxWidth: .infinity)
+                LoadingView()
             } else {
                 EmptyStateView(icon: "questionmark.folder", title: "No \(categoryName) questions",
                                message: "Check your connection, or pick another category.")

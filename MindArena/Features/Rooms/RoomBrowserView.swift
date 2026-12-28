@@ -76,7 +76,7 @@ final class RoomBrowserViewModel {
         } catch let error as RoomJoinError {
             joinError = "\(error.errorDescription ?? ""). \(error.advice)"
         } catch {
-            joinError = "We couldn't look for that room. Check your connection and try again."
+            joinError = "Couldn't find it. Check your connection."
         }
     }
 
@@ -159,8 +159,7 @@ struct RoomBrowserView: View {
     @ViewBuilder
     private var roomList: some View {
         if model.isLoading && model.rooms.isEmpty {
-            ProgressView("Loading rooms…")
-                .frame(maxWidth: .infinity)
+            LoadingView()
                 .padding(MASpacing.xl)
         } else if model.visibleRooms.isEmpty {
             EmptyStateView(icon: "magnifyingglass",

@@ -18,13 +18,12 @@ struct ReportsView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Reports") {
-            ScreenHeader(contextLabel: "Admin · Reports", title: "Reported questions",
-                         subtitle: "Check the question in its quiz, then close the report.")
+            ScreenHeader(title: "Reported questions")
             if isLoading {
-                ProgressView("Loading reports…").frame(maxWidth: .infinity)
+                LoadingView().frame(maxWidth: .infinity)
             } else if reports.isEmpty {
                 EmptyStateView(icon: "flag", title: "No open reports",
-                               message: "Problems that players find in questions show up here.")
+                               message: "Nothing to check.")
             } else {
                 VStack(spacing: MASpacing.md) {
                     ForEach(reports) { card($0) }
@@ -33,7 +32,7 @@ struct ReportsView: View {
         }
         .task { await load() }
         .refreshable { await load() }
-        .alert("The report couldn't be closed", isPresented: $hasFailed) {
+        .alert("Couldn't close it", isPresented: $hasFailed) {
             Button("OK") {}
         } message: {
             Text("Check your connection and try again.")

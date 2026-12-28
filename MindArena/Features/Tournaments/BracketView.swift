@@ -21,14 +21,13 @@ struct BracketView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.xl) {
-                ScreenHeader(contextLabel: "\(isHost ? "Challenge Host" : "Player") · \(model.tournament.name)",
-                             title: "Tournament bracket",
-                             subtitle: "Single elimination · updates by itself")
+                ScreenHeader(title: "Bracket",
+                             subtitle: "Lose once and you're out")
                     .padding(.horizontal, MASpacing.page)
                 TournamentStatusCard(model: model)
                     .padding(.horizontal, MASpacing.page)
                 LiveBracket(model: model)
-                SecondaryButton(isHost ? "Back to event management" : "Back", icon: "chevron.left") { dismiss() }
+                SecondaryButton("Back", icon: "chevron.left") { dismiss() }
                     .padding(.horizontal, MASpacing.page)
             }
             .padding(.vertical, MASpacing.lg)
@@ -60,11 +59,10 @@ struct LiveBracket: View {
 
     var body: some View {
         if !model.isLoaded {
-            ProgressView("Loading bracket…")
-                .frame(maxWidth: .infinity)
+            LoadingView()
         } else if rounds.isEmpty {
             EmptyStateView(icon: "square.grid.3x3", title: "No bracket yet",
-                           message: "It appears when at least 2 players have registered.")
+                           message: "It needs 2 players.")
                 .padding(.horizontal, MASpacing.page)
         } else {
             VStack(alignment: .leading, spacing: MASpacing.md) {
@@ -202,7 +200,7 @@ private struct BracketMatchCard: View {
     }
 
     private func displayName(_ name: String?, id: String?) -> String {
-        guard let name else { return "To be decided" }
+        guard let name else { return "?" }
         return id != nil && id == model.uid ? "\(name) (you)" : name
     }
 }

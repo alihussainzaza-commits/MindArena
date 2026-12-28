@@ -26,8 +26,7 @@ struct BadgesView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Badges", isWide: isPad) {
-            ScreenHeader(contextLabel: "Player · Achievements",
-                         title: "Small wins. Big progress.",
+            ScreenHeader(title: "Badges",
                          subtitle: model.state == .ready ? "\(model.earnedCount) of \(BadgeID.allCases.count) earned" : nil)
 
             if model.state == .ready {
@@ -43,10 +42,10 @@ struct BadgesView: View {
                 ForEach(LevelReward.allCases) { LevelBadgeCard(reward: $0, isEarned: $0.isUnlocked(atLevel: level)) }
             }
 
-            InfoNote(text: "Keep going after a badge: 3 times the goal makes it Silver and 5 times makes it Gold.",
+            InfoNote(text: "3× the goal: Silver. 5×: Gold.",
                      icon: "medal")
 
-            InfoNote(text: "Badges celebrate progress; they do not unlock competitive advantages. Practice can earn Quick Thinker, Curious Mind, Perfect Round, Memory Master, Logic Expert and Explorer. Win badges require multiplayer.",
+            InfoNote(text: "Win badges need multiplayer.",
                      icon: "info.circle")
         }
         .task { await model.load() }
@@ -155,13 +154,13 @@ struct MatchHistoryView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "History", isWide: isPad) {
-            ScreenHeader(contextLabel: "Player · History", title: "Your arena history")
+            ScreenHeader(title: "History")
 
             if model.state != .ready {
                 ProgressStatusView(state: model.state) { Task { await model.load() } }
             } else if model.history.isEmpty {
                 EmptyStateView(icon: "clock", title: "No games yet",
-                               message: "Play a match or a practice game and it shows up here.")
+                               message: "Play a game first.")
             } else if isPad {
                 SideBySide {
                     weekSection
@@ -183,7 +182,7 @@ struct MatchHistoryView: View {
         return VStack(alignment: .leading, spacing: MASpacing.sm) {
             RoomSectionHeader(title: "Ranked this week")
             AdaptiveStack(spacing: MASpacing.sm) {
-                MetricTile(value: "\(week.rankedMatches)", label: "Matches", icon: "gamecontroller")
+                MetricTile(value: "\(week.rankedMatches)", label: "Games", icon: "gamecontroller")
                 MetricTile(value: "\(week.winRate)%", label: "Win rate", icon: "trophy")
                 MetricTile(value: "\(week.rankedAccuracy)%", label: "Accuracy", icon: "target")
             }
@@ -194,7 +193,7 @@ struct MatchHistoryView: View {
                 MetricTile(value: "+\(week.practiceXP)", label: "XP", icon: "bolt")
                 MetricTile(value: "\(week.practiceAccuracy)%", label: "Accuracy", icon: "target")
             }
-            Text("Practice never counts as a win and doesn't change your weekly rank.")
+            Text("Practice doesn't change your rank.")
                 .font(MAFont.caption)
                 .foregroundStyle(Color.ma.textMuted)
         }
@@ -204,7 +203,7 @@ struct MatchHistoryView: View {
     private var gamesSection: some View {
         SegmentedTabs(options: Filter.allCases, titleFor: \.title, selection: $filter)
         if filter != .practice {
-            games("Ranked matches", model.ranked, empty: "No ranked matches yet")
+            games("Ranked games", model.ranked, empty: "No ranked games yet")
         }
         if filter != .ranked {
             games("Practice games", model.practice, empty: "No practice games yet")
@@ -215,7 +214,7 @@ struct MatchHistoryView: View {
         VStack(alignment: .leading, spacing: MASpacing.sm) {
             RoomSectionHeader(title: title)
             if entries.isEmpty {
-                EmptyStateView(icon: "clock", title: empty)
+                EmptyStateView(icon: "clock", title: empty, showsAtlas: false)
             } else {
                 ForEach(entries) { entry in
                     NavigationLink(value: ProgressRoute.game(entry)) { HistoryRow(entry: entry) }
@@ -227,7 +226,7 @@ struct MatchHistoryView: View {
 
     private var profileSection: some View {
         VStack(alignment: .leading, spacing: MASpacing.sm) {
-            RoomSectionHeader(title: "Your learning profile")
+            RoomSectionHeader(title: "Accuracy")
             ForEach(profile, id: \.name) { item in
                 VStack(alignment: .leading, spacing: MASpacing.xs) {
                     HStack {
@@ -254,8 +253,7 @@ struct PastGameDetailsView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Recap") {
-            ScreenHeader(contextLabel: "Player · \(entry.mode.title)",
-                         title: "\(entry.title) recap",
+            ScreenHeader(contextLabel: entry.mode.title, title: entry.title,
                          subtitle: "\(entry.placement) · \(entry.date.formatted(date: .abbreviated, time: .shortened))")
 
             AdaptiveStack(spacing: MASpacing.sm) {
@@ -270,18 +268,18 @@ struct PastGameDetailsView: View {
 
             if !entry.standings.isEmpty {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
-                    RoomSectionHeader(title: "Final standings")
+                    RoomSectionHeader(title: "Ranking")
                     ForEach(entry.standings) { StandingRow(standing: $0) }
                 }
             }
 
             VStack(spacing: MASpacing.sm) {
                 if review != nil {
-                    SecondaryButton("Review answers and explanations", icon: "list.bullet.clipboard") { showReview = true }
+                    SecondaryButton("Review answers", icon: "list.bullet.clipboard") { showReview = true }
                 }
                 if entry.mode == .multiplayer, let rival = entry.standings.first(where: { !$0.isCurrentUser }) {
                     ShareLink(item: "Rematch on MindArena? I'm ready for \(entry.title) again.") {
-                        ButtonLabel(title: "Invite \(rival.name.split(separator: " ").first.map(String.init) ?? rival.name) for a rematch",
+                        ButtonLabel(title: "Invite \(rival.name.split(separator: " ").first.map(String.init) ?? rival.name)",
                                     icon: "person.badge.plus", style: .secondary)
                     }
                     .buttonStyle(.pressable)
@@ -304,9 +302,9 @@ struct PastGameDetailsView: View {
     }
 
     private var tip: String {
-        if entry.isReward { return "You won the whole tournament. The XP and the Campus Champion badge are yours." }
-        let rank = entry.mode.isPractice ? "This was practice, so it doesn't count as a win or change your rank."
-            : "This was a ranked match, so its XP counts for your weekly rank."
+        if entry.isReward { return "You won the tournament and the Campus Champion badge." }
+        let rank = entry.mode.isPractice ? "Practice, so your rank didn't change."
+            : "This XP counts for your weekly rank."
         return "\(entry.accuracy)% correct. \(rank)"
     }
 }

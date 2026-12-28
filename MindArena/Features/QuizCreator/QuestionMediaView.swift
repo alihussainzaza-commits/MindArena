@@ -21,7 +21,7 @@ struct QuestionMediaView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: MASpacing.sm) {
             if showsDetails {
-                Label("\(media.kind.title) attached", systemImage: media.kind.icon)
+                Label(media.kind.title, systemImage: media.kind.icon)
                     .font(MAFont.contextLabel)
                     .textCase(.uppercase)
                     .foregroundStyle(Color.ma.textMuted)
@@ -38,7 +38,7 @@ struct QuestionMediaView: View {
             }
 
             if showsDetails {
-                Text(media.altText.isEmpty ? "Text alternative: missing" : "Text alternative: \(media.altText)")
+                Text(media.altText.isEmpty ? "Text version: missing" : "Text version: \(media.altText)")
                     .font(MAFont.caption)
                     .foregroundStyle(media.altText.isEmpty ? Color.ma.textWarning : Color.ma.textMuted)
             } else if media.kind == .audio && !media.altText.isEmpty {

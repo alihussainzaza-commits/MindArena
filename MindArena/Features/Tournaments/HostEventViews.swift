@@ -24,7 +24,7 @@ struct HostEventsView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Events", isWide: true) {
-            ScreenHeader(contextLabel: "Challenge Host · Events", title: "Your tournaments")
+            ScreenHeader(title: "Your tournaments")
 
             SegmentedTabs(options: [false, true], titleFor: { $0 ? "Completed" : "Upcoming" },
                           selection: $showCompleted)
@@ -32,11 +32,10 @@ struct HostEventsView: View {
             PrimaryButton("Create tournament", icon: "plus") { router.push(.createTournament) }
 
             if isLoading {
-                ProgressView("Loading events…")
-                    .frame(maxWidth: .infinity)
+                LoadingView()
             } else if visible.isEmpty {
                 EmptyStateView(icon: "calendar", title: "No events here",
-                               message: "Tournaments you publish will appear here.")
+                               message: "Create a tournament.")
             } else {
                 CardGrid {
                     ForEach(visible) { tournament in
@@ -80,7 +79,7 @@ struct HostEventManagementView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: tournament.name, isWide: true) {
-            ScreenHeader(contextLabel: "Challenge Host · Event", title: "Manage \(tournament.name)")
+            ScreenHeader(title: tournament.name)
 
             CardView {
                 VStack(alignment: .leading, spacing: MASpacing.xs) {
@@ -97,20 +96,20 @@ struct HostEventManagementView: View {
 
             CardGrid {
                 if tournament.status != .cancelled {
-                    actionRow(tournament.isRegistered ? "Open and play" : tournament.status == .live ? "Watch live" : "Tournament and bracket",
+                    actionRow(tournament.isRegistered ? "Open and play" : tournament.status == .live ? "Watch live" : "Bracket",
                               icon: "play.circle", route: .rounds(tournament))
                 }
                 if tournament.canEdit {
-                    actionRow("Edit schedule and rules", icon: "slider.horizontal.3", route: .editEvent(tournament))
+                    actionRow("Edit", icon: "slider.horizontal.3", route: .editEvent(tournament))
                 }
                 actionRow("Players", icon: "person.3", route: .registrations(tournament))
             }
 
-            InfoNote(text: "The tournament and its rounds start by themselves, also when you aren't here. Players who don't show up lose their match.",
+            InfoNote(text: "Starts without you. Absent players lose.",
                      icon: "info.circle")
 
             if tournament.canEdit {
-                SecondaryButton(isWorking ? "Saving…" : tournament.isRegistered ? "Stop playing, only monitor" : "Play in this tournament",
+                SecondaryButton(isWorking ? "Saving…" : tournament.isRegistered ? "Only monitor" : "Play too",
                                 icon: tournament.isRegistered ? "eye" : "gamecontroller") {
                     Task { await changeRole() }
                 }
@@ -150,7 +149,7 @@ struct HostEventManagementView: View {
         } catch RoomJoinError.full {
             errorMessage = "This tournament is full."
         } catch {
-            errorMessage = (error as? TournamentError)?.errorDescription ?? "That didn't work. Check your connection and try again."
+            errorMessage = (error as? TournamentError)?.errorDescription ?? "That didn't work. Check your connection."
         }
     }
 
@@ -186,16 +185,14 @@ struct HostRegistrationsView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Registrations") {
-            ScreenHeader(contextLabel: "Challenge Host · \(tournament.name)",
-                         title: "Players",
+            ScreenHeader(title: "Players",
                          subtitle: tournament.registrationText)
 
             if isLoading {
-                ProgressView("Loading players…")
-                    .frame(maxWidth: .infinity)
+                LoadingView()
             } else if registrations.isEmpty {
-                EmptyStateView(icon: "person.3", title: "Nobody has registered yet",
-                               message: "Players appear here when they register.")
+                EmptyStateView(icon: "person.3", title: "No players yet",
+                               message: "Players register before the start.")
             } else {
                 List {
                     ForEach(registrations) { registration in
@@ -227,11 +224,11 @@ struct HostRegistrationsView: View {
                 .foregroundStyle(Color.ma.textPrimary)
             }
 
-            InfoNote(text: tournament.isRegistered ? "You play too, so you can only remove players before the start."
-                                                  : "You can remove a player at any time. During a match their opponent goes through.",
+            InfoNote(text: tournament.isRegistered ? "You can only remove players before the start."
+                                                  : "If you remove a player, their opponent wins.",
                      icon: "info.circle")
 
-            PrimaryButton("View tournament bracket", icon: "square.grid.3x3") {
+            PrimaryButton("Bracket", icon: "square.grid.3x3") {
                 router.push(.bracket(tournament))
             }
         }
@@ -248,12 +245,12 @@ struct HostRegistrationsView: View {
                 }
             }
         } message: { _ in
-            Text("They can't come back to this tournament.")
+            Text("They can't come back.")
         }
-        .alert("The player couldn't be removed", isPresented: $hasFailed) {
+        .alert("Couldn't remove the player", isPresented: $hasFailed) {
             Button("OK") {}
         } message: {
-            Text("Check your connection and try again.")
+            Text("Check your connection.")
         }
     }
 
@@ -274,10 +271,9 @@ struct CancelEventSheet: View {
     var body: some View {
         NavigationStack {
             RoomScreen(navigationTitle: "Cancel event") {
-                ScreenHeader(contextLabel: "Challenge Host · \(tournament.name)",
-                             title: "Cancel \(tournament.name)?",
-                             subtitle: "\(tournament.registeredCount) players will be notified")
-                InfoNote(text: "Registration closes and all scheduled rounds are cancelled. Completed results, if any, stay in history.",
+                ScreenHeader(title: "Cancel \(tournament.name)?",
+                             subtitle: "\(tournament.registeredCount) players will be told")
+                InfoNote(text: "All rounds are cancelled. Finished results stay.",
                          icon: "exclamationmark.triangle", tint: Color.ma.textWarning)
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     RoomSectionHeader(title: "Reason")
@@ -288,11 +284,11 @@ struct CancelEventSheet: View {
                     .tint(Color.ma.textLink)
                 }
                 VStack(spacing: MASpacing.sm) {
-                    DestructiveButton(title: "Confirm cancellation", icon: "xmark.circle") {
+                    DestructiveButton(title: "Cancel tournament", icon: "xmark.circle") {
                         dismiss()
                         onConfirm(reason)
                     }
-                    SecondaryButton("Keep tournament") { dismiss() }
+                    SecondaryButton("Keep it") { dismiss() }
                 }
             }
         }
@@ -306,19 +302,19 @@ struct EventCancelledView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Cancelled") {
-            ScreenHeader(contextLabel: "Challenge Host · \(tournament.name)", title: "Tournament cancelled")
+            ScreenHeader(contextLabel: tournament.name, title: "Tournament cancelled")
             CardView {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     Label("Outcome: \(reason.rawValue)", systemImage: "xmark.circle.fill")
                         .font(MAFont.rowTitle)
                         .foregroundStyle(Color.ma.textPrimary)
-                    Text("Registration is closed and all registered players are notified.")
+                    Text("All players were told.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 }
             }
             .accessibilityElement(children: .combine)
-            PrimaryButton("Back to events", icon: "chevron.left") { router.popToRoot() }
+            PrimaryButton("Back", icon: "chevron.left") { router.popToRoot() }
         }
         .navigationBarBackButtonHidden()
     }

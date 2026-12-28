@@ -46,11 +46,11 @@ struct RolePendingView: View {
     private var message: String {
         switch status {
         case .pending:
-            "Your \(requestedRole.displayName) request is with an admin. You can play as a Player while you wait — we'll notify you when it's reviewed."
+            "An admin will check it. You can play while you wait."
         case .approved:
-            "You're now a \(requestedRole.displayName). Your new tools are ready."
+            "You're now a \(requestedRole.displayName)."
         case .declined:
-            "Your \(requestedRole.displayName) request wasn't approved this time. You can keep playing as a Player and request again later."
+            "You can still play, and ask again later."
         }
     }
 
@@ -79,7 +79,7 @@ struct RolePendingView: View {
             }
 
             Spacer()
-            PrimaryButton("Continue to MindArena", icon: "arrow.right") {
+            PrimaryButton("Continue", icon: "arrow.right") {
                 onContinue()
             }
         }

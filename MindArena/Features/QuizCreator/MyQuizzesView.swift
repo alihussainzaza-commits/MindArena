@@ -16,15 +16,15 @@ struct MyQuizzesView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "My quizzes") {
-            ScreenHeader(contextLabel: "Quiz Creator · Library", title: "Every idea starts here")
+            ScreenHeader(title: "My quizzes")
 
-            PrimaryButton("Create a custom quiz", icon: "plus") {
+            PrimaryButton("New quiz", icon: "plus") {
                 router.push(.newQuiz(UUID().uuidString))
             }
 
             if model.quizzes.isEmpty {
                 EmptyStateView(icon: "list.clipboard", title: "No quizzes yet",
-                               message: "Create your first quiz to see it here.")
+                               message: "Make your first quiz.")
             } else {
                 VStack(spacing: MASpacing.sm) {
                     ForEach(model.quizzes) { quiz in
@@ -42,7 +42,7 @@ struct MyQuizzesView: View {
                                     .padding(.horizontal, MASpacing.xs)
                             }
                             if quiz.status == .draft || quiz.status == .returned {
-                                TextLink("Delete a draft") { quizToDelete = quiz }
+                                TextLink("Delete") { quizToDelete = quiz }
                                     .frame(minHeight: MASize.hitTarget, alignment: .leading)
                             }
                         }
@@ -50,7 +50,7 @@ struct MyQuizzesView: View {
                 }
             }
 
-            InfoNote(text: "Drafts and returned quizzes can be edited. Quizzes in review or published are read-only so hosts always play the approved version.",
+            InfoNote(text: "You can only edit drafts and returned quizzes.",
                      icon: "info.circle")
         }
         .onAppear { Task { await model.load() } }
@@ -80,10 +80,9 @@ struct DeleteQuizSheet: View {
     var body: some View {
         NavigationStack {
             RoomScreen(navigationTitle: "Delete") {
-                ScreenHeader(contextLabel: "Quiz Creator · \(quiz.title.isEmpty ? "Untitled" : quiz.title)",
-                             title: "Delete this draft?",
-                             subtitle: "\(quiz.questionCount) draft questions")
-                InfoNote(text: "Deleting is permanent. Published quizzes used by events are archived instead, preserving results.",
+                ScreenHeader(contextLabel: quiz.title.isEmpty ? "Untitled" : quiz.title, title: "Delete this draft?",
+                             subtitle: "\(quiz.questionCount) questions")
+                InfoNote(text: "You can't undo this.",
                          icon: "exclamationmark.triangle", tint: Color.ma.textWarning)
                 VStack(spacing: MASpacing.sm) {
                     DestructiveButton(title: "Delete draft", icon: "trash") {
@@ -103,10 +102,10 @@ struct QuizDeletedView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Deleted") {
-            ScreenHeader(contextLabel: "Quiz Creator · Library", title: "Draft deleted")
-            InfoNote(text: "The draft was removed. Your published quizzes and event submissions are unchanged.",
+            ScreenHeader(title: "Draft deleted")
+            InfoNote(text: "Your other quizzes are still here.",
                      icon: "checkmark.circle")
-            PrimaryButton("Back to my quizzes", icon: "chevron.left") { router.backToMyQuizzes() }
+            PrimaryButton("Back", icon: "chevron.left") { router.backToMyQuizzes() }
         }
         .navigationBarBackButtonHidden()
     }

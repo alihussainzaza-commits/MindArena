@@ -103,7 +103,7 @@ final class MemoryGameViewModel {
     }
 
     var resultDetail: String {
-        "All \(board.pairCount) pairs in \(board.moves) moves · \(board.mismatches) mismatches."
+        "\(board.pairCount) pairs in \(board.moves) moves"
     }
 
     func restart() {

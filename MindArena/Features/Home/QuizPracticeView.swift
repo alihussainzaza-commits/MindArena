@@ -28,7 +28,7 @@ struct QuizPracticeView: View {
                     } else if let question = model.question {
                         game(question)
                     } else if model.isLoading {
-                        ProgressView("Loading…")
+                        LoadingView()
                             .frame(maxWidth: .infinity, minHeight: 240)
                     } else {
                         loadFailed

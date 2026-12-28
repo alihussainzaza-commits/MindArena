@@ -82,21 +82,19 @@ struct CreatorTabs: View {
     @State private var router = CreatorRouter()
 
     var body: some View {
-        TabView {
-            Tab("Quizzes", systemImage: "list.clipboard") {
+        MATabView([
+            MATab("Quizzes", icon: "list.clipboard", goToStart: { router.path.removeAll() }) {
                 NavigationStack(path: $router.path) {
                     CreatorDashboardView().creatorDestinations()
                 }
                 .environment(router)
-            }
-            Tab("Play", systemImage: "gamecontroller") {
+            },
+            MATab("Play", icon: "gamecontroller") {
                 PlayerHomeView()
-            }
-            Tab("Profile", systemImage: "person.crop.circle") {
+            },
+            MATab("Profile", icon: "person") {
                 NavigationStack { ProfileView(role: .quizCreator) }
             }
-        }
-        .tabViewStyle(.sidebarAdaptable)
-        .tint(Color.ma.textAccent)
+        ])
     }
 }

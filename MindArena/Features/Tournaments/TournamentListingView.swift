@@ -85,22 +85,21 @@ struct TournamentListingView: View {
             SegmentedTabs(options: TournamentTab.allCases, titleFor: \.title, selection: $model.tab)
 
             if model.isLoading && model.tournaments.isEmpty {
-                ProgressView("Loading tournaments…")
-                    .frame(maxWidth: .infinity)
+                LoadingView()
             } else if let featured = model.visible.first {
                 featuredCard(featured)
 
                 let others = Array(model.visible.dropFirst())
                 if !others.isEmpty {
                     VStack(alignment: .leading, spacing: MASpacing.md) {
-                        RoomSectionHeader(title: "More to compete in")
+                        RoomSectionHeader(title: "More")
                         CardGrid {
                             ForEach(others) { tournament in
                                 NavigationLink(value: route(for: tournament)) {
                                     ListRow(title: tournament.name,
                                             detail: "\(tournament.categoryName) · \(tournament.status == .live ? "Live now" : tournament.scheduleText) · \(tournament.rounds) rounds",
                                             icon: "trophy", tint: tournament.category.color,
-                                            trailing: "View details")
+                                            trailing: "View")
                                 }
                                 .buttonStyle(.pressable)
                             }
@@ -109,10 +108,10 @@ struct TournamentListingView: View {
                 }
             } else {
                 EmptyStateView(icon: "trophy", title: emptyTitle,
-                               message: "Check Upcoming for tournaments you can join.")
+                               message: "Look in Upcoming.")
             }
 
-            InfoNote(text: "All event times are shown in your local timezone.", icon: "clock")
+            InfoNote(text: "Times are in your timezone.", icon: "clock")
         }
         .task { await model.appear() }
         .refreshable { await model.load() }
@@ -141,7 +140,7 @@ struct TournamentListingView: View {
                         Text(tournament.name)
                             .font(.title2.weight(.bold))
                             .foregroundStyle(Color.ma.textPrimary)
-                        Text("\(tournament.categoryName) · Hosted by \(tournament.hostName)")
+                        Text("\(tournament.categoryName) · by \(tournament.hostName)")
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textMuted)
                     }
@@ -165,7 +164,7 @@ struct TournamentListingView: View {
                 .foregroundStyle(Color.ma.textPrimary)
 
                 NavigationLink(value: route(for: tournament)) {
-                    ButtonLabel(title: "View tournament", icon: "trophy")
+                    ButtonLabel(title: "View", icon: "trophy")
                 }
                 .buttonStyle(.pressable)
             }

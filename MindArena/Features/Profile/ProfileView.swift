@@ -68,40 +68,39 @@ struct ProfileView: View {
     // MARK: Sections
 
     private var userCard: some View {
-        CardView {
-            HStack(spacing: MASpacing.md) {
-                AvatarInitials(name: user.displayName, size: 60, tint: user.avatarTint,
-                               hasGoldRing: role != .admin && user.has(.mastermind))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(user.role.displayName.uppercased())
-                        .font(MAFont.contextLabel)
+        HStack(spacing: MASpacing.md) {
+            AvatarInitials(name: user.displayName, size: 60, tint: user.avatarTint,
+                           hasGoldRing: role != .admin && user.has(.mastermind))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(user.role.displayName.uppercased())
+                    .font(MAFont.contextLabel)
+                    .foregroundStyle(Color.ma.textMuted)
+                Text(user.displayName)
+                    .font(MAFont.section)
+                    .foregroundStyle(Color.ma.textPrimary)
+                if !user.email.isEmpty {
+                    Text(user.email)
+                        .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
-                    Text(user.displayName)
-                        .font(MAFont.section)
-                        .foregroundStyle(Color.ma.textPrimary)
-                    if !user.email.isEmpty {
-                        Text(user.email)
-                            .font(MAFont.caption)
-                            .foregroundStyle(Color.ma.textMuted)
-                    }
-                    if let pending = user.pendingRoleRequest {
-                        Label("\(pending.displayName) request pending", systemImage: "clock")
-                            .font(MAFont.caption)
-                            .foregroundStyle(Color.ma.textWarning)
-                    }
                 }
-                Spacer()
-                if role != .admin {
-                    LevelBadge(reward: LevelSystem.reward(forLevel: user.level), size: 52)
+                if let pending = user.pendingRoleRequest {
+                    Label("\(pending.displayName) request pending", systemImage: "clock")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textWarning)
                 }
             }
+            Spacer()
+            if role != .admin {
+                LevelBadge(reward: LevelSystem.reward(forLevel: user.level), size: 52)
+            }
         }
+        .headerBlock()
     }
 
     // Level, XP and rank, only shown for players.
     private var progressSection: some View {
         VStack(alignment: .leading, spacing: MASpacing.md) {
-            Text("Your progress")
+            Text("Progress")
                 .font(MAFont.section)
                 .foregroundStyle(Color.ma.textPrimary)
             HStack(spacing: MASpacing.md) {
@@ -112,15 +111,15 @@ struct ProfileView: View {
             NavigationLink {
                 LevelsInfoView()
             } label: {
-                ListRow(title: "Levels & rewards", detail: "What each level unlocks",
+                ListRow(title: "Levels", detail: nil,
                         icon: "lock.open", tint: Color.ma.language, trailing: "View")
             }
             .buttonStyle(.pressable)
             NavigationLink {
                 BadgesView()
             } label: {
-                ListRow(title: "Achievements & history",
-                        detail: "Badges earned and recent matches",
+                ListRow(title: "Badges",
+                        detail: nil,
                         icon: "medal", tint: Color.ma.general, trailing: "View")
             }
             .buttonStyle(.pressable)
@@ -128,7 +127,7 @@ struct ProfileView: View {
                 LeaderboardView()
             } label: {
                 ListRow(title: "Leaderboard",
-                        detail: "See where you rank this week",
+                        detail: nil,
                         icon: "crown", tint: Color.ma.reasoning, trailing: "View")
             }
             .buttonStyle(.pressable)
@@ -148,7 +147,7 @@ struct ProfileView: View {
                 }
             }
         case .admin:
-            section("Administration") {
+            section("Admin") {
                 VStack(spacing: MASpacing.sm) {
                     NavigationLink { RoleRequestsView() } label: {
                         ListRow(title: "Users & roles", icon: "person.2", tint: Color.ma.reasoning, trailing: "Manage")
@@ -180,24 +179,24 @@ struct ProfileView: View {
         section("Settings") {
             VStack(spacing: MASpacing.sm) {
                 NavigationLink(value: ProfileRoute.accountDetails) {
-                    ListRow(title: "Account details", detail: "Name and email",
+                    ListRow(title: "Account details", detail: nil,
                             icon: "person.text.rectangle", tint: Color.ma.reasoning, trailing: "Edit")
                 }
                 NavigationLink(value: ProfileRoute.accessibility) {
-                    ListRow(title: "Appearance & preferences",
-                            detail: "Background, text size, sound, motion",
+                    ListRow(title: "Preferences",
+                            detail: nil,
                             icon: "paintpalette", tint: Color.ma.creativity, trailing: "Open")
                 }
                 NavigationLink {
                     NotificationCentreView(role: role)
                 } label: {
-                    ListRow(title: "Notifications", detail: "Your alerts and reminders",
+                    ListRow(title: "Notifications", detail: nil,
                             icon: "bell", tint: Color.ma.general, trailing: "Open")
                 }
                 NavigationLink {
                     TermsView()
                 } label: {
-                    ListRow(title: "Terms and Privacy", detail: "The rules and your data",
+                    ListRow(title: "Terms and Privacy", detail: nil,
                             icon: "doc.text", tint: Color.ma.language, trailing: "Read")
                 }
             }

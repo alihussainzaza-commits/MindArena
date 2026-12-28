@@ -18,15 +18,14 @@ struct PasswordResetView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Account help",
-                             title: "Reset your password",
-                             subtitle: "We'll email you a link to set a new password.")
+                ScreenHeader(title: "New password",
+                             subtitle: "We'll email you a link.")
 
                 MATextField(title: "Email", text: $email,
                             placeholder: "you@example.com", icon: "envelope",
                             keyboard: .emailAddress, textContentType: .emailAddress)
 
-                PrimaryButton(isSubmitting ? "Sending…" : "Send reset link",
+                PrimaryButton(isSubmitting ? "Sending…" : "Send link",
                               icon: "paperplane",
                               isEnabled: email.contains("@") && !isSubmitting) {
                     isSubmitting = true

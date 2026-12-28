@@ -22,7 +22,7 @@ struct LanguageGameView: View {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
                 if let result = model.result {
                     MiniGameResultView(result: result,
-                                       detail: "\(result.correct) of \(result.total) sentences right first time.",
+                                       detail: "\(result.correct) of \(result.total) right first time",
                                        onPlayAgain: { model.restart() },
                                        onDone: { dismiss() })
                 } else {
@@ -44,9 +44,8 @@ struct LanguageGameView: View {
 
     private var game: some View {
         VStack(alignment: .leading, spacing: MASpacing.lg) {
-            ScreenHeader(contextLabel: "Language · \(model.difficulty.title) · \(model.index + 1) of \(model.rounds.count)",
-                         title: "Put the words in order",
-                         subtitle: "Tap words to build the sentence. Tap a placed word to send it back.")
+            ScreenHeader(contextLabel: "\(model.index + 1) of \(model.rounds.count)", title: "Put the words in order",
+                         subtitle: "Tap a word to move it.")
 
             ProgressBarView(value: Double(model.index) / Double(max(1, model.rounds.count)))
 
@@ -56,7 +55,7 @@ struct LanguageGameView: View {
                     .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
                     .overlay(alignment: .topLeading) {
                         if model.round.answer.isEmpty {
-                            Text("Your sentence appears here")
+                            Text("Your sentence")
                                 .font(MAFont.caption)
                                 .foregroundStyle(Color.ma.textMuted)
                         }
@@ -68,7 +67,7 @@ struct LanguageGameView: View {
             feedbackLabel
 
             if model.feedback == .correct {
-                PrimaryButton(model.isLastRound ? "See results" : "Next sentence", icon: "chevron.right") {
+                PrimaryButton(model.isLastRound ? "Results" : "Next", icon: "chevron.right") {
                     Task { await model.next() }
                 }
             } else {

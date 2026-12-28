@@ -111,7 +111,7 @@ struct CategoryQuizzesView: View {
     @ViewBuilder
     private var quizList: some View {
         if isLoading {
-            ProgressView("Loading quizzes…").frame(maxWidth: .infinity)
+            LoadingView().frame(maxWidth: .infinity)
         } else if !quizzes.isEmpty {
             VStack(alignment: .leading, spacing: MASpacing.md) {
                 Text("Quizzes")

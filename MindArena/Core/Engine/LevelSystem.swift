@@ -127,18 +127,18 @@ enum LevelReward: Int, CaseIterable, Identifiable {
 
     var unlockDetail: String {
         switch self {
-        case .newcomer: "Quick mixes, mini-games, Atlas, rooms and tournaments."
-        case .rookie: "Pick it in Appearance & preferences."
-        case .quickLearner: "Open a private room for up to 4 players and invite friends with a code."
-        case .problemSolver: "20 random questions in a row, in every category."
-        case .sharpThinker: "Choose the colour of your avatar in Account details."
+        case .newcomer: "Practice, Atlas, rooms and tournaments."
+        case .rookie: "Pick it in Preferences."
+        case .quickLearner: "Your own room for 4 players."
+        case .problemSolver: "20 questions in a row."
+        case .sharpThinker: "Pick one in Account details."
         case .puzzleBreaker: "Up to 8 players in your friend rooms."
-        case .curiousChallenger: "Pick it in Appearance & preferences."
-        case .deepThinker: "Random questions with half the time to answer."
-        case .arenaStrategist: "Choose a quiz and the answer timer in your friend rooms."
-        case .grandTactician: "Pick them in Appearance & preferences."
-        case .mastermind: "A gold ring around your avatar, also in lobbies."
-        case .arenaMaster: "A crown next to your name in every lobby."
+        case .curiousChallenger: "Pick it in Preferences."
+        case .deepThinker: "Half the time to answer."
+        case .arenaStrategist: "Pick a quiz and the timer in friend rooms."
+        case .grandTactician: "Pick them in Preferences."
+        case .mastermind: "Around your avatar, also in lobbies."
+        case .arenaMaster: "Next to your name in every lobby."
         }
     }
 

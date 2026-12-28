@@ -19,9 +19,7 @@ struct LevelsInfoView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Player",
-                             title: "Levels & XP",
-                             subtitle: "Earn XP as you play to rise through the levels.")
+                ScreenHeader(title: "Levels & XP")
 
                 CardView {
                     VStack(alignment: .leading, spacing: MASpacing.sm) {
@@ -36,20 +34,20 @@ struct LevelsInfoView: View {
                 }
 
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
-                    Text("What each level gives you")
+                    Text("Levels")
                         .font(MAFont.section)
                         .foregroundStyle(Color.ma.textPrimary)
-                    Text("A title, a badge and something new to use. No level gives more points in a match.")
+                    Text("Levels never give extra points.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                     ForEach(LevelReward.allCases) { LevelRow(reward: $0, currentLevel: currentLevel) }
                 }
 
                 groupCard("How you earn XP") {
-                    bullet("Multiplayer match", "\(XPEngine.perCorrectMultiplayer) XP per correct answer plus a placement bonus (\(placementText)).")
-                    bullet("Bot practice", "\(XPEngine.perCorrectPractice) XP per correct answer plus \(XPEngine.practiceBase). Practice XP is kept separate from rankings.")
-                    bullet("Mini-games", "\(XPEngine.miniGameComplete) XP for finishing, or \(XPEngine.miniGamePerfect) for a perfect run.")
-                    bullet("Tournament champion", "A \(XPEngine.championBonus) XP bonus and the Campus Champion badge.")
+                    bullet("Multiplayer", "\(XPEngine.perCorrectMultiplayer) XP per right answer, plus your place: \(placementText).")
+                    bullet("Practice and Atlas", "\(XPEngine.perCorrectPractice) XP per right answer, plus \(XPEngine.practiceBase). Doesn't change your rank.")
+                    bullet("Mini-games", "\(XPEngine.miniGameComplete) XP, or \(XPEngine.miniGamePerfect) if perfect.")
+                    bullet("Tournament champion", "\(XPEngine.championBonus) XP and a badge.")
                 }
             }
             .padding(.horizontal, MASpacing.page)

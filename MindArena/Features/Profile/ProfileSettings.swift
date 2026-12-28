@@ -16,7 +16,7 @@ struct AccountDetailsView: View {
     @State private var displayName = ""
     @State private var email = ""
     @State private var showSaved = false
-    @State private var savedMessage = "Account saved"
+    @State private var savedMessage = "Saved"
 
     private var nameValid: Bool {
         (2...30).contains(displayName.trimmingCharacters(in: .whitespaces).count)
@@ -29,9 +29,7 @@ struct AccountDetailsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Settings",
-                             title: "Account details",
-                             subtitle: "Update your name and email.")
+                ScreenHeader(title: "Account details")
 
                 VStack(spacing: MASpacing.md) {
                     MATextField(title: "Display name", text: $displayName,
@@ -44,7 +42,7 @@ struct AccountDetailsView: View {
 
                 AvatarColorCard()
 
-                Label("A new email is only used after you verify it.",
+                Label("Verify a new email to use it.",
                       systemImage: "info.circle")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
@@ -61,7 +59,7 @@ struct AccountDetailsView: View {
                         .foregroundStyle(Color.ma.textError)
                 }
 
-                PrimaryButton("Save changes", icon: "checkmark", isEnabled: canSave) {
+                PrimaryButton("Save", icon: "checkmark", isEnabled: canSave) {
                     Task { await save() }
                 }
 
@@ -70,11 +68,11 @@ struct AccountDetailsView: View {
                         .font(MAFont.section)
                         .foregroundStyle(Color.ma.textPrimary)
                     NavigationLink { ChangePasswordView() } label: {
-                        ListRow(title: "Change password", detail: "Needs your current password",
+                        ListRow(title: "Change password", detail: nil,
                                 icon: "lock", tint: Color.ma.general, trailing: "Change")
                     }
                     NavigationLink { DeleteAccountView() } label: {
-                        ListRow(title: "Delete account", detail: "Removes your profile and progress",
+                        ListRow(title: "Delete account", detail: nil,
                                 icon: "trash", tint: Color.ma.creativity, trailing: "Delete")
                     }
                 }
@@ -102,11 +100,11 @@ struct AccountDetailsView: View {
         session.updateProfile {
             $0.displayName = displayName.trimmingCharacters(in: .whitespaces)
         }
-        savedMessage = "Account saved"
+        savedMessage = "Saved"
         let newEmail = email.trimmingCharacters(in: .whitespaces)
         if newEmail.caseInsensitiveCompare(session.currentUser?.email ?? "") != .orderedSame {
             guard await session.requestEmailChange(to: newEmail) else { return }
-            savedMessage = "Account saved. Check \(newEmail) to confirm the new email."
+            savedMessage = "Saved. Check \(newEmail) to verify it."
         }
         withAnimation { showSaved = true }
     }
@@ -179,20 +177,18 @@ struct AccessibilitySettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Settings",
-                             title: "Appearance & preferences",
-                             subtitle: "Tune MindArena to how you play best.")
+                ScreenHeader(title: "Preferences", character: .atlas)
 
                 AppearanceCard()
 
                 CardView {
                     VStack(spacing: MASpacing.md) {
                         Toggle(isOn: $reducedMotion) {
-                            settingLabel("Reduced motion", "Minimise animations across the app.")
+                            settingLabel("Reduced motion")
                         }
                         Divider().overlay(Color.ma.borderSoft)
                         Toggle(isOn: $soundOn) {
-                            settingLabel("Sound effects", "Play sounds for answers and results.")
+                            settingLabel("Sound effects")
                         }
                     }
                     .tint(Color.ma.primary)
@@ -200,19 +196,16 @@ struct AccessibilitySettingsView: View {
 
                 CardView {
                     VStack(alignment: .leading, spacing: MASpacing.sm) {
-                        settingLabel("Text size", "Larger text is easier to read.")
-                        Picker("Text size", selection: $textSizeRaw) {
-                            ForEach(TextSizePref.allCases) { size in
-                                Text(size.rawValue).tag(size.rawValue)
-                            }
+                        settingLabel("Text size")
+                        HStack(spacing: MASpacing.sm) {
+                            ForEach(TextSizePref.allCases) { sizeCard($0) }
                         }
-                        .pickerStyle(.segmented)
                     }
                 }
 
                 CardView {
                     VStack(alignment: .leading, spacing: MASpacing.sm) {
-                        settingLabel("Age range", "Only adjusts recommended practice difficulty. No birth date is stored and competition scoring is never affected.")
+                        settingLabel("Age range", "Only changes the suggested difficulty.")
                         Picker("Age range", selection: $ageRangeRaw) {
                             ForEach(AgeRange.allCases) { range in
                                 Text(range.rawValue).tag(range.rawValue)
@@ -241,14 +234,46 @@ struct AccessibilitySettingsView: View {
         .onChange(of: ageRangeRaw) { mirrorToProfile() }
     }
 
-    private func settingLabel(_ title: String, _ detail: String) -> some View {
+    // The letter shows how big the text gets.
+    private func sizeCard(_ size: TextSizePref) -> some View {
+        let isSelected = textSizeRaw == size.rawValue
+        let points: CGFloat = switch size {
+        case .small: 17
+        case .medium: 23
+        case .large: 31
+        }
+        return Button {
+            textSizeRaw = size.rawValue
+        } label: {
+            VStack(spacing: 2) {
+                Text("A")
+                    .font(.system(size: points, weight: .heavy, design: .rounded))
+                    .frame(height: 38, alignment: .bottom)
+                Text(size.rawValue)
+                    .font(MAFont.caption.weight(.bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .foregroundStyle(isSelected ? Color.ma.textOnPrimary : Color.ma.textPrimary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, MASpacing.sm)
+            .background(isSelected ? Color.ma.primary : Color.ma.bgHighlight, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(size.rawValue)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func settingLabel(_ title: String, _ detail: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(MAFont.rowTitle)
                 .foregroundStyle(Color.ma.textPrimary)
-            Text(detail)
-                .font(MAFont.caption)
-                .foregroundStyle(Color.ma.textMuted)
+            if let detail {
+                Text(detail)
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

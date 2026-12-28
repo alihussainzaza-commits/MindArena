@@ -22,7 +22,7 @@ struct CreativityGameView: View {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
                 if let result = model.result {
                     MiniGameResultView(result: result,
-                                       detail: "\(result.correct) of \(result.total) ideas written.",
+                                       detail: "\(result.correct) of \(result.total) ideas",
                                        onPlayAgain: { model.restart() },
                                        onDone: { dismiss() })
                 } else {
@@ -48,9 +48,8 @@ struct CreativityGameView: View {
     private var game: some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: MASpacing.lg) {
-            ScreenHeader(contextLabel: "Creativity · \(model.difficulty.title)",
-                         title: "Three quick ideas",
-                         subtitle: "Write three ideas of at least two words each. Any idea counts.")
+            ScreenHeader(title: "Three quick ideas",
+                         subtitle: "At least two words each.")
 
             CardView {
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
@@ -76,11 +75,11 @@ struct CreativityGameView: View {
                             placeholder: "Type an idea", icon: "pencil")
             }
 
-            Text("\(model.validCount) of \(CreativityGameViewModel.ideaCount) ideas ready")
+            Text("\(model.validCount) of \(CreativityGameViewModel.ideaCount) ready")
                 .font(MAFont.caption)
                 .foregroundStyle(Color.ma.textMuted)
 
-            PrimaryButton("Submit ideas", icon: "paperplane", isEnabled: model.canSubmit) {
+            PrimaryButton("Submit", icon: "paperplane", isEnabled: model.canSubmit) {
                 Task { await model.submit() }
             }
         }

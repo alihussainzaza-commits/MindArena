@@ -35,15 +35,15 @@ private struct HostLiveView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.xl) {
                 VStack(alignment: .leading, spacing: MASpacing.xl) {
-                    ScreenHeader(contextLabel: "Challenge Host · Tournament", title: model.tournament.name,
-                                 subtitle: "\(model.tournament.registrationText) · each round takes up to \(model.tournament.schedule.roundMinutes) min")
+                    ScreenHeader(title: model.tournament.name,
+                                 subtitle: "\(model.tournament.registrationText) · up to \(model.tournament.schedule.roundMinutes) min per round")
                     TournamentStatusCard(model: model)
                 }
                 .padding(.horizontal, MASpacing.page)
 
                 LiveBracket(model: model)
 
-                SecondaryButton("Manage players", icon: "person.3") {
+                SecondaryButton("Players", icon: "person.3") {
                     router.push(.registrations(model.tournament))
                 }
                 .padding(.horizontal, MASpacing.page)

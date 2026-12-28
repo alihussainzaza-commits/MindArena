@@ -43,7 +43,7 @@ struct LeaderboardView: View {
     var body: some View {
         @Bindable var model = model
         RoomScreen(navigationTitle: "Leaderboard") {
-            ScreenHeader(contextLabel: "Player · Competition", title: "The leaderboard")
+            ScreenHeader(title: "Leaderboard")
 
             SegmentedTabs(options: LeaderboardScope.allCases, titleFor: \.title, selection: $model.scope)
 
@@ -68,7 +68,7 @@ struct LeaderboardView: View {
 
             if model.entries.isEmpty {
                 EmptyStateView(icon: "chart.bar", title: "No rankings yet",
-                               message: "Play a multiplayer match to appear here.")
+                               message: "Play a multiplayer game.")
             } else {
                 VStack(spacing: MASpacing.sm) {
                     ForEach(model.entries) { LeaderboardRow(entry: $0) }
@@ -83,18 +83,18 @@ struct LeaderboardView: View {
     private func myCard(_ mine: MyRanking) -> some View {
         CardView(fill: Color.ma.bgSelected) {
             VStack(alignment: .leading, spacing: MASpacing.xs) {
-                Text(model.scope == .allTime ? "Your all-time position" : "Your position")
+                Text(model.scope == .allTime ? "All time" : "This week")
                     .font(MAFont.contextLabel)
                     .textCase(.uppercase)
                     .foregroundStyle(Color.ma.textMuted)
-                Text(mine.xp > 0 ? "#\(mine.rank)  \(myName) (you)" : "\(myName) (you) · not ranked yet")
+                Text(mine.xp > 0 ? "#\(mine.rank)  \(myName) (you)" : "\(myName) (you) · Not ranked yet")
                     .font(MAFont.section)
                     .foregroundStyle(Color.ma.textPrimary)
                 Text("\(mine.xp.formatted()) XP\(mine.placesGained > 0 ? " · ↑\(mine.placesGained) places" : "")")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
                 if mine.xp > 0 && mine.rank > 1 {
-                    Text("\(mine.xpToNext.formatted()) XP to reach #\(mine.rank - 1). Keep going!")
+                    Text("\(mine.xpToNext.formatted()) XP to reach #\(mine.rank - 1)")
                         .font(MAFont.caption.weight(.semibold))
                         .foregroundStyle(Color.ma.textLink)
                 }
@@ -106,14 +106,14 @@ struct LeaderboardView: View {
     @ViewBuilder
     private var footer: some View {
         if model.scope == .weekly {
-            InfoNote(text: "Week of \(Date.now.weekRangeText) · Resets at midnight on Sunday.", icon: "clock")
+            InfoNote(text: "Resets Sunday at midnight.", icon: "clock")
         } else {
             InfoNote(text: "Every completed ranked match contributes. Updated after each match.", icon: "clock")
         }
         if model.category != nil {
-            InfoNote(text: "Category rankings use all the XP earned in \(model.categoryName).", icon: "line.3.horizontal.decrease.circle")
+            InfoNote(text: "All XP from \(model.categoryName).", icon: "line.3.horizontal.decrease.circle")
         }
-        InfoNote(text: "Ranked by multiplayer and tournament XP. Bot practice is excluded.", icon: "info.circle")
+        InfoNote(text: "Practice XP doesn't count.", icon: "info.circle")
     }
 }
 

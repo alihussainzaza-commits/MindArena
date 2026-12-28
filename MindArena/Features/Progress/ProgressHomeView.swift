@@ -96,12 +96,11 @@ struct ProgressStatusView: View {
         if state == .failed {
             VStack(spacing: MASpacing.sm) {
                 EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load your progress",
-                               message: "Check your connection and try again. Nothing is lost.")
+                               message: "Check your connection. Nothing is lost.")
                 PrimaryButton("Try again", icon: "arrow.clockwise", action: onRetry)
             }
         } else {
-            ProgressView("Loading your progress…")
-                .frame(maxWidth: .infinity)
+            LoadingView()
                 .padding(.vertical, MASpacing.xl)
         }
     }
@@ -137,7 +136,7 @@ struct ProgressHomeView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Progress", isWide: isPad) {
-            ScreenHeader(contextLabel: "Player · \(user.displayName)", title: "Your progress")
+            ScreenHeader(title: "Progress")
 
             LevelUpCard()
 
@@ -147,13 +146,13 @@ struct ProgressHomeView: View {
                     challengeCard
                     badgesCard
                 } trailing: {
-                    recentGames("Ranked matches", games: model.ranked, icon: "trophy",
-                                empty: "No ranked matches yet", hint: "Join a room or a tournament. Only these count for wins and the weekly rank.")
+                    recentGames("Ranked games", games: model.ranked, icon: "trophy",
+                                empty: "No ranked games yet", hint: "Play a room or tournament.")
                     recentGames("Practice", games: model.practice, icon: "figure.mind.and.body",
-                                empty: "No practice yet", hint: "Play Atlas or a mini-game to earn XP and badges.")
+                                empty: "No practice yet", hint: "Play Atlas or a mini-game.")
 
                     NavigationLink(value: BotRoute.history) {
-                        ListRow(title: "Bot practice history", detail: "Your matches against Atlas",
+                        ListRow(title: "Atlas games", detail: nil,
                                 icon: "cpu", tint: Color.ma.creativity, trailing: "View")
                     }
                     .buttonStyle(.pressable)
@@ -203,7 +202,7 @@ struct ProgressHomeView: View {
 
     private var badgesCard: some View {
         VStack(alignment: .leading, spacing: MASpacing.md) {
-            RoomSectionHeader(title: "Achievement badges")
+            RoomSectionHeader(title: "Badges")
             NavigationLink(value: ProgressRoute.badges) {
                 CardView(fill: Color.ma.bgSurface) {
                     VStack(alignment: .leading, spacing: MASpacing.sm) {
@@ -246,7 +245,7 @@ struct ProgressHomeView: View {
                 }
             }
             if games.isEmpty {
-                EmptyStateView(icon: icon, title: empty, message: hint)
+                EmptyStateView(icon: icon, title: empty, message: hint, showsAtlas: false)
             } else {
                 VStack(spacing: MASpacing.sm) {
                     ForEach(games.prefix(3)) { entry in
@@ -282,8 +281,8 @@ struct ProgressHomeView: View {
                         .foregroundStyle(Color.ma.textPrimary)
                     ProgressBarView(value: Double(challenge.progress) / Double(challenge.target))
                     Text(challenge.isComplete
-                         ? "Done! +\(BadgeEvaluator.WeeklyChallenge.rewardXP) XP added. A new challenge starts Monday."
-                         : "\(challenge.progress)/\(challenge.target) · Reward +\(BadgeEvaluator.WeeklyChallenge.rewardXP) XP")
+                         ? "Done! +\(BadgeEvaluator.WeeklyChallenge.rewardXP) XP. New one on Monday."
+                         : "\(challenge.progress)/\(challenge.target) · +\(BadgeEvaluator.WeeklyChallenge.rewardXP) XP")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 }

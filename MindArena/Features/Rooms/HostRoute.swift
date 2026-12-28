@@ -88,29 +88,27 @@ struct HostTabs: View {
     @State private var eventsRouter = HostRouter()
 
     var body: some View {
-        TabView {
-            Tab("Rooms", systemImage: "square.grid.2x2") {
+        MATabView([
+            MATab("Rooms", icon: "square.grid.2x2", goToStart: { roomsRouter.popToRoot() }) {
                 NavigationStack(path: $roomsRouter.path) {
                     HostDashboardView().hostDestinations()
                 }
                 .environment(roomsRouter)
-            }
-            Tab("Events", systemImage: "calendar") {
+            },
+            MATab("Events", icon: "calendar", goToStart: { eventsRouter.popToRoot() }) {
                 NavigationStack(path: $eventsRouter.path) {
                     HostEventsView().hostDestinations()
                 }
                 .environment(eventsRouter)
-            }
+            },
             // Hosts can also join other people's games.
-            Tab("Play", systemImage: "gamecontroller") {
+            MATab("Play", icon: "gamecontroller") {
                 PlayerHomeView()
-            }
-            Tab("Profile", systemImage: "person.crop.circle") {
+            },
+            MATab("Profile", icon: "person") {
                 NavigationStack { ProfileView(role: .challengeHost) }
             }
-        }
-        .tabViewStyle(.sidebarAdaptable)
-        .tint(Color.ma.textAccent)
+        ])
     }
 }
 

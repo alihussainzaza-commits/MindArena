@@ -123,10 +123,7 @@ struct AppearanceCard: View {
                 Text("Appearance")
                     .font(MAFont.rowTitle)
                     .foregroundStyle(Color.ma.textPrimary)
-                Picker("Appearance", selection: $appearance) {
-                    ForEach(AppAppearance.allCases) { Text($0.rawValue).tag($0.rawValue) }
-                }
-                .pickerStyle(.segmented)
+                SegmentedTabs(options: AppAppearance.allCases.map(\.rawValue), titleFor: { $0 }, selection: $appearance)
 
                 Text("Background")
                     .font(MAFont.rowTitle)
@@ -147,13 +144,12 @@ struct AppearanceCard: View {
             VStack(spacing: MASpacing.xs) {
                 // The light side and the dark side of the background.
                 HStack(spacing: 0) {
-                    Color(light: option.light.base, dark: option.light.base)
-                    Color(light: option.dark.highlight, dark: option.dark.highlight)
+                    Color(light: option.light.edge, dark: option.light.edge)
+                    Color(light: option.dark.header, dark: option.dark.header)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: MARadius.sm, style: .continuous))
+                .clipShape(Circle())
                 .overlay {
-                    RoundedRectangle(cornerRadius: MARadius.sm, style: .continuous)
-                        .stroke(isSelected ? Color.ma.primary : Color.ma.borderInk, lineWidth: isSelected ? 3 : 1)
+                    Circle().strokeBorder(isSelected ? Color.ma.primary : Color.ma.borderInk, lineWidth: isSelected ? 5 : 1.5)
                 }
                 .overlay {
                     if isSelected {
@@ -166,7 +162,7 @@ struct AppearanceCard: View {
                             .foregroundStyle(Color.ma.textPrimary, Color.ma.bgSurface)
                     }
                 }
-                .frame(height: 48)
+                .frame(width: 58, height: 58)
                 Text(option.title)
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textPrimary)

@@ -25,9 +25,7 @@ struct LoginView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Welcome back",
-                             title: "Login",
-                             subtitle: "Log in to continue.")
+                ScreenHeader(title: "Login")
 
                 VStack(spacing: MASpacing.md) {
                     MATextField(title: "Email", text: $email,
@@ -47,14 +45,14 @@ struct LoginView: View {
                     ErrorBanner(message: error)
                 }
 
-                PrimaryButton(isSubmitting ? "Signing in…" : "Login",
+                PrimaryButton(isSubmitting ? "Logging in…" : "Login",
                               icon: "rectangle.portrait.and.arrow.right",
                               isEnabled: canSubmit) {
                     submit()
                 }
 
                 HStack(spacing: MASpacing.xs) {
-                    Text("New to MindArena?")
+                    Text("New here?")
                         .font(MAFont.body)
                         .foregroundStyle(Color.ma.textMuted)
                     TextLink("Sign up") {

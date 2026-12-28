@@ -21,11 +21,11 @@ struct HostPlayView: View {
 
     var body: some View {
         TimedQuestionView(room: model.room, link: link, onLeave: {}) {
-            ProgressView("Loading results…").frame(maxWidth: .infinity)
+            LoadingView().frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .top) {
             if model.isOffline {
-                InfoNote(text: "You're offline. The game is paused for everyone. Reconnect in \(model.offlineSecondsLeft) seconds or it ends.",
+                InfoNote(text: "You're offline. Come back in \(model.offlineSecondsLeft) seconds or the game ends.",
                          icon: "wifi.slash", tint: Color.ma.textWarning)
                     .padding(.horizontal, MASpacing.page)
             }
@@ -36,7 +36,7 @@ struct HostPlayView: View {
                     Button(model.isPaused ? "Resume" : "Pause", systemImage: model.isPaused ? "play.fill" : "pause.fill") {
                         model.togglePause()
                     }
-                    Button("End game for everyone", systemImage: "stop.fill", role: .destructive) { isEnding = true }
+                    Button("End game", systemImage: "stop.fill", role: .destructive) { isEnding = true }
                 } label: {
                     Label("Host controls", systemImage: "slider.horizontal.3")
                 }

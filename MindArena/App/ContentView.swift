@@ -71,7 +71,7 @@ struct RoleHomeView: View {
                 .font(MAFont.rowTitle)
                 .foregroundStyle(Color.ma.textPrimary)
             Spacer()
-            Button("Open dashboard") { session.openGrantedRole() }
+            Button("Open") { session.openGrantedRole() }
                 .font(MAFont.rowTitle)
                 .foregroundStyle(Color.ma.textLink)
                 .frame(minHeight: MASize.hitTarget)
@@ -85,23 +85,18 @@ struct RoleHomeView: View {
 
 struct PlayerTabs: View {
     var body: some View {
-        TabView {
-            Tab("Play", systemImage: "square.grid.2x2") {
-                PlayerHomeView()
-            }
-            Tab("Tournaments", systemImage: "trophy") {
+        MATabView([
+            MATab("Play", icon: "gamecontroller") { PlayerHomeView() },
+            MATab("Tournaments", icon: "trophy") {
                 NavigationStack { TournamentListingView().tournamentDestinations() }
-            }
-            Tab("Progress", systemImage: "chart.bar") {
+            },
+            MATab("Progress", icon: "chart.bar") {
                 NavigationStack { ProgressHomeView().progressDestinations().botDestinations() }
-            }
-            Tab("Profile", systemImage: "person.crop.circle") {
+            },
+            MATab("Profile", icon: "person") {
                 NavigationStack { ProfileView(role: .player) }
             }
-        }
-        // Turns into a sidebar on iPad.
-        .tabViewStyle(.sidebarAdaptable)
-        .tint(Color.ma.textAccent)
+        ])
     }
 }
 
@@ -138,9 +133,9 @@ struct GuestLobbyView: View {
             Spacer()
             EmptyStateView(icon: "door.left.hand.open",
                            title: "You're not in a room",
-                           message: "Leave and enter a game code to join again, or create an account.")
+                           message: "Join again with a code, or create an account.")
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Create an account", icon: "person.badge.plus") {
+                PrimaryButton("Create account", icon: "person.badge.plus") {
                     showCreateAccount = true
                 }
                 SecondaryButton("Leave game", icon: "rectangle.portrait.and.arrow.forward") {

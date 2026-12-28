@@ -29,7 +29,7 @@ struct TournamentPlayView: View {
                                     correctIndex: model.question?.correctIndex, scroll: proxy))
         }
         .navigationBarBackButtonHidden()
-        .toolbar(.hidden, for: .tabBar)
+        .hidesTabBar()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Give up") { isLeaving = true }
@@ -116,7 +116,7 @@ struct TournamentStatusCard: View {
             .accessibilityElement(children: .combine)
 
             if !model.rewards.blockedRounds.isEmpty {
-                InfoNote(text: "No XP for you and your opponent. You two had several matches in the last 24 hours where one of you gave the win away.",
+                InfoNote(text: "No XP. You two gave away too many wins today.",
                          icon: "hand.raised", tint: Color.ma.textWarning)
             }
         }
@@ -138,20 +138,20 @@ struct TournamentStatusCard: View {
         switch state.phase {
         case .upcoming:
             return ("calendar", "Starts in \(Countdown.text(to: state.roundStart, from: model.now))",
-                    isInTournament ? "Stay on this page and your first match opens by itself. If you aren't here in the first minute, you lose the match."
-                                   : "It starts by itself at \(model.tournament.scheduleText).")
+                    isInTournament ? "Stay here. Miss the first minute and you lose."
+                                   : model.tournament.scheduleText)
         case .notEnoughPlayers:
-            return ("person.slash", "Not enough players", "Fewer than 2 players registered, so it didn't start.")
+            return ("person.slash", "Not enough players", "It needed 2 players.")
         case .rest(let next):
             let start = Countdown.text(to: state.roundStart, from: model.now)
-            if state.isOut(model.uid) { return ("flag.checkered", "You're out", "\(name(next)) starts in \(start). You can keep watching.") }
+            if state.isOut(model.uid) { return ("flag.checkered", "You're out", "\(name(next)) starts in \(start).") }
             return ("hourglass", "\(name(next)) starts in \(start)",
-                    isInTournament ? "You're through! Stay here, your next match opens by itself." : "The next round starts by itself.")
+                    isInTournament ? "You're through! Stay here." : "Next round soon.")
         case .playing(let round):
             return playing(round)
         case .finished:
             guard let champion = BracketBuilder.champion(state.matches) else {
-                return ("person.slash", "No champion", "Nobody was there for the final.")
+                return ("person.slash", "No champion", "Nobody came to the final.")
             }
             let isMe = state.matches.first { $0.round == state.totalRounds }?.winnerId == model.uid && model.uid != nil
             return ("crown.fill", isMe ? "You're the champion!" : "Champion: \(champion)",
@@ -161,13 +161,13 @@ struct TournamentStatusCard: View {
 
     private func playing(_ round: Int) -> Content {
         let open = state.matches.filter { $0.round == round && $0.isReady && !$0.isDecided }.count
-        let left = "\(open) \(open == 1 ? "match" : "matches") still playing. The round ends in \(Countdown.text(to: state.roundEnd, from: model.now)) at the latest."
+        let left = "\(open) \(open == 1 ? "match" : "matches") still playing. Ends in \(Countdown.text(to: state.roundEnd, from: model.now)) or sooner."
         if let match = model.myMatch {
             let opponent = (match.playerAId == model.uid ? match.playerB : match.playerA) ?? "your opponent"
-            guard let play = model.play, play.round == round else { return ("play.circle", "Opening your match…", "You play against \(opponent).") }
-            guard play.finishedAt != nil else { return ("play.circle", "Loading the questions…", "You play against \(opponent).") }
-            return ("hourglass", "You're done: \(play.correct) of \(play.questionCount) right",
-                    "Waiting for \(opponent), who has answered \(model.opponentPlay?.results.count ?? 0) of \(play.questionCount). Watch the other matches below.")
+            guard let play = model.play, play.round == round else { return ("play.circle", "Opening your match…", "Against \(opponent)") }
+            guard play.finishedAt != nil else { return ("play.circle", "Loading…", "Against \(opponent)") }
+            return ("hourglass", "\(play.correct) of \(play.questionCount) right",
+                    "\(opponent) is at \(model.opponentPlay?.results.count ?? 0) of \(play.questionCount).")
         }
         if state.isOut(model.uid) { return ("flag.checkered", "You're out", "Good game. " + left) }
         if isInTournament { return ("checkmark.circle", "You're through!", left) }

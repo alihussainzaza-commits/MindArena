@@ -41,9 +41,7 @@ struct CreatorDashboardView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Quizzes") {
-            ScreenHeader(contextLabel: "Quiz Creator · \(name)",
-                         title: "Your quiz workspace",
-                         subtitle: "Create original questions, use AI for ideas, and submit quality quizzes for review.")
+            ScreenHeader(title: "Your quizzes")
 
             HStack(spacing: MASpacing.md) {
                 MetricTile(value: "\(model.stats.published)", label: "Published", icon: "checkmark.seal")
@@ -53,10 +51,10 @@ struct CreatorDashboardView: View {
 
             VStack(spacing: MASpacing.sm) {
                 // Nothing is saved until the creator saves or adds a question.
-                PrimaryButton("Create quiz", icon: "plus") {
+                PrimaryButton("New quiz", icon: "plus") {
                     router.push(.newQuiz(UUID().uuidString))
                 }
-                SecondaryButton("Generate with AI", icon: "sparkles") {
+                SecondaryButton("Use AI", icon: "sparkles") {
                     router.push(.aiStudio(UUID().uuidString))
                 }
             }
@@ -83,11 +81,11 @@ struct CreatorDashboardView: View {
                         Label("Review update", systemImage: "arrow.uturn.backward.circle")
                             .font(MAFont.section)
                             .foregroundStyle(Color.ma.textWarning)
-                        Text(returned.feedback.isEmpty ? "\(returned.title) was returned. Make the changes and submit it again."
-                                                       : "\(returned.title) was returned: \(returned.feedback)")
+                        Text(returned.feedback.isEmpty ? "\(returned.title) needs a change."
+                                                       : "\(returned.title) needs a change: \(returned.feedback)")
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textPrimary)
-                        TextLink("Open feedback") { router.push(.feedback(returned.id)) }
+                        TextLink("Open") { router.push(.feedback(returned.id)) }
                     }
                 }
             }
