@@ -128,22 +128,23 @@ struct CreateTournamentView: View {
                     .font(MAFont.caption)
             }
             .listRowBackground(Color.ma.bgHighlight)
-
-            Section {
-                PrimaryButton(buttonTitle, icon: "paperplane",
-                              isEnabled: model.settings.isValid && !model.isPublishing) {
-                    Task {
-                        if let tournament = await model.publish(hostName: hostName) {
-                            router.replaceTop(with: .event(tournament))
-                        }
-                    }
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
         }
         .foregroundStyle(Color.ma.textPrimary)
         .scrollContentBackground(.hidden)
+        // Always in reach, without scrolling to the end of the form.
+        .safeAreaInset(edge: .bottom) {
+            PrimaryButton(buttonTitle, icon: "paperplane",
+                          isEnabled: model.settings.isValid && !model.isPublishing) {
+                Task {
+                    if let tournament = await model.publish(hostName: hostName) {
+                        router.replaceTop(with: .event(tournament))
+                    }
+                }
+            }
+            .padding(.horizontal, MASpacing.page)
+            .padding(.vertical, MASpacing.sm)
+            .background(Color.ma.bgBase)
+        }
         .frame(maxWidth: MASpacing.readableWidth)
         .frame(maxWidth: .infinity)
         .maScreenBackground()

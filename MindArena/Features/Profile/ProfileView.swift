@@ -55,6 +55,7 @@ struct ProfileView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: ProfileRoute.self) { destination(for: $0) }
         .task {
+            await session.refreshWeeklyRank()
             if role == .quizCreator { myQuizzes = await FirestoreQuizService().quizzes() }
         }
     }

@@ -98,7 +98,6 @@ extension EnvironmentValues {
 struct AppearanceCard: View {
     @AppStorage(AppPreferences.appearance) private var appearance = AppAppearance.system.rawValue
     @AppStorage(AppPreferences.background) private var background = 0
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         CardView {
@@ -122,29 +121,29 @@ struct AppearanceCard: View {
     }
 
     private func swatch(_ option: AppBackground) -> some View {
-        let shades = scheme == .dark ? option.dark : option.light
         let isSelected = background == option.rawValue
         return Button {
             background = option.rawValue
         } label: {
             VStack(spacing: MASpacing.xs) {
-                RoundedRectangle(cornerRadius: MARadius.sm, style: .continuous)
-                    .fill(Color(light: shades.base, dark: shades.base))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(Color(light: shades.surface, dark: shades.surface))
-                            .padding(MASpacing.sm)
+                // The light side and the dark side of the background.
+                HStack(spacing: 0) {
+                    Color(light: option.light.base, dark: option.light.base)
+                    Color(light: option.dark.highlight, dark: option.dark.highlight)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: MARadius.sm, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: MARadius.sm, style: .continuous)
+                        .stroke(isSelected ? Color.ma.primary : Color.ma.borderInk, lineWidth: isSelected ? 3 : 1)
+                }
+                .overlay {
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(Color.ma.textOnPrimary, Color.ma.primary)
                     }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: MARadius.sm, style: .continuous)
-                            .stroke(isSelected ? Color.ma.primary : Color.ma.borderInk, lineWidth: isSelected ? 3 : 1)
-                    }
-                    .overlay {
-                        if isSelected {
-                            Image(systemName: "checkmark").font(.headline).foregroundStyle(Color.ma.textPrimary)
-                        }
-                    }
-                    .frame(height: 48)
+                }
+                .frame(height: 48)
                 Text(option.title)
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textPrimary)

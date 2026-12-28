@@ -97,23 +97,24 @@ struct HostRoomSettingsView: View {
                 }
             }
             .listRowBackground(Color.ma.bgSurface)
-
-            Section {
-                PrimaryButton(model.isCreating ? "Creating…" : "Create room & open lobby",
-                              icon: "plus.circle",
-                              isEnabled: model.settings.isValid && !model.isCreating) {
-                    Task {
-                        if let room = await model.create(hostName: hostName) {
-                            router.replaceTop(with: .lobby(room))
-                        }
-                    }
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
         }
         .foregroundStyle(Color.ma.textPrimary)
         .scrollContentBackground(.hidden)
+        // Always in reach, without scrolling to the end of the form.
+        .safeAreaInset(edge: .bottom) {
+            PrimaryButton(model.isCreating ? "Creating…" : "Create room & open lobby",
+                          icon: "plus.circle",
+                          isEnabled: model.settings.isValid && !model.isCreating) {
+                Task {
+                    if let room = await model.create(hostName: hostName) {
+                        router.replaceTop(with: .lobby(room))
+                    }
+                }
+            }
+            .padding(.horizontal, MASpacing.page)
+            .padding(.vertical, MASpacing.sm)
+            .background(Color.ma.bgBase)
+        }
         .frame(maxWidth: MASpacing.readableWidth)
         .frame(maxWidth: .infinity)
         .onAppear {
