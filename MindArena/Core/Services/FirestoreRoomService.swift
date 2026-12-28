@@ -35,7 +35,9 @@ struct FirestoreRoomService: RoomServiceProtocol {
                 .getDocuments()
             var found: [GameRoom] = []
             for document in snapshot.documents {
-                guard var room = Self.decodeRoom(document.data(), id: document.documentID) else { continue }
+                // Rooms a host opened long ago and forgot aren't shown.
+                guard var room = Self.decodeRoom(document.data(), id: document.documentID),
+                      !Self.isAbandoned(document.data()) else { continue }
                 try await loadPlayers(into: &room)
                 found.append(room)
             }
@@ -56,9 +58,16 @@ struct FirestoreRoomService: RoomServiceProtocol {
               var room = Self.decodeRoom(document.data(), id: document.documentID) else {
             throw RoomJoinError.notFound
         }
+        if Self.isAbandoned(document.data()) { throw RoomJoinError.closed }
         try await loadPlayers(into: &room)
         try check(room)
         return room
+    }
+
+    // A lobby older than 6 hours, or a game that started that long ago.
+    private static func isAbandoned(_ data: [String: Any]) -> Bool {
+        guard let created = (data["createdAt"] as? Timestamp)?.dateValue() else { return false }
+        return Date.now.timeIntervalSince(created) > 6 * 3600
     }
 
     // Loads a room without the join checks, for the host going back to their own room.
@@ -89,7 +98,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
             try await playerRef.setData([
                 "nickname": player.nickname,
                 "level": player.level,
-                "isReady": false,
+                "isReady": player.isReady,
                 "score": 0,
                 "correctCount": 0,
                 "status": PlayerConnection.connected.rawValue,
@@ -102,9 +111,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
                 try await playerRef.delete()
                 throw RoomJoinError.full
             }
-            var joined = player
-            joined.isReady = false
-            latest.players.append(joined)
+            latest.players.append(player)
         }
         return latest
     }
@@ -142,8 +149,19 @@ struct FirestoreRoomService: RoomServiceProtocol {
                             allowSpectators: settings.allowSpectators,
                             hostId: uid, startMode: settings.startMode)
         room.quizId = quiz.id
+        room.hostPlays = settings.hostPlays
+        // Picked now and saved with the room, so every player gets the same ones.
+        var mix: [LiveQuestion] = []
+        if quiz.isRandomMix {
+            mix = await QuestionPoolService.draw(quiz.questionCount, in: quiz.category)
+            room.questionCount = mix.count
+        }
         var data = Self.encode(room)
         data["quizId"] = quiz.id
+        if quiz.isRandomMix {
+            data["questions"] = QuestionPoolService.encode(mix)
+            QuestionPoolService.markSeen(mix)
+        }
         data["createdAt"] = FieldValue.serverTimestamp()
         try await ref.setData(data)
         return room
@@ -185,32 +203,26 @@ struct FirestoreRoomService: RoomServiceProtocol {
 
     // MARK: Live match
 
-    // The quiz's questions in order. Rooms made from sample quizzes use sample questions.
-    // Empty means they couldn't be loaded. Sample questions would be different from
-    // what the other players see, so the screens wait and try again instead.
+    // The room's questions in order. Empty means they couldn't be loaded. Sample questions
+    // would be different from what the other players see, so the screens wait and try again.
     func questions(for room: GameRoom) async -> [LiveQuestion] {
         guard isFirebaseReady, !room.quizId.isEmpty else { return await sample.questions(for: room) }
-        let snapshot = try? await db.collection("quizzes").document(room.quizId)
-            .collection("questions").order(by: "order").getDocuments()
-        let loaded: [LiveQuestion] = (snapshot?.documents ?? []).compactMap { document in
-            let data = document.data()
-            guard data["reviewStatus"] as? String != "rejected",
-                  let text = data["text"] as? String,
-                  let options = data["options"] as? [String], options.count == 4 else { return nil }
-            var media: QuestionMedia?
-            if let saved = data["media"] as? [String: Any],
-               let kind = (saved["type"] as? String).flatMap(MediaKind.init),
-               let url = saved["url"] as? String, !url.isEmpty {
-                media = QuestionMedia(kind: kind, altText: saved["altText"] as? String ?? "", url: url)
-            }
-            return LiveQuestion(id: document.documentID, text: text, options: options,
-                                correctIndex: data["correctIndex"] as? Int ?? 0,
-                                explanation: data["explanation"] as? String ?? "",
-                                category: room.category,
-                                difficulty: (data["difficulty"] as? String).flatMap(Difficulty.init) ?? .medium,
-                                media: media)
+        if QuizSummary.isRandomMix(room.quizId) {
+            let data = try? await rooms.document(room.id).getDocument().data()
+            return QuestionPoolService.decode(data?["questions"], category: room.category)
         }
+        let loaded = await quizQuestions(room.quizId, category: room.category)
         return room.shuffleAnswers ? loaded.map { Self.shuffled($0, seed: room.id) } : loaded
+    }
+
+    // A quiz's own questions, without the ones an admin rejected.
+    func quizQuestions(_ quizId: String, category: CategoryToken) async -> [LiveQuestion] {
+        let snapshot = try? await db.collection("quizzes").document(quizId)
+            .collection("questions").order(by: "order").getDocuments()
+        return (snapshot?.documents ?? []).compactMap { document in
+            guard document.data()["reviewStatus"] as? String != "rejected" else { return nil }
+            return QuestionPoolService.decode(document.data(), id: document.documentID, category: category)
+        }
     }
 
     // Moves everyone to a question and restarts the timer.
@@ -312,6 +324,11 @@ struct FirestoreRoomService: RoomServiceProtocol {
             for document in snapshot.documents {
                 guard var room = Self.decodeRoom(document.data(), id: document.documentID),
                       room.status != .ended else { continue }
+                // Closes the host's old rooms, so they don't pile up.
+                if Self.isAbandoned(document.data()) {
+                    await close(room)
+                    continue
+                }
                 try await loadPlayers(into: &room)
                 hosted.append(room)
                 let created = (document.data()["createdAt"] as? Timestamp)?.dateValue() ?? .now
@@ -511,7 +528,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
             quizId: data["quizId"] as? String ?? "",
             questionStartedAt: (data["questionStartedAt"] as? Timestamp)?.dateValue(),
             pausedAt: (data["pausedAt"] as? Timestamp)?.dateValue(),
-            tournamentId: data["tournamentId"] as? String ?? ""
+            tournamentId: data["tournamentId"] as? String ?? "",
+            hostPlays: data["hostPlays"] as? Bool ?? false
         )
     }
 
@@ -531,7 +549,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
             "startMode": room.startMode.rawValue,
             "shuffleAnswers": room.shuffleAnswers,
             "allowSpectators": room.allowSpectators,
-            "currentQuestionIndex": room.currentQuestion - 1
+            "currentQuestionIndex": room.currentQuestion - 1,
+            "hostPlays": room.hostPlays
         ]
     }
 }

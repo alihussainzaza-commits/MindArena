@@ -124,8 +124,11 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         tournament.quizId = quiz.id
         var data = Self.encode(tournament)
         data["quizId"] = quiz.id
+        data["questions"] = await mix(for: tournament)
         data["createdAt"] = FieldValue.serverTimestamp()
         try await ref.setData(data)
+        // The host takes a place like everyone else.
+        if settings.hostPlays { return try await register(for: tournament) }
         return tournament
     }
 
@@ -145,9 +148,18 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         if let quiz = settings.quiz {
             updated.quizId = quiz.id
             data["quizId"] = quiz.id
+            data["questions"] = await mix(for: updated)
         }
         try await events.document(tournament.id).setData(data, merge: true)
         return updated
+    }
+
+    // A random mix needs different questions for every round. Empty for a normal quiz.
+    private func mix(for tournament: Tournament) async -> [[String: Any]] {
+        guard QuizSummary.isRandomMix(tournament.quizId) else { return [] }
+        let questions = await QuestionPoolService.draw(tournament.questionsPerRound * tournament.rounds, in: tournament.category)
+        QuestionPoolService.markSeen(questions)
+        return QuestionPoolService.encode(questions)
     }
 
     func cancel(_ tournament: Tournament, reason: CancelReason) async {
@@ -187,9 +199,16 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         }
     }
 
-    // Everyone in a round gets the same questions. Each round starts at a
-    // different one, so the order isn't the same every time.
+    // Everyone in a round gets the same questions. A random mix has new ones for each
+    // round. A quiz starts at a different question, so the order isn't the same.
     func questions(for tournament: Tournament, round: Int) async -> [LiveQuestion] {
+        if QuizSummary.isRandomMix(tournament.quizId) {
+            let data = try? await events.document(tournament.id).getDocument().data()
+            let mix = QuestionPoolService.decode(data?["questions"], category: tournament.category)
+            guard !mix.isEmpty else { return [] }
+            // Starts over if a big tournament needs more than the pool has.
+            return (0..<tournament.questionsPerRound).map { mix[((round - 1) * tournament.questionsPerRound + $0) % mix.count] }
+        }
         var room = GameRoom(id: "\(tournament.id)-r\(round)", code: "", name: tournament.name,
                             hostName: tournament.hostName, quizTitle: tournament.quizTitle,
                             category: tournament.category, questionCount: tournament.questionsPerRound,
@@ -291,11 +310,6 @@ struct FirestoreTournamentService: TournamentServiceProtocol {
         let shared = snapshot.documents.compactMap { Self.decodePlay($0.data()) }
             .filter { $0.joinedAt <= play.joinedAt.addingTimeInterval(TournamentSchedule.joinWindow) }
         return FairPlay.isBoosting(shared, now: decidedAt ?? play.joinedAt)
-    }
-
-    // Creators offer quizzes with the quiz creator work, so these are still samples.
-    func submissions(for tournament: Tournament) async -> [QuizSubmission] {
-        await sample.submissions(for: tournament)
     }
 
     // MARK: Helpers

@@ -254,6 +254,7 @@ final class TournamentLiveModel {
         Task {
             questions = await service.questions(for: tournament, round: round)
             questionsRound = round
+            QuestionPoolService.markSeen(questions)
             // Doesn't ask again straight away when it failed.
             if questions.isEmpty { try? await Task.sleep(for: .seconds(2)) }
             isLoadingQuestions = false

@@ -63,6 +63,7 @@ struct MatchFlowView: View {
     @Environment(SessionStore.self) private var session: SessionStore?
     @State private var model: MatchResultsViewModel
     @State private var link: RoomMatchLink
+    @State private var path: [MatchRoute] = []
 
     init(room: GameRoom, playerID: String = "") {
         self.room = room
@@ -71,7 +72,7 @@ struct MatchFlowView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             LiveMatchView(room: room, link: link)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -98,7 +99,12 @@ struct MatchFlowView: View {
         // Saves the match when it ends, even if the player never opens the results.
         .onChange(of: link.isEnded) { _, isEnded in
             guard isEnded, link.isLive, !link.room.removedIDs.contains(link.playerID) else { return }
-            Task { session?.addXP(await model.load()) }
+            Task {
+                session?.addXP(await model.load())
+                // A moment to see the last answer, then the results open.
+                try? await Task.sleep(for: .seconds(1.5))
+                if path.isEmpty { path = [.results] }
+            }
         }
     }
 }
@@ -230,7 +236,9 @@ struct StandingRow: View {
 struct AnswerReviewView: View {
     let model: MatchResultsViewModel
     @Environment(\.dismiss) private var dismiss
-    @State private var showReportNote = false
+    @Environment(SessionStore.self) private var session: SessionStore?
+    @State private var reporting: AnswerReviewItem?
+    @State private var message: String?
 
     var body: some View {
         RoomScreen(navigationTitle: "Answer review") {
@@ -240,23 +248,41 @@ struct AnswerReviewView: View {
 
             VStack(spacing: MASpacing.md) {
                 ForEach(model.review) { item in
-                    ReviewCard(item: item)
+                    ReviewCard(item: item) { reporting = item }
                 }
             }
 
             InfoNote(text: "Review is for learning. It does not change your saved result.")
 
-            VStack(spacing: MASpacing.sm) {
-                SecondaryButton("Report an issue", icon: "flag") { showReportNote = true }
-                TextLink("Back to results") { dismiss() }
-                    .frame(maxWidth: .infinity, minHeight: MASize.hitTarget)
+            TextLink("Back to results") { dismiss() }
+                .frame(maxWidth: .infinity, minHeight: MASize.hitTarget)
+        }
+        .confirmationDialog("What's wrong with this question?", isPresented: Binding(
+            get: { reporting != nil },
+            set: { if !$0 { reporting = nil } }
+        ), titleVisibility: .visible, presenting: reporting) { item in
+            ForEach(QuestionReport.Reason.allCases) { reason in
+                Button(reason.rawValue) { Task { await send(reason, about: item) } }
             }
         }
-        // Reporting isn't built yet, so for now we just show a message.
-        .alert("Report a question", isPresented: $showReportNote) {
+        .alert(message ?? "", isPresented: Binding(
+            get: { message != nil },
+            set: { if !$0 { message = nil } }
+        )) {
             Button("OK", role: .cancel) {}
-        } message: {
-            Text("Reporting questions is coming soon.")
+        }
+    }
+
+    private func send(_ reason: QuestionReport.Reason, about item: AnswerReviewItem) async {
+        let report = QuestionReport(id: UUID().uuidString, question: item.question,
+                                    answer: item.options[item.correctIndex], quizTitle: model.room.quizTitle,
+                                    reason: reason.rawValue,
+                                    reporterName: session?.currentUser?.displayName ?? "Player", date: .now)
+        do {
+            try await FirestoreReviewService().report(report)
+            message = "Thanks! An admin will check this question."
+        } catch {
+            message = "The report couldn't be sent. Check your connection and try again."
         }
     }
 }
@@ -264,6 +290,7 @@ struct AnswerReviewView: View {
 // One reviewed question: your answer and the correct one, each with an icon and text.
 private struct ReviewCard: View {
     let item: AnswerReviewItem
+    let onReport: () -> Void
 
     var body: some View {
         CardView(fill: Color.ma.bgSurface) {
@@ -292,9 +319,13 @@ private struct ReviewCard: View {
                 Text(item.explanation)
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
+                Button("Report a problem", systemImage: "flag", action: onReport)
+                    .font(MAFont.caption.weight(.semibold))
+                    .foregroundStyle(Color.ma.textLink)
+                    .frame(minHeight: MASize.hitTarget)
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     private var statusText: String {

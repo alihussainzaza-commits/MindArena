@@ -54,11 +54,6 @@ extension SeedData {
         TournamentRegistration(id: "noah", name: "Noah Ali")
     ]
 
-    static let sampleSubmissions: [QuizSubmission] = [
-        QuizSubmission(id: "sub-1", quizTitle: "Mind Sprint", creatorName: "Nina Park", questionCount: 10),
-        QuizSubmission(id: "sub-2", quizTitle: "Pattern Builder", creatorName: "Nina Park", questionCount: 8)
-    ]
-
     // A tournament in the middle of round 1, for previews: Alex is done and waits for the others.
     static func liveSnapshot(now: Date) -> TournamentSnapshot {
         var event = tournaments[0]

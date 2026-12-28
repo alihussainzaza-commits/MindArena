@@ -93,9 +93,11 @@ final class TimedQuestionViewModel {
         if let link, isHostDriven {
             link.start()
             // Tell the room we're here, and notice straight away if we drop.
-            let presence = PresenceService(roomId: room.id, uid: link.playerID)
-            presence.start()
-            self.presence = presence
+            if !link.isHost {
+                let presence = PresenceService(roomId: room.id, uid: link.playerID)
+                presence.start()
+                self.presence = presence
+            }
             questions = await link.questions()
             while questions.isEmpty && !isFinished && !hasLeft && !Task.isCancelled {
                 questionsFailed = true
@@ -103,6 +105,7 @@ final class TimedQuestionViewModel {
                 questions = await link.questions()
             }
             questionsFailed = false
+            QuestionPoolService.markSeen(questions)
             await restoreAnswers()
         } else {
             questions = await service.questions(for: room)
@@ -264,7 +267,7 @@ final class TimedQuestionViewModel {
     private func checkBackgroundTime() {
         let previous = lastTick
         lastTick = .now
-        guard let previous, Date.now.timeIntervalSince(previous) > 5,
+        guard let previous, link?.isHost != true, Date.now.timeIntervalSince(previous) > 5,
               connection == .online || connection == .rejoined else { return }
         dropped(at: previous)
         // Asks Firebase for a fresh answer, the old connection may be gone.
@@ -320,7 +323,7 @@ final class TimedQuestionViewModel {
     func leave() {
         guard !hasLeft else { return }
         hasLeft = true
-        if isHostDriven && !isFinished && connection != .expired {
+        if isHostDriven && !isFinished && connection != .expired && link?.isHost != true {
             link?.markLeft()
         }
         presence?.stop()

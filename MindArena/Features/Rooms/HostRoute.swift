@@ -10,13 +10,13 @@ import SwiftUI
 // Screens the host can move through, for rooms and for tournaments.
 enum HostRoute: Hashable {
     case createRoom
+    case createTournament
     case lobby(GameRoom)
     case live(GameRoom)
     case results(GameRoom)
     case event(Tournament)
     case registrations(Tournament)
     case bracket(Tournament)
-    case submissions(Tournament)
     case editEvent(Tournament)
     case eventCancelled(Tournament, CancelReason)
     case rounds(Tournament)
@@ -50,7 +50,9 @@ extension View {
         navigationDestination(for: HostRoute.self) { route in
             switch route {
             case .createRoom:
-                CreateChallengeView()
+                CreateChallengeView(kind: .room)
+            case .createTournament:
+                CreateChallengeView(kind: .tournament)
             case .lobby(let room):
                 HostLobbyView(room: room)
             case .live(let room):
@@ -63,8 +65,6 @@ extension View {
                 HostRegistrationsView(tournament: tournament)
             case .bracket(let tournament):
                 BracketView(tournament: tournament, isHost: true)
-            case .submissions(let tournament):
-                HostQuizSubmissionsView(tournament: tournament)
             case .editEvent(let tournament):
                 CreateTournamentView(editing: tournament)
             case .eventCancelled(let tournament, let reason):
@@ -76,7 +76,7 @@ extension View {
     }
 }
 
-// The Challenge Host's tab bar: Rooms · Events · Insights · Profile.
+// The Challenge Host's tab bar: Rooms · Events · Play · Profile.
 struct HostTabs: View {
     @State private var roomsRouter = HostRouter()
     @State private var eventsRouter = HostRouter()
@@ -95,8 +95,9 @@ struct HostTabs: View {
                 }
                 .environment(eventsRouter)
             }
-            Tab("Insights", systemImage: "chart.bar") {
-                NavigationStack { SectionPlaceholder(role: .challengeHost, title: "Insights") }
+            // Hosts can also join other people's games.
+            Tab("Play", systemImage: "gamecontroller") {
+                NavigationStack { PlayerHomeView() }
             }
             Tab("Profile", systemImage: "person.crop.circle") {
                 NavigationStack { ProfileView(role: .challengeHost) }
@@ -111,7 +112,7 @@ struct HostTabs: View {
 struct CreateChallengeView: View {
     enum Kind: Hashable { case room, tournament }
 
-    @State private var kind: Kind = .room
+    @State var kind: Kind
 
     var body: some View {
         VStack(spacing: 0) {
@@ -137,7 +138,7 @@ struct CreateChallengeView: View {
 }
 
 #Preview("Create challenge · dark") {
-    NavigationStack { CreateChallengeView() }
+    NavigationStack { CreateChallengeView(kind: .tournament) }
         .environment(HostRouter())
         .environment(SessionStore())
         .preferredColorScheme(.dark)

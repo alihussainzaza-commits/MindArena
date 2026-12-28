@@ -14,6 +14,7 @@ import UIKit
 final class HostLobbyViewModel {
     private(set) var room: GameRoom
     var playerToRemove: RoomPlayer?
+    var errorMessage: String?
 
     private let service: RoomServiceProtocol
     private var listener: RoomListener?
@@ -43,7 +44,8 @@ final class HostLobbyViewModel {
 
     // Real players come from Firestore. With sample data, players join and
     // get ready one by one, like they would in a real lobby.
-    func watchPlayers() async {
+    func watchPlayers(level: Int = 1) async {
+        await takeSeat(level: level)
         guard service.syncsLive else {
             await simulateArrivals()
             return
@@ -60,10 +62,21 @@ final class HostLobbyViewModel {
         }
     }
 
+    // A host who plays is a player too, and always ready.
+    private func takeSeat(level: Int) async {
+        guard room.hostPlays, !room.players.contains(where: { $0.id == room.hostId }) else { return }
+        let me = RoomPlayer(id: room.hostId, nickname: room.hostName, level: level, isReady: true)
+        do {
+            room = try await service.join(room, as: me)
+        } catch {
+            errorMessage = "You couldn't get a seat in your own game. Go back and open the lobby again."
+        }
+    }
+
     // Away for more than 45 s. It waits a little longer before freeing the seat, because
     // someone who just joined again can still show their old status for a moment.
     private func freeAbandonedSeats() async {
-        for player in room.players {
+        for player in room.players where player.id != room.hostId {
             guard presence.connection(of: player.id) == .left else {
                 goneSince[player.id] = nil
                 continue
@@ -120,6 +133,7 @@ final class HostLobbyViewModel {
 
 struct HostLobbyView: View {
     @Environment(HostRouter.self) private var router
+    @Environment(SessionStore.self) private var session: SessionStore?
     @State private var model: HostLobbyViewModel
     @State private var showShare = false
 
@@ -136,7 +150,8 @@ struct HostLobbyView: View {
                 roomCard
                 playerList
             } trailing: {
-                InfoNote(text: "Minimum 2 players. If the host disconnects, the game pauses for 45 seconds; if they do not return, it ends with earned scores saved.",
+                InfoNote(text: model.room.hostPlays ? "You play too, so you need at least 1 more player. If you disconnect, the game pauses for 45 seconds."
+                              : "Minimum 2 players. If the host disconnects, the game pauses for 45 seconds; if they do not return, it ends with earned scores saved.",
                          icon: "exclamationmark.shield")
 
                 VStack(spacing: MASpacing.sm) {
@@ -156,7 +171,15 @@ struct HostLobbyView: View {
                 }
             }
         }
-        .task { await model.watchPlayers() }
+        .task { await model.watchPlayers(level: session?.currentUser?.level ?? 1) }
+        .alert("Lobby", isPresented: Binding(
+            get: { model.errorMessage != nil },
+            set: { if !$0 { model.errorMessage = nil } }
+        )) {
+            Button("OK") {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
         // "Auto-start when all ready" rooms start as soon as they can.
         .onChange(of: model.canStart) { _, canStart in
             if canStart && model.room.startMode == .autoWhenReady { startGame() }
@@ -214,15 +237,17 @@ struct HostLobbyView: View {
                 VStack(spacing: MASpacing.sm) {
                     ForEach(model.room.players) { player in
                         HStack(spacing: MASpacing.sm) {
-                            LobbyPlayerRow(player: player)
-                            Button {
-                                model.playerToRemove = player
-                            } label: {
-                                Image(systemName: "person.badge.minus")
-                                    .foregroundStyle(Color.ma.textError)
-                                    .frame(width: MASize.hitTarget, height: MASize.hitTarget)
+                            LobbyPlayerRow(player: player, isCurrentUser: player.id == model.room.hostId)
+                            if player.id != model.room.hostId {
+                                Button {
+                                    model.playerToRemove = player
+                                } label: {
+                                    Image(systemName: "person.badge.minus")
+                                        .foregroundStyle(Color.ma.textError)
+                                        .frame(width: MASize.hitTarget, height: MASize.hitTarget)
+                                }
+                                .accessibilityLabel("Remove \(player.nickname)")
                             }
-                            .accessibilityLabel("Remove \(player.nickname)")
                         }
                     }
                 }

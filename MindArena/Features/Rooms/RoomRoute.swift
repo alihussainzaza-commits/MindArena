@@ -11,7 +11,6 @@ import SwiftUI
 // The match itself (countdown → question → results) is shown full screen from the lobby.
 enum RoomRoute: Hashable {
     case browser
-    case joinCode
     case lobby(GameRoom)
 }
 
@@ -22,8 +21,6 @@ extension View {
             switch route {
             case .browser:
                 RoomBrowserView()
-            case .joinCode:
-                JoinRoomCodeView()
             case .lobby(let room):
                 RoomLobbyView(room: room)
             }

@@ -25,7 +25,6 @@ enum TournamentError: LocalizedError {
 protocol TournamentServiceProtocol: Sendable {
     func tournaments() async -> [Tournament]
     func registrations(for tournament: Tournament) async -> [TournamentRegistration]
-    func submissions(for tournament: Tournament) async -> [QuizSubmission]
     func register(for tournament: Tournament) async throws -> Tournament
     func withdraw(from tournament: Tournament) async throws -> Tournament
     // The same event with its newest status and places.
@@ -70,10 +69,6 @@ struct MockTournamentService: TournamentServiceProtocol {
 
     func registrations(for tournament: Tournament) async -> [TournamentRegistration] {
         SeedData.sampleRegistrations
-    }
-
-    func submissions(for tournament: Tournament) async -> [QuizSubmission] {
-        SeedData.sampleSubmissions
     }
 
     func register(for tournament: Tournament) async throws -> Tournament {
