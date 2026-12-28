@@ -19,6 +19,8 @@ final class QuizEditorViewModel {
     private(set) var isSaving = false
     private(set) var isLoaded = false
     var errorMessage: String?
+    // The copy in Firebase, to see if something was changed since.
+    private var saved: CreatorQuiz?
 
     private let quizID: String
     // A new quiz only exists here until the creator saves it.
@@ -36,6 +38,8 @@ final class QuizEditorViewModel {
         return quiz.questions[current]
     }
 
+    var hasChanges: Bool { !isLocked && !isBlank && quiz != saved }
+
     var isLocked: Bool { !(quiz?.status.canEdit ?? true) }
 
     // Nothing typed in yet.
@@ -46,8 +50,9 @@ final class QuizEditorViewModel {
 
     func load() async {
         guard quiz == nil else { return }
-        if let saved = await service.quizzes().first(where: { $0.id == quizID }) {
-            quiz = saved
+        if let found = await service.quizzes().first(where: { $0.id == quizID }) {
+            quiz = found
+            saved = found
         } else if isNew {
             quiz = CreatorQuiz.blank(id: quizID)
         }
@@ -57,9 +62,10 @@ final class QuizEditorViewModel {
     // Gets the saved copy again. The AI studio saves its questions straight to the
     // quiz, and saving the old copy here afterwards would delete them.
     func reload() async {
-        guard let saved = await service.quizzes().first(where: { $0.id == quizID }) else { return }
-        quiz = saved
-        current = min(current, max(saved.questions.count - 1, 0))
+        guard let found = await service.quizzes().first(where: { $0.id == quizID }) else { return }
+        quiz = found
+        saved = found
+        current = min(current, max(found.questions.count - 1, 0))
     }
 
     func updateQuestion(_ change: (inout QuizQuestion) -> Void) {
@@ -93,6 +99,7 @@ final class QuizEditorViewModel {
         do {
             try await service.save(quiz)
             self.quiz = quiz
+            saved = quiz
             isSaved = true
             return true
         } catch {
@@ -182,6 +189,10 @@ struct QuizEditorView: View {
             }
         }
         .task { await model.load() }
+        // Going back or to another tab closes the editor, so changes are kept as a draft.
+        .onDisappear {
+            if model.hasChanges { Task { await model.saveDraft() } }
+        }
         .task(id: isOnTop) {
             guard isOnTop, waitingForAI else { return }
             waitingForAI = false

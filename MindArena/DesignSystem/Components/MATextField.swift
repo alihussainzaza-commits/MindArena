@@ -18,6 +18,8 @@ struct MATextField: View {
     var textContentType: UITextContentType?
     // On the white header the field is darker and flat.
     var isInHeader = false
+    // For longer answers: the field is this many lines high and grows while typing.
+    var lines = 1
 
     @State private var revealed = false
     @FocusState private var focused: Bool
@@ -41,7 +43,11 @@ struct MATextField: View {
                 }
             }
             .padding(.horizontal, MASpacing.md)
-            .frame(height: MASize.input)
+            .padding(.vertical, lines > 1 ? MASpacing.md : 0)
+            .frame(minHeight: MASize.input, maxHeight: lines > 1 ? nil : MASize.input)
+            // Tapping the empty part of a big field also starts typing.
+            .contentShape(Rectangle())
+            .onTapGesture { focused = true }
             .cardSurface(isInHeader ? Color.ma.bgHighlight : Color.ma.bgSurface, edge: isInHeader ? .clear : Color.ma.edge)
         }
     }
@@ -52,6 +58,9 @@ struct MATextField: View {
         Group {
             if isSecure && !revealed {
                 SecureField(placeholder, text: $text)
+            } else if lines > 1 {
+                TextField(placeholder, text: $text, axis: .vertical)
+                    .lineLimit(lines...(lines * 3))
             } else {
                 TextField(placeholder, text: $text)
             }

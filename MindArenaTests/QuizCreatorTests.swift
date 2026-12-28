@@ -48,6 +48,27 @@ struct QuizCreatorTests {
         QuizQuestion(id: UUID().uuidString, text: text, options: ["1", "2", "3", "4"], explanation: "Because")
     }
 
+    @Test func editorKnowsWhenSomethingChanged() async {
+        let model = QuizEditorViewModel(quizID: "new", isNew: true, service: service)
+        await model.load()
+        // An empty new quiz isn't worth saving.
+        #expect(!model.hasChanges)
+        model.quiz?.title = "Number patterns"
+        #expect(model.hasChanges)
+        await model.saveDraft()
+        #expect(!model.hasChanges)
+        model.updateQuestion { $0.text = "What comes next?" }
+        #expect(model.hasChanges)
+    }
+
+    @Test func longDescriptionGivesAShortTitle() {
+        #expect(AIRequest(topic: "Number patterns").suggestedTitle == "Number patterns")
+        #expect(AIRequest(topic: " Planets. Mostly about their size ").suggestedTitle == "Planets")
+        let long = AIRequest(topic: "Questions about the history of computers from the first machines until today")
+        #expect(long.suggestedTitle == "Questions about the history of computers")
+        #expect(AIRequest(topic: String(repeating: "a", count: 90)).suggestedTitle.count == 40)
+    }
+
     @Test func newQuizIsNotSavedUntilTheCreatorSaves() async {
         let model = QuizEditorViewModel(quizID: "new", isNew: true, service: service)
         await model.load()

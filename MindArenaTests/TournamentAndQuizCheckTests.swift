@@ -153,7 +153,7 @@ struct QuizCheckTests {
         request.difficulty = .hard
         let prompt = AIQuestionService.prompt(for: request, category: .general, avoiding: ["Which planet is red?"])
         #expect(prompt.contains("Write 8 "))
-        #expect(prompt.contains("Topic: Planets"))
+        #expect(prompt.contains("asked for: Planets"))
         #expect(prompt.contains("Hard"))
         #expect(prompt.contains("Which planet is red?"))
     }

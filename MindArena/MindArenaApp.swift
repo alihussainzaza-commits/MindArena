@@ -33,6 +33,8 @@ struct MindArenaApp: App {
                 .environment(session)
                 .environment(atlas)
                 .modifier(AppPreferencesModifier(user: session.currentUser))
+                // With an Arabic keyboard, empty text fields jumped to the right side.
+                .multilineTextAlignment(strategy: .layoutBased)
         }
     }
 }

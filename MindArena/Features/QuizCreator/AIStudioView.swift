@@ -75,7 +75,7 @@ final class AIStudioViewModel {
         guard let question = current else { return }
         // Opened for a brand-new quiz, so it's created with the first question.
         var quiz = await service.quizzes().first { $0.id == quizID }
-            ?? CreatorQuiz.blank(id: quizID, title: String(request.topic.trimmed.prefix(40)),
+            ?? CreatorQuiz.blank(id: quizID, title: request.suggestedTitle,
                                  category: request.category ?? .reasoning)
         let added = QuizQuestion(id: UUID().uuidString, text: question.text, options: question.options,
                                  correctIndex: question.correctIndex, explanation: question.explanation,
@@ -127,8 +127,19 @@ struct AIStudioView: View {
                 failureCard
             }
 
-            MATextField(title: "Topic", text: $model.request.topic,
-                        placeholder: "e.g. Number patterns")
+            VStack(alignment: .trailing, spacing: MASpacing.xs) {
+                MATextField(title: "Describe the questions", text: $model.request.topic,
+                            placeholder: "e.g. Number patterns for beginners. Use small numbers and different rules.",
+                            lines: 5)
+                    .onChange(of: model.request.topic) { _, topic in
+                        if topic.count > AIRequest.maxLength { model.request.topic = String(topic.prefix(AIRequest.maxLength)) }
+                    }
+                Text("\(model.request.topic.count)/\(AIRequest.maxLength)")
+                    .font(MAFont.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(Color.ma.textMuted)
+                    .accessibilityLabel("\(model.request.topic.count) of \(AIRequest.maxLength) characters")
+            }
 
             HStack(spacing: MASpacing.md) {
                 VStack(alignment: .leading, spacing: MASpacing.xs) {

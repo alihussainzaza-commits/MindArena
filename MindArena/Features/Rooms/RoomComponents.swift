@@ -26,6 +26,7 @@ struct RoomScreen<Content: View>: View {
             .frame(maxWidth: isWide ? 1040 : MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
         .maScreenBackground()
         .screenTitle(navigationTitle)
     }

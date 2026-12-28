@@ -172,7 +172,7 @@ struct QuestionReviewView: View {
     private var feedbackField: some View {
         @Bindable var model = model
         return MATextField(title: "Feedback", text: $model.feedback,
-                           placeholder: "Needed to reject")
+                           placeholder: "Needed to reject", lines: 3)
     }
 
     private var actions: some View {
@@ -209,7 +209,7 @@ private struct RejectionFeedbackSheet: View {
                 ScreenHeader(title: "Reject question",
                              subtitle: "Only this question goes back.")
                 MATextField(title: "Feedback (required)", text: $model.feedback,
-                            placeholder: "e.g. Please explain the doubling rule in a complete sentence.")
+                            placeholder: "e.g. Please explain the doubling rule in a complete sentence.", lines: 3)
                 if !model.hasFeedback {
                     Label("Rejection is blocked until you add feedback.", systemImage: "exclamationmark.circle")
                         .font(MAFont.caption)

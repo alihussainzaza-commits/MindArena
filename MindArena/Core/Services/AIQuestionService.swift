@@ -65,7 +65,7 @@ struct AIQuestionService {
     static func prompt(for request: AIRequest, category: CategoryToken?, avoiding existing: [String]) -> String {
         var lines = [
             "Write \(request.count) multiple-choice quiz questions for a learning app used by people aged 14 to 36.",
-            "Topic: \(request.topic.trimmed)",
+            "What the quiz creator asked for: \(request.topic.trimmed)",
             "Difficulty: \(request.difficulty.title) (\(request.difficulty.blurb.lowercased())).",
             "Each question has exactly four options and only one correct answer. Keep wording clear and short.",
             "Use English only, no religious or offensive content, and only facts you are sure of."
