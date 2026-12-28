@@ -13,6 +13,7 @@ struct BotResultsView: View {
     let onRetrySave: () -> Void
     @Binding var path: [BotFlowRoute]
     let onPlayAgain: () -> Void
+    let onDone: () -> Void
 
     var body: some View {
         RoomScreen(navigationTitle: "Results") {
@@ -54,12 +55,18 @@ struct BotResultsView: View {
                      icon: "lightbulb")
 
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Play again", icon: "arrow.clockwise", action: onPlayAgain)
+                // Waits for the save, so the xp of this match isn't missed.
+                PrimaryButton("Play again", icon: "arrow.clockwise", isEnabled: saveState != .saving, action: onPlayAgain)
                 SecondaryButton("Review answers", icon: "list.bullet.clipboard") { path.append(.review) }
                 SecondaryButton("Past games", icon: "clock.arrow.circlepath") { path.append(.history) }
+                SecondaryButton("Done", icon: "checkmark", action: onDone)
             }
         }
         .navigationBarBackButtonHidden()
+        // Also at the top, so nobody has to scroll to find the way out.
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Done", action: onDone) }
+        }
         .overlay { ResultEffect(isWin: result.playerWon) }
     }
 
@@ -115,7 +122,7 @@ struct BotHistoryView: View {
     NavigationStack {
         BotResultsView(result: BotMatchResult(playerScore: 1240, atlasScore: 980, correct: 8, total: 10,
                                               xpEarned: 60, finalDifficulty: .hard),
-                       saveState: .saved, onRetrySave: {}, path: .constant([])) {}
+                       saveState: .saved, onRetrySave: {}, path: .constant([]), onPlayAgain: {}, onDone: {})
     }
     .preferredColorScheme(.light)
 }

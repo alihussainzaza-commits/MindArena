@@ -11,7 +11,7 @@ import SwiftUI
 struct MATab: Identifiable {
     let title: String
     let icon: String
-    // Tapping the open tab again goes back to its first page. Tabs with a router do that themselves.
+    // Empties the router of a tab that has one, so it starts at its first page.
     var goToStart: (() -> Void)?
     let page: () -> AnyView
 
@@ -73,21 +73,27 @@ struct MATabView: View {
         // The keyboard covers the bar instead of pushing it up.
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .environment(bar)
+        // A tab always opens at its first page, so the one we left is reset.
+        .onChange(of: selection) { old, _ in
+            if let tab = tabs.first(where: { $0.id == old }) { reset(tab) }
+        }
         // Every page leaves this much room at the end, see ScreenTitle. Space added here
         // around the NavigationStack doesn't reach the pages inside it.
         .environment(\.tabBarSpace, showsOwnBar ? MATabBar.height : 0)
     }
 
     private func open(_ tab: MATab) {
-        guard tab.id == selection else {
-            selection = tab.id
-            return
-        }
-        if let goToStart = tab.goToStart {
-            goToStart()
+        if tab.id == selection {
+            reset(tab)
         } else {
-            starts[tab.id, default: 0] += 1
+            selection = tab.id
         }
+    }
+
+    // A new id makes the page again from the start.
+    private func reset(_ tab: MATab) {
+        tab.goToStart?()
+        starts[tab.id, default: 0] += 1
     }
 }
 

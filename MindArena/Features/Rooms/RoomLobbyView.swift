@@ -238,6 +238,8 @@ struct RoomLobbyView: View {
         }
         // Leaving has to go through "Leave" so the seat is freed.
         .navigationBarBackButtonHidden(true)
+        // That includes the tabs, because a tab starts again when you leave it.
+        .hidesTabBar()
         .task { await model.enter(as: session.currentUser) }
         // Restarts whenever the ready state changes, so un-readying cancels the countdown.
         .task(id: model.everyoneReady) { await model.runCountdown() }

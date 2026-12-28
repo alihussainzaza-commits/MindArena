@@ -21,7 +21,10 @@ struct BotFlowView: View {
     @State private var model: BotMatchViewModel
     @State private var path: [BotFlowRoute] = []
 
+    private let setup: BotSetup
+
     init(setup: BotSetup) {
+        self.setup = setup
         _model = State(initialValue: BotMatchViewModel(setup: setup))
     }
 
@@ -33,6 +36,8 @@ struct BotFlowView: View {
     var body: some View {
         NavigationStack(path: $path) {
             BotMatchView(model: model)
+                // A new match starts the screen and its timer again.
+                .id(ObjectIdentifier(model))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Leave") { dismiss() }
@@ -44,7 +49,7 @@ struct BotFlowView: View {
                         if let result = model.result {
                             BotResultsView(result: result, saveState: model.saveState,
                                            onRetrySave: { Task { await model.save() } },
-                                           path: $path) { dismiss() }
+                                           path: $path, onPlayAgain: playAgain, onDone: { dismiss() })
                         }
                     case .review:
                         AnswerReviewView(model: MatchResultsViewModel(room: Self.practiceRoom, review: model.review))
@@ -62,6 +67,12 @@ struct BotFlowView: View {
             // The service saved the xp, this moves the level card straight away.
             if state == .saved, let result = model.result { session.addXP(result.xpEarned) }
         }
+    }
+
+    // The same category and difficulty with new questions.
+    private func playAgain() {
+        model = BotMatchViewModel(setup: setup)
+        path = []
     }
 }
 
