@@ -12,6 +12,8 @@ struct AvatarInitials: View {
     let name: String
     var size: CGFloat = 44
     var tint: Color = Color.ma.primary
+    // Players from level 11 have a gold ring.
+    var hasGoldRing = false
 
     private var initials: String {
         // Some keyboards put invisible marks in front of a name.
@@ -28,6 +30,13 @@ struct AvatarInitials: View {
             .frame(width: size, height: size)
             .background(tint)
             .clipShape(Circle())
+            .overlay {
+                if hasGoldRing {
+                    Circle()
+                        .strokeBorder(Color.ma.general, lineWidth: max(3, size * 0.08))
+                        .padding(-max(3, size * 0.08) - 1)
+                }
+            }
             .accessibilityHidden(true)
     }
 }

@@ -136,6 +136,8 @@ struct MatchResultsView: View {
             ScreenHeader(contextLabel: "Player · \(model.room.quizTitle) results",
                          title: "Your match results")
 
+            LevelUpCard()
+
             if let result = model.result {
                 AdaptiveStack {
                     MetricTile(value: result.points.formatted(), label: "Points", icon: "star")

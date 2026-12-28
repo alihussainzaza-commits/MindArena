@@ -64,6 +64,7 @@ struct GameRecorder {
         try await batch.commit()
 
         for unlock in unlocked { await notify(unlock) }
+        await notifyLevelUp(from: user.data()?["totalXP"] as? Int ?? 0, adding: entry.xp)
         await checkWeeklyChallenge()
         return unlocked
     }
@@ -119,6 +120,20 @@ struct GameRecorder {
         await NotificationSender.send(to: userRef.documentID, icon: "flag.checkered",
                                       title: "Weekly challenge complete",
                                       body: "\(challenge.title) · +\(reward) XP")
+        await notifyLevelUp(from: total - reward, adding: reward)
+    }
+
+    // One notification for each level passed, so no reward is missed.
+    static func levelsReached(from old: Int, adding xp: Int) -> [LevelReward] {
+        LevelReward.allCases.filter { $0.xpNeeded > old && $0.xpNeeded <= old + xp }
+    }
+
+    private func notifyLevelUp(from old: Int, adding xp: Int) async {
+        for reward in Self.levelsReached(from: old, adding: xp) {
+            await NotificationSender.send(to: userRef.documentID, icon: reward.icon,
+                                          title: "Level \(reward.level): \(reward.title)",
+                                          body: "Unlocked: \(reward.unlockTitle). \(reward.unlockDetail)")
+        }
     }
 
     private func notify(_ unlock: BadgeUnlock) async {

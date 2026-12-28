@@ -23,16 +23,12 @@ enum LevelSystem {
         return level
     }
 
-    // The title shown for a level, e.g. "Curious Challenger".
-    static func title(forLevel level: Int) -> String {
-        switch level {
-        case ...2: "Newcomer"
-        case 3...4: "Quick Learner"
-        case 5...6: "Sharp Thinker"
-        case 7...8: "Curious Challenger"
-        case 9...10: "Arena Strategist"
-        default: "MindArena Master"
-        }
+    // Every level has its own title, e.g. "Curious Challenger".
+    static func title(forLevel level: Int) -> String { reward(forLevel: level).title }
+
+    // Levels below 1 or above the last one get the closest reward.
+    static func reward(forLevel level: Int) -> LevelReward {
+        LevelReward(rawValue: min(max(level, 1), thresholds.count)) ?? .newcomer
     }
 
     // How much more XP is needed to reach the next level (0 at the top).
@@ -63,5 +59,110 @@ enum LevelSystem {
             return "Level \(level) · \(title) · \(xp) XP · \(toNext.formatted()) XP to Level \(level + 1)"
         }
         return "Level \(level) · \(title) · \(xp) XP"
+    }
+}
+
+// What a player gets at each level: a title, a badge and something new to use.
+// The raw value is the level. The unlocks are extra ways to play or looks,
+// never more points in a match.
+enum LevelReward: Int, CaseIterable, Identifiable {
+    case newcomer = 1, rookie, quickLearner, problemSolver, sharpThinker, puzzleBreaker
+    case curiousChallenger, deepThinker, arenaStrategist, grandTactician, mastermind, arenaMaster
+
+    var id: Int { rawValue }
+    var level: Int { rawValue }
+    var xpNeeded: Int { LevelSystem.thresholds[rawValue - 1] }
+
+    var title: String {
+        switch self {
+        case .newcomer: "Newcomer"
+        case .rookie: "Rising Rookie"
+        case .quickLearner: "Quick Learner"
+        case .problemSolver: "Problem Solver"
+        case .sharpThinker: "Sharp Thinker"
+        case .puzzleBreaker: "Puzzle Breaker"
+        case .curiousChallenger: "Curious Challenger"
+        case .deepThinker: "Deep Thinker"
+        case .arenaStrategist: "Arena Strategist"
+        case .grandTactician: "Grand Tactician"
+        case .mastermind: "Mastermind"
+        case .arenaMaster: "MindArena Master"
+        }
+    }
+
+    // The picture on the level's badge.
+    var icon: String {
+        switch self {
+        case .newcomer: "leaf.fill"
+        case .rookie: "figure.walk"
+        case .quickLearner: "book.fill"
+        case .problemSolver: "key.fill"
+        case .sharpThinker: "scope"
+        case .puzzleBreaker: "puzzlepiece.fill"
+        case .curiousChallenger: "binoculars.fill"
+        case .deepThinker: "brain.head.profile"
+        case .arenaStrategist: "map.fill"
+        case .grandTactician: "shield.lefthalf.filled"
+        case .mastermind: "sparkles"
+        case .arenaMaster: "crown.fill"
+        }
+    }
+
+    var unlockTitle: String {
+        switch self {
+        case .newcomer: "The arena"
+        case .rookie: "Green background"
+        case .quickLearner: "Friend rooms"
+        case .problemSolver: "Marathon mix"
+        case .sharpThinker: "Avatar colours"
+        case .puzzleBreaker: "Bigger friend rooms"
+        case .curiousChallenger: "Ocean background"
+        case .deepThinker: "Speed round"
+        case .arenaStrategist: "Your own match rules"
+        case .grandTactician: "Violet and Rose backgrounds"
+        case .mastermind: "Gold ring"
+        case .arenaMaster: "Master's crown"
+        }
+    }
+
+    var unlockDetail: String {
+        switch self {
+        case .newcomer: "Quick mixes, mini-games, Atlas, rooms and tournaments."
+        case .rookie: "Pick it in Appearance & preferences."
+        case .quickLearner: "Open a private room for up to 4 players and invite friends with a code."
+        case .problemSolver: "20 random questions in a row, in every category."
+        case .sharpThinker: "Choose the colour of your avatar in Account details."
+        case .puzzleBreaker: "Up to 8 players in your friend rooms."
+        case .curiousChallenger: "Pick it in Appearance & preferences."
+        case .deepThinker: "Random questions with half the time to answer."
+        case .arenaStrategist: "Choose a quiz and the answer timer in your friend rooms."
+        case .grandTactician: "Pick them in Appearance & preferences."
+        case .mastermind: "A gold ring around your avatar, also in lobbies."
+        case .arenaMaster: "A crown next to your name in every lobby."
+        }
+    }
+
+    func isUnlocked(atLevel level: Int) -> Bool { level >= rawValue }
+}
+
+// How many people fit in a player's friend room. The host counts too.
+enum FriendRoom {
+    static func playerLimits(atLevel level: Int) -> [Int] {
+        guard LevelReward.quickLearner.isUnlocked(atLevel: level) else { return [] }
+        return LevelReward.puzzleBreaker.isUnlocked(atLevel: level) ? [2, 4, 6, 8] : [2, 4]
+    }
+
+    // Puts anything that isn't unlocked yet back to normal before the room is made.
+    static func allowed(_ settings: RoomSettings, atLevel level: Int) -> RoomSettings? {
+        guard let most = playerLimits(atLevel: level).last else { return nil }
+        var settings = settings
+        settings.visibility = .private
+        settings.hostPlays = true
+        settings.playerLimit = min(settings.playerLimit, most)
+        if !LevelReward.arenaStrategist.isUnlocked(atLevel: level) {
+            settings.timerSeconds = RoomSettings().timerSeconds
+            if let quiz = settings.quiz, !quiz.isRandomMix { settings.quiz = .randomMix(quiz.category) }
+        }
+        return settings
     }
 }

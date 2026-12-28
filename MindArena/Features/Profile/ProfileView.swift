@@ -70,7 +70,8 @@ struct ProfileView: View {
     private var userCard: some View {
         CardView {
             HStack(spacing: MASpacing.md) {
-                AvatarInitials(name: user.displayName, size: 60)
+                AvatarInitials(name: user.displayName, size: 60, tint: user.avatarTint,
+                               hasGoldRing: role != .admin && user.has(.mastermind))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(user.role.displayName.uppercased())
                         .font(MAFont.contextLabel)
@@ -90,6 +91,9 @@ struct ProfileView: View {
                     }
                 }
                 Spacer()
+                if role != .admin {
+                    LevelBadge(reward: LevelSystem.reward(forLevel: user.level), size: 52)
+                }
             }
         }
     }
@@ -105,6 +109,13 @@ struct ProfileView: View {
                 MetricTile(value: user.totalXP.formatted(), label: "Total XP", icon: "bolt")
                 MetricTile(value: user.weeklyRank > 0 ? "#\(user.weeklyRank)" : "–", label: "Weekly rank", icon: "chart.bar")
             }
+            NavigationLink {
+                LevelsInfoView()
+            } label: {
+                ListRow(title: "Levels & rewards", detail: "What each level unlocks",
+                        icon: "lock.open", tint: Color.ma.language, trailing: "View")
+            }
+            .buttonStyle(.plain)
             NavigationLink {
                 BadgesView()
             } label: {

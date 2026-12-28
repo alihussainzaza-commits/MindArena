@@ -20,6 +20,8 @@ struct BotResultsView: View {
                          title: result.playerWon ? "You beat Atlas." : "Atlas wins this one.",
                          subtitle: "Practice makes progress")
 
+            LevelUpCard()
+
             AdaptiveStack {
                 MetricTile(value: result.playerScore.formatted(), label: "Your points", icon: "person")
                 MetricTile(value: result.atlasScore.formatted(), label: "Atlas points", icon: "cpu")

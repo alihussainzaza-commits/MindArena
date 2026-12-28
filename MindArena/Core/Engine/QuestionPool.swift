@@ -86,6 +86,10 @@ extension QuizSummary {
                     difficulty: .medium, questionCount: count, timePerQuestion: seconds, creatorName: "MindArena", plays: 0)
     }
 
+    // Unlocked at levels 4 and 8.
+    static func marathon(_ category: CategoryToken) -> QuizSummary { .randomMix(category, count: 20) }
+    static func speedRound(_ category: CategoryToken) -> QuizSummary { .randomMix(category, seconds: 10) }
+
     var isRandomMix: Bool { Self.isRandomMix(id) }
     static func isRandomMix(_ id: String) -> Bool { id.hasPrefix(poolPrefix) }
 }
