@@ -28,6 +28,8 @@ final class BotMatchViewModel {
 
     enum SaveState { case saving, saved, failed }
     private(set) var saveState: SaveState = .saving
+    // The best badge this match unlocked.
+    private(set) var newBadge: BadgeUnlock?
     // The questions with the player's own answers, for the review screen.
     private(set) var review: [AnswerReviewItem] = []
     private(set) var isLoading = true
@@ -176,7 +178,7 @@ final class BotMatchViewModel {
                                       finalDifficulty: level,
                                       quickCorrect: quickCorrect,
                                       insight: insight())
-        mood = finished.playerWon ? .defeated : .happy
+        mood = finished.isDraw ? .neutral : finished.playerWon ? .defeated : .happy
         result = finished
         await save()
     }
@@ -185,7 +187,12 @@ final class BotMatchViewModel {
     func save() async {
         guard let result, saveState != .saved else { return }
         saveState = .saving
-        saveState = await service.saveBotMatch(result, category: setup.category) ? .saved : .failed
+        do {
+            newBadge = try await service.saveBotMatch(result, category: setup.category).best
+            saveState = .saved
+        } catch {
+            saveState = .failed
+        }
     }
 
     // What Atlas learned, shown on the results screen.

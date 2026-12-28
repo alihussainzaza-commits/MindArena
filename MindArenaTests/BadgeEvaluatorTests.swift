@@ -112,7 +112,34 @@ struct BadgeEvaluatorTests {
         #expect(BadgeEvaluator.tier(for: .tenWins, count: 10) == .bronze)
         #expect(BadgeEvaluator.tier(for: .tenWins, count: 30) == .silver)
         #expect(BadgeEvaluator.tier(for: .tenWins, count: 55) == .gold)
-        #expect(BadgeEvaluator.tier(for: .explorer, count: 5) == .bronze)
+    }
+
+    @Test(arguments: BadgeID.allCases)
+    func everyBadgeHasThreeColours(badge: BadgeID) {
+        let goal = BadgeEvaluator.target(for: badge)
+        #expect(BadgeEvaluator.tier(for: badge, count: goal - 1) == nil)
+        #expect(BadgeEvaluator.tier(for: badge, count: goal) == .bronze)
+        #expect(BadgeEvaluator.tier(for: badge, count: goal * 3) == .silver)
+        #expect(BadgeEvaluator.tier(for: badge, count: goal * 5) == .gold)
+        #expect(BadgeEvaluator.nextTierTarget(for: badge, count: goal * 5) == nil)
+    }
+
+    @Test func explorerTiersNeedEveryCategory() {
+        let round = CategoryToken.allCases.map { win($0) }
+        func tier(_ rounds: Int, extra: [GameEvent] = []) -> BadgeTier? {
+            let games = Array(repeating: round, count: rounds).flatMap { $0 } + extra
+            return BadgeEvaluator.tier(for: .explorer, count: play(games).count(.explorer))
+        }
+        #expect(tier(1) == .bronze)
+        #expect(tier(3) == .silver)
+        #expect(tier(5) == .gold)
+        // Many games in one category don't help.
+        #expect(tier(1, extra: Array(repeating: win(.memory), count: 40)) == .bronze)
+    }
+
+    @Test func oldCategoryListStillCounts() {
+        #expect(GameRecorder.categoryGames(["categories": ["memory", "language"]]) == [.memory: 1, .language: 1])
+        #expect(GameRecorder.categoryGames(["categoryGames": ["memory": 4]]) == [.memory: 4])
     }
 
     @Test func reachingSilverIsReportedAsNew() {

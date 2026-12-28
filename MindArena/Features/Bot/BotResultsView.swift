@@ -10,6 +10,7 @@ import SwiftUI
 struct BotResultsView: View {
     let result: BotMatchResult
     let saveState: BotMatchViewModel.SaveState
+    var newBadge: BadgeUnlock?
     let onRetrySave: () -> Void
     @Binding var path: [BotFlowRoute]
     let onPlayAgain: () -> Void
@@ -17,12 +18,14 @@ struct BotResultsView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Results") {
-            ScreenHeader(title: result.playerWon ? "You won!" : "So close!") {
-                AtlasReaction(outcome: result.playerWon ? .beatAtlas : .lostToAtlas)
+            ScreenHeader(title: result.isDraw ? "It's a tie!" : result.playerWon ? "You won!" : "So close!") {
+                AtlasReaction(outcome: result.isDraw ? .won : result.playerWon ? .beatAtlas : .lostToAtlas)
                     .frame(maxWidth: .infinity)
             }
 
             LevelUpCard()
+
+            if let newBadge { NewBadgeCard(unlock: newBadge, showsAtlas: false) }
 
             AdaptiveStack {
                 MetricTile(count: result.playerScore, label: "You", icon: "person")
@@ -67,7 +70,9 @@ struct BotResultsView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Done", action: onDone) }
         }
-        .overlay { ResultEffect(isWin: result.playerWon) }
+        .overlay {
+            if !result.isDraw { ResultEffect(isWin: result.playerWon) }
+        }
     }
 
     private var saveTitle: String {
@@ -90,7 +95,8 @@ struct BotResultsView: View {
 // MARK: - Practice history
 
 struct BotHistoryView: View {
-    @Environment(\.dismiss) private var dismiss
+    // From the Progress tab. The other pages already have a play button one step back.
+    var showsPlay = false
     @State private var model = ProgressViewModel()
 
     private var practice: [HistoryEntry] { model.history.filter { $0.mode == .bot } }
@@ -112,7 +118,12 @@ struct BotHistoryView: View {
 
             InfoNote(text: "These games don't change your rank.", icon: "info.circle")
 
-            SecondaryButton("Play Atlas", icon: "play.fill") { dismiss() }
+            if showsPlay {
+                NavigationLink(value: BotRoute.setup) {
+                    ButtonLabel(title: "Play Atlas", icon: "play.fill", style: .secondary)
+                }
+                .buttonStyle(.pressable)
+            }
         }
         .task { await model.load() }
     }
@@ -122,7 +133,7 @@ struct BotHistoryView: View {
     NavigationStack {
         BotResultsView(result: BotMatchResult(playerScore: 1240, atlasScore: 980, correct: 8, total: 10,
                                               xpEarned: 60, finalDifficulty: .hard),
-                       saveState: .saved, onRetrySave: {}, path: .constant([]), onPlayAgain: {}, onDone: {})
+                       saveState: .saved, newBadge: BadgeUnlock(badge: .quickThinker, tier: .gold), onRetrySave: {}, path: .constant([]), onPlayAgain: {}, onDone: {})
     }
     .preferredColorScheme(.light)
 }

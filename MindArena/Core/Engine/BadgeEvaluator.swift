@@ -49,8 +49,8 @@ struct BadgeState: Hashable {
     var counts: [BadgeID: Int] = [:]
     // Wins in a row in multiplayer or tournaments.
     var winStreak = 0
-    // Categories the player has finished at least one game in.
-    var categories: Set<CategoryToken> = []
+    // Finished games in each category, for Explorer.
+    var categoryGames: [CategoryToken: Int] = [:]
 
     func count(_ badge: BadgeID) -> Int { counts[badge] ?? 0 }
 }
@@ -59,6 +59,11 @@ struct BadgeState: Hashable {
 struct BadgeUnlock: Hashable {
     let badge: BadgeID
     let tier: BadgeTier
+}
+
+extension [BadgeUnlock] {
+    // The results only have space for one, so gold goes first.
+    var best: BadgeUnlock? { self.max { $0.tier < $1.tier } }
 }
 
 // The badge rules in one place. Pure, so it can be unit tested.
@@ -72,13 +77,17 @@ enum BadgeEvaluator {
 
     static func target(for badge: BadgeID) -> Int { targets[badge] ?? 1 }
 
-    // Explorer can't go past 5 categories, so it only has bronze.
-    static func hasTiers(_ badge: BadgeID) -> Bool { badge != .explorer }
-
     // The highest tier reached with this count, or nil if not earned yet.
     static func tier(for badge: BadgeID, count: Int) -> BadgeTier? {
-        let tiers = hasTiers(badge) ? BadgeTier.allCases : [.bronze]
-        return tiers.last { count >= target(for: badge) * $0.rawValue }
+        BadgeTier.allCases.last { count >= target(for: badge) * $0.rawValue }
+    }
+
+    // Explorer goes in rounds: a round is one game in every category. Bronze needs 1 round,
+    // silver 3 and gold 5, so playing only one category doesn't help.
+    static func explorerCount(_ games: [CategoryToken: Int]) -> Int {
+        let played = CategoryToken.allCases.map { games[$0] ?? 0 }
+        let rounds = played.min() ?? 0
+        return rounds * played.count + played.filter { $0 > rounds }.count
     }
 
     // Applies one finished game and returns the new state and anything unlocked.
@@ -116,8 +125,8 @@ enum BadgeEvaluator {
         if event.mode == .language && event.isPerfect { add(.wordWizard) }
         if event.category == .reasoning && event.finalDifficulty == .hard { add(.logicExpert) }
 
-        if event.total > 0 { next.categories.insert(event.category) }
-        next.counts[.explorer] = min(next.categories.count, target(for: .explorer))
+        if event.total > 0 { next.categoryGames[event.category, default: 0] += 1 }
+        next.counts[.explorer] = max(state.count(.explorer), explorerCount(next.categoryGames))
 
         // Anything that moved up a tier is new.
         let unlocked = BadgeID.allCases.compactMap { badge -> BadgeUnlock? in
@@ -166,8 +175,7 @@ enum BadgeEvaluator {
 
     // The count needed for the next tier, or nil once the top tier is reached.
     static func nextTierTarget(for badge: BadgeID, count: Int) -> Int? {
-        let tiers = hasTiers(badge) ? BadgeTier.allCases : [.bronze]
-        return tiers.map { target(for: badge) * $0.rawValue }.first { count < $0 }
+        BadgeTier.allCases.map { target(for: badge) * $0.rawValue }.first { count < $0 }
     }
 
     // MARK: Prestige

@@ -176,6 +176,11 @@ struct BackgroundTests {
             #expect(contrast(palette.textPrimary, tint, traits) >= 4.5)
         }
         #expect(contrast(palette.textCorrect, palette.correctTint, traits) >= 4.5)
+        for tier in BadgeTier.allCases {
+            #expect(contrast(palette.textOnPrimary, tier.color, traits) >= 4.5)
+            #expect(contrast(palette.textPrimary, tier.tint, traits) >= 4.5)
+            #expect(contrast(palette.textMuted, tier.tint, traits) >= 4.5)
+        }
         #expect(contrast(palette.textError, palette.wrongTint, traits) >= 4.5)
         #expect(contrast(palette.textWarning, palette.warningTint, traits) >= 4.5)
         // Dark text on every bright colour.

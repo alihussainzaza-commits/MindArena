@@ -71,6 +71,17 @@ struct MAPalette {
     // Crowns and stars.
     let gold = Color(light: 0xB07A00, dark: 0xFFC857)
 
+    // Badges: the medal, the line under it, and the card behind.
+    let bronze     = Color(light: 0xD98E4F, dark: 0xD98E4F)
+    let bronzeEdge = Color(light: 0x9A5B26, dark: 0x9A5B26)
+    let bronzeTint = Color(light: 0xFBE9DA, dark: 0x3D2A1C)
+    let silver     = Color(light: 0xBCC6D1, dark: 0xC9D2DC)
+    let silverEdge = Color(light: 0x7F8B98, dark: 0x7F8B98)
+    let silverTint = Color(light: 0xEBEFF4, dark: 0x333B45)
+    let medalGold  = Color(light: 0xFFC933, dark: 0xFFC933)
+    let goldEdge   = Color(light: 0xB88300, dark: 0xB88300)
+    let goldTint   = Color(light: 0xFFF1C7, dark: 0x443714)
+
     // One colour per category, only for card corners and icons.
     let reasoning  = Color(light: 0x6EA8FF, dark: 0x6EA8FF)
     let memory     = Color(light: 0xC59BFF, dark: 0xC59BFF)
@@ -116,6 +127,32 @@ private extension UIColor {
             blue:  CGFloat(rgb & 0xFF) / 255.0,
             alpha: 1.0
         )
+    }
+}
+
+extension BadgeTier {
+    var color: Color {
+        switch self {
+        case .bronze: Color.ma.bronze
+        case .silver: Color.ma.silver
+        case .gold: Color.ma.medalGold
+        }
+    }
+
+    var edge: Color {
+        switch self {
+        case .bronze: Color.ma.bronzeEdge
+        case .silver: Color.ma.silverEdge
+        case .gold: Color.ma.goldEdge
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .bronze: Color.ma.bronzeTint
+        case .silver: Color.ma.silverTint
+        case .gold: Color.ma.goldTint
+        }
     }
 }
 

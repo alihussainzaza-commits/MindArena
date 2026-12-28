@@ -53,9 +53,9 @@ struct FirestoreProgressService: ProgressServiceProtocol {
 
     // MARK: Saving
 
-    func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async -> Bool {
+    func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async throws -> [BadgeUnlock] {
         guard isFirebaseReady, let userRef else {
-            return await MockProgressService.shared.saveBotMatch(result, category: category)
+            return try await MockProgressService.shared.saveBotMatch(result, category: category)
         }
         let entry = HistoryEntry(id: result.id, title: "Atlas bot", mode: .bot,
                                  category: category, placement: "Practice",
@@ -64,12 +64,7 @@ struct FirestoreProgressService: ProgressServiceProtocol {
         let event = GameEvent(mode: .bot, category: category, correct: result.correct, total: result.total,
                               quickCorrect: result.quickCorrect, finalDifficulty: result.finalDifficulty)
         // Practice xp stays out of weeklyXP, so the weekly rank doesn't change.
-        do {
-            _ = try await GameRecorder(userRef: userRef).save(entry, event: event, countsForWeek: false)
-            return true
-        } catch {
-            return false
-        }
+        return try await GameRecorder(userRef: userRef).save(entry, event: event, countsForWeek: false) ?? []
     }
 
     // Saves a multiplayer or tournament match once, using the room id, so coming

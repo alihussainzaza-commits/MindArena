@@ -65,8 +65,7 @@ extension SeedData {
         MatchResult(
             quizTitle: room.quizTitle,
             points: 1240, correct: 8, total: room.questionCount, xpEarned: 180,
-            badgeTitle: "Quick Thinker",
-            badgeDetail: "5 correct answers in under 10 seconds. View your badges in Progress.",
+            newBadge: BadgeUnlock(badge: .quickThinker, tier: .bronze),
             standings: [
                 MatchStanding(id: "sam", place: 1, name: "Sam Patel", points: 1380),
                 MatchStanding(id: "alex", place: 2, name: "Alex Morgan", points: 1240, isCurrentUser: true),

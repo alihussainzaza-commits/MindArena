@@ -231,6 +231,14 @@ struct MatchStanding: Identifiable, Hashable {
     var name: String
     var points: Int
     var isCurrentUser: Bool = false
+
+    // Highest score first. With the same score, more right answers goes first and then the id,
+    // so every phone shows the same places.
+    static func ranked(_ players: [RoomPlayer], myID: String?) -> [MatchStanding] {
+        players.sorted { ($0.score, $0.correctCount, $1.id) > ($1.score, $1.correctCount, $0.id) }
+            .enumerated()
+            .map { MatchStanding(id: $1.id, place: $0 + 1, name: $1.nickname, points: $1.score, isCurrentUser: $1.id == myID) }
+    }
 }
 
 // What a player sees after a match.
@@ -240,8 +248,7 @@ struct MatchResult: Hashable {
     var correct: Int
     var total: Int
     var xpEarned: Int
-    var badgeTitle: String?
-    var badgeDetail: String?
+    var newBadge: BadgeUnlock?
     var standings: [MatchStanding]
     var strengthTip: String
 }
