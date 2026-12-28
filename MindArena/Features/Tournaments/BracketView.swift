@@ -37,8 +37,7 @@ struct BracketView: View {
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Bracket")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Bracket")
         .task { await model.listen() }
         .task { await model.tick() }
     }
@@ -144,12 +143,7 @@ private struct BracketMatchCard: View {
         }
         .padding(MASpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(isMine ? Color.ma.primary : Color.ma.borderInk, lineWidth: isMine ? 2 : 1)
-        )
+        .cardSurface(selected: isMine, fill: Color.ma.bgSurface, selectedFill: Color.ma.bgSurface, radius: MARadius.md)
     }
 
     private var statusText: String {

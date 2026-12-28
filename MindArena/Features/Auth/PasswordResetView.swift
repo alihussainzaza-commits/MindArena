@@ -44,8 +44,7 @@ struct PasswordResetView: View {
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Password reset")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Password reset")
     }
 }
 

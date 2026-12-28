@@ -34,7 +34,7 @@ struct MyQuizzesView: View {
                             } label: {
                                 QuizRowCard(quiz: quiz)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             if quiz.status == .returned {
                                 Text(quiz.feedback.isEmpty ? "Returned for changes" : quiz.feedback)
                                     .font(MAFont.caption)

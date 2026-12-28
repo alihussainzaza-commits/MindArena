@@ -40,13 +40,7 @@ struct RadioCard: View {
                     .foregroundStyle(isSelected ? Color.ma.primary : Color.ma.textMuted)
             }
             .padding(MASpacing.md)
-            .background(Color.ma.bgSurface)
-            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                    .stroke(isSelected ? Color.ma.primary : Color.ma.borderInk,
-                            lineWidth: isSelected ? 2 : 1)
-            )
+            .cardSurface(selected: isSelected, fill: Color.ma.bgSurface, selectedFill: Color.ma.bgSurface, radius: MARadius.md)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)

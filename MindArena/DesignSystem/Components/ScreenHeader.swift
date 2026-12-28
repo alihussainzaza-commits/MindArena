@@ -8,28 +8,39 @@
 import SwiftUI
 
 // Small uppercase label with a big title underneath. Sits at the top of a screen.
-struct ScreenHeader: View {
-    let contextLabel: String
+struct ScreenHeader<Extra: View>: View {
+    var contextLabel: String?
     let title: String
     var subtitle: String?
+    // Things that belong in the header, like tabs or a character.
+    @ViewBuilder var extra: () -> Extra
 
     var body: some View {
         VStack(alignment: .leading, spacing: MASpacing.xs) {
-            Text(contextLabel)
-                .font(MAFont.contextLabel)
-                .textCase(.uppercase)
-                .foregroundStyle(Color.ma.textMuted)
-                .accessibilityAddTraits(.isHeader)
+            if let contextLabel {
+                Text(contextLabel)
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+            }
             Text(title)
                 .font(MAFont.pageTitle)
                 .foregroundStyle(Color.ma.textPrimary)
+                .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle)
                     .font(MAFont.body)
                     .foregroundStyle(Color.ma.textMuted)
             }
+            extra()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .headerBlock()
+    }
+}
+
+extension ScreenHeader where Extra == EmptyView {
+    init(contextLabel: String? = nil, title: String, subtitle: String? = nil) {
+        self.init(contextLabel: contextLabel, title: title, subtitle: subtitle) { EmptyView() }
     }
 }
 

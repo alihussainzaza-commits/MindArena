@@ -156,7 +156,7 @@ struct ProgressHomeView: View {
                         ListRow(title: "Bot practice history", detail: "Your matches against Atlas",
                                 icon: "cpu", tint: Color.ma.creativity, trailing: "View")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             } else {
                 levelCard
@@ -194,7 +194,7 @@ struct ProgressHomeView: View {
                 if prestige > 0 {
                     Label("Prestige \(prestige)", systemImage: "star.circle.fill")
                         .font(MAFont.caption.weight(.semibold))
-                        .foregroundStyle(Color.ma.general)
+                        .foregroundStyle(Color.ma.gold)
                 }
             }
         }
@@ -225,7 +225,7 @@ struct ProgressHomeView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityHint("Shows all badges")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
     }
 
@@ -251,7 +251,7 @@ struct ProgressHomeView: View {
                 VStack(spacing: MASpacing.sm) {
                     ForEach(games.prefix(3)) { entry in
                         NavigationLink(value: ProgressRoute.game(entry)) { HistoryRow(entry: entry) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                     }
                 }
             }
@@ -341,12 +341,7 @@ struct HistoryRow: View {
             if !typeSize.isAccessibilitySize { marks }
         }
         .padding(MASpacing.md)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
         .accessibilityElement(children: .combine)
     }
 
@@ -355,13 +350,13 @@ struct HistoryRow: View {
     private var marks: some View {
         if entry.isWin {
             Image(systemName: "crown.fill")
-                .foregroundStyle(Color.ma.general)
+                .foregroundStyle(Color.ma.gold)
                 .accessibilityLabel("Win")
         }
         if entry.isPersonalBest {
             Label("Personal best", systemImage: "star.fill")
                 .font(MAFont.caption.weight(.semibold))
-                .foregroundStyle(Color.ma.general)
+                .foregroundStyle(Color.ma.gold)
                 .labelStyle(.iconOnly)
                 .accessibilityLabel("Personal best")
         }

@@ -147,7 +147,7 @@ struct RoomBrowserView: View {
                     NavigationLink(value: RoomRoute.lobby(room)) {
                         RoomCard(room: room)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .disabled(room.isFull)
                     .accessibilityHint(room.isFull ? "" : "Opens the room lobby")
                 }
@@ -155,35 +155,6 @@ struct RoomBrowserView: View {
         }
     }
 
-}
-
-// Looks like our buttons, for links that can't use PrimaryButton.
-struct ButtonLabel: View {
-    enum Style { case primary, secondary }
-
-    let title: String
-    var icon: String?
-    var style: Style = .primary
-
-    var body: some View {
-        HStack(spacing: MASpacing.sm) {
-            if let icon {
-                Image(systemName: icon)
-            }
-            Text(title)
-                .font(.headline)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: MASize.buttonLarge)
-        .foregroundStyle(style == .primary ? Color.ma.textOnPrimary : Color.ma.textPrimary)
-        .background(style == .primary ? Color.ma.primary : Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(style == .primary ? Color.clear : Color.ma.borderInk, lineWidth: 1)
-        )
-        .contentShape(Rectangle())
-    }
 }
 
 #Preview("Room browser · dark") {

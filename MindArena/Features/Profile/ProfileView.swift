@@ -46,13 +46,13 @@ struct ProfileView: View {
                 }
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Profile")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Profile")
         .navigationDestination(for: ProfileRoute.self) { destination(for: $0) }
         .task {
             await session.refreshWeeklyRank()
@@ -115,7 +115,7 @@ struct ProfileView: View {
                 ListRow(title: "Levels & rewards", detail: "What each level unlocks",
                         icon: "lock.open", tint: Color.ma.language, trailing: "View")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             NavigationLink {
                 BadgesView()
             } label: {
@@ -123,7 +123,7 @@ struct ProfileView: View {
                         detail: "Badges earned and recent matches",
                         icon: "medal", tint: Color.ma.general, trailing: "View")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             NavigationLink {
                 LeaderboardView()
             } label: {
@@ -131,7 +131,7 @@ struct ProfileView: View {
                         detail: "See where you rank this week",
                         icon: "crown", tint: Color.ma.reasoning, trailing: "View")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
     }
 
@@ -169,7 +169,7 @@ struct ProfileView: View {
                     }
                     #endif
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         case .player, .challengeHost, .guest:
             EmptyView()
@@ -201,7 +201,7 @@ struct ProfileView: View {
                             icon: "doc.text", tint: Color.ma.language, trailing: "Read")
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
     }
 

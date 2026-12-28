@@ -95,11 +95,10 @@ struct SignUpView: View {
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Sign up")
+        .screenTitle("Sign up")
         // An error from another screen shouldn't show up here.
         .onAppear { session.authErrorMessage = nil }
-        .navigationBarTitleDisplayMode(.inline)
-    }
+            }
 
     private func submit() {
         isSubmitting = true

@@ -32,13 +32,13 @@ struct MemoryGameView: View {
                 }
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Memory")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Memory")
         .onChange(of: model.result) { _, result in
             if let result { session.addXP(result.xp) }
         }
@@ -65,7 +65,7 @@ struct MemoryGameView: View {
                     } label: {
                         MemoryCardView(card: card)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel(label(for: card, at: index))
                 }
             }
@@ -86,15 +86,14 @@ struct MemoryCardView: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .fill(card.isFaceUp ? (card.isMatched ? Color.ma.memory : Color.ma.bgSelected) : Color.ma.bgSurface)
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(card.isMatched ? Color.ma.correct : Color.ma.borderInk, lineWidth: card.isMatched ? 2 : 1)
+            Color.clear
             Image(systemName: card.isFaceUp ? card.symbol : "questionmark")
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(card.isMatched ? Color.ma.textOnPrimary
                                  : (card.isFaceUp ? Color.ma.textPrimary : Color.ma.textMuted))
         }
+        .cardSurface(card.isFaceUp ? (card.isMatched ? Color.ma.memory : Color.ma.primaryTint) : Color.ma.bgSurface,
+                     radius: MARadius.tile)
         .aspectRatio(0.8, contentMode: .fit)
     }
 }

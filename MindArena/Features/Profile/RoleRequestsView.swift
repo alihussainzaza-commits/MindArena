@@ -97,13 +97,13 @@ struct RoleRequestsView: View {
                          icon: "lock")
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Users & roles")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Users & roles")
         .refreshable { await model.load() }
         .task { await model.load() }
     }

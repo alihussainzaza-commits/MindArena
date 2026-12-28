@@ -72,13 +72,13 @@ struct ChangePasswordView: View {
                 }
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Password")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Password")
         .onAppear { session.authErrorMessage = nil }
     }
 }
@@ -104,13 +104,13 @@ struct DeleteAccountView: View {
                 }
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Delete account")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Delete account")
         .navigationBarBackButtonHidden(deleted)
         .onAppear { session.authErrorMessage = nil }
     }
@@ -231,7 +231,8 @@ struct GuestCreateAccountView: View {
                     }
                 }
                 .padding(.horizontal, MASpacing.page)
-                .padding(.vertical, MASpacing.lg)
+                .padding(.top, MASpacing.xs)
+                .padding(.bottom, MASpacing.xl)
                 .frame(maxWidth: MASpacing.readableWidth)
                 .frame(maxWidth: .infinity)
             }

@@ -40,13 +40,7 @@ struct MATextField: View {
             }
             .padding(.horizontal, MASpacing.md)
             .frame(height: MASize.input)
-            .background(Color.ma.bgSurface)
-            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                    .stroke(focused ? Color.ma.primary : Color.ma.borderInk,
-                            lineWidth: focused ? 2 : 1)
-            )
+            .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
         }
     }
 

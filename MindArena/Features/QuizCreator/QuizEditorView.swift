@@ -263,8 +263,7 @@ struct QuizEditorView: View {
         .frame(maxWidth: MASpacing.readableWidth)
         .frame(maxWidth: .infinity)
         .maScreenBackground()
-        .navigationTitle(isLocked ? "View quiz" : (model.quiz?.status == .draft ? "Edit draft" : "Edit quiz"))
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(isLocked ? "View quiz" : (model.quiz?.status == .draft ? "Edit draft" : "Edit quiz"), always: true)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 if !isLocked {
@@ -405,14 +404,9 @@ struct QuizEditorView: View {
                 Spacer(minLength: 0)
             }
             .padding(MASpacing.md)
-            .background(isCurrent ? Color.ma.bgSelected : Color.ma.bgSurface)
-            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                    .stroke(isCurrent ? Color.ma.primary : Color.ma.borderInk, lineWidth: 1)
-            )
+            .cardSurface(selected: isCurrent, fill: Color.ma.bgSurface, radius: MARadius.md)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
@@ -428,7 +422,7 @@ struct QuizEditorView: View {
                         .background(index == model.current ? Color.ma.primary : Color.ma.bgSelected)
                         .foregroundStyle(index == model.current ? Color.ma.textOnPrimary : Color.ma.textPrimary)
                         .clipShape(Capsule())
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .accessibilityLabel("Question \(index + 1)")
                 }
             }
@@ -445,7 +439,7 @@ struct QuizEditorView: View {
                     .foregroundStyle(question.correctIndex == index ? Color.ma.textCorrect : Color.ma.textMuted)
                     .frame(width: MASize.hitTarget, height: MASize.hitTarget)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityLabel("Mark \(LiveQuestion.letters[index]) as the correct answer")
             .accessibilityAddTraits(question.correctIndex == index ? .isSelected : [])
             TextField("Answer \(LiveQuestion.letters[index])", text: Binding(
@@ -554,7 +548,7 @@ struct QuestionMediaSheet: View {
                         PhotosPicker(selection: $photoItem, matching: kind == .image ? .images : .videos) {
                             ButtonLabel(title: "Choose \(kind.title.lowercased())", icon: "paperclip")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .disabled(altText.trimmed.isEmpty)
                         .opacity(altText.trimmed.isEmpty ? 0.5 : 1)
                     }

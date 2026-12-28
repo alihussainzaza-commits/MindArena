@@ -30,14 +30,14 @@ struct CreativityGameView: View {
                 }
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .maScreenBackground()
-        .navigationTitle("Creativity")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Creativity")
         // Runs again on play again so the timer starts over.
         .task(id: model.round) { await model.runTimer() }
         .onChange(of: model.result) { _, result in

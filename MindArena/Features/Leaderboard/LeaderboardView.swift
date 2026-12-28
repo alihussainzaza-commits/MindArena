@@ -129,7 +129,7 @@ struct LeaderboardRow: View {
                 .frame(width: 28)
             if entry.rank == 1 {
                 Image(systemName: "crown.fill")
-                    .foregroundStyle(Color.ma.general)
+                    .foregroundStyle(Color.ma.gold)
                     .accessibilityLabel("First place")
             }
             AvatarInitials(name: entry.name, size: 36, tint: entry.isCurrentUser ? Color.ma.primary : Color.ma.reasoning)
@@ -142,12 +142,7 @@ struct LeaderboardRow: View {
                 .foregroundStyle(Color.ma.textMuted)
         }
         .padding(MASpacing.md)
-        .background(entry.isCurrentUser ? Color.ma.bgSelected : Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(entry.isCurrentUser ? Color.ma.primary : Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(selected: entry.isCurrentUser, fill: Color.ma.bgSurface, radius: MARadius.md)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Rank \(entry.rank), \(entry.name)\(entry.isCurrentUser ? ", you" : ""), \(entry.xp) XP")
     }

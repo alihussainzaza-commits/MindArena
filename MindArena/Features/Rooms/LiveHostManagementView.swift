@@ -339,17 +339,9 @@ struct LiveHostManagementView: View {
                 Button(role: .destructive) {
                     model.showEndConfirmation = true
                 } label: {
-                    Label("End game for everyone", systemImage: "stop.fill")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: MASize.buttonLarge)
-                        .foregroundStyle(Color.ma.textError)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                                .stroke(Color.ma.textError, lineWidth: 1)
-                        )
+                    ButtonLabel(title: "End game for everyone", icon: "stop.fill", style: .destructive)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
         .sheet(isPresented: $showShare) {
@@ -453,12 +445,7 @@ private struct LivePlayerRow: View {
         }
         .padding(.horizontal, MASpacing.md)
         .padding(.vertical, MASpacing.sm)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
     }
 
     private var statusText: String {
@@ -490,15 +477,9 @@ struct EndGameSheet: View {
                         dismiss()
                         onConfirm()
                     } label: {
-                        Label("Confirm and show standings", systemImage: "stop.fill")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: MASize.buttonLarge)
-                            .foregroundStyle(Color.ma.textOnPrimary)
-                            .background(Color.ma.wrong)
-                            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+                        ButtonLabel(title: "Confirm and show standings", icon: "stop.fill", style: .destructive)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     SecondaryButton("Keep playing") { dismiss() }
                 }
             }

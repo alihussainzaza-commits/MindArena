@@ -53,8 +53,7 @@ private struct HostLiveView: View {
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Tournament")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Tournament")
         .task { await model.listen() }
         .task { await model.tick() }
     }

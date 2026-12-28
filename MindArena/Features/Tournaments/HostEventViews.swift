@@ -47,7 +47,7 @@ struct HostEventsView: View {
                                     detail: "\(tournament.scheduleText) · \(tournament.registrationText)",
                                     icon: "trophy", tint: tournament.category.color, trailing: "Manage")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                 }
             }
@@ -160,7 +160,7 @@ struct HostEventManagementView: View {
         } label: {
             ListRow(title: title, icon: icon, tint: Color.ma.general, trailing: "Open")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }
 
@@ -216,7 +216,7 @@ struct HostRegistrationsView: View {
                                     .accessibilityLabel("Remove \(registration.name)")
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .listRowBackground(Color.ma.bgSurface)
                     }
                 }

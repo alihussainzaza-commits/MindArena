@@ -83,7 +83,7 @@ struct LockedRow: View {
             ListRow(title: reward.unlockTitle, detail: "Reach level \(reward.level) to unlock",
                     icon: "lock.fill", tint: Color.ma.bgDisabled, trailing: "Level \(reward.level)")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityHint("Locked. Shows all the levels")
     }
 }

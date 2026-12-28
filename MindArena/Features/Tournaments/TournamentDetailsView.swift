@@ -112,7 +112,7 @@ struct TournamentRegistrationView: View {
                     NavigationLink(value: TournamentRoute.bracket(tournament)) {
                         ButtonLabel(title: "Watch the bracket", icon: "square.grid.3x3")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 } else {
                     PrimaryButton(model.isWorking ? "Registering…" : "Register for \(tournament.name)",
                                   icon: "person.badge.plus",
@@ -214,8 +214,7 @@ private struct PlayerTournamentView: View {
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle(tournament.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(tournament.name)
         .sheet(isPresented: $showWithdraw) {
             WithdrawSheet(tournament: tournament) {
                 Task {
@@ -264,17 +263,9 @@ struct DestructiveButton: View {
 
     var body: some View {
         Button(role: .destructive, action: action) {
-            HStack(spacing: MASpacing.sm) {
-                if let icon { Image(systemName: icon) }
-                Text(title).font(.headline)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: MASize.buttonLarge)
-            .foregroundStyle(Color.ma.textOnPrimary)
-            .background(Color.ma.wrong)
-            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+            ButtonLabel(title: title, icon: icon, style: .destructive)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }
 

@@ -55,7 +55,7 @@ struct PlayerHomeView: View {
                                     icon: "trophy", tint: Color.ma.general, trailing: "View")
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
 
                 section("Practice by category") {
@@ -64,7 +64,7 @@ struct PlayerHomeView: View {
                             NavigationLink(value: HomeRoute.category(category)) {
                                 CategoryTile(category: category)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                         }
                     }
                 }
@@ -73,18 +73,18 @@ struct PlayerHomeView: View {
                     NavigationLink(value: nextEvent.isRegistered ? TournamentRoute.details(nextEvent) : .registration(nextEvent)) {
                         nextEventCard(nextEvent)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
 
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Play")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Play")
         .navigationDestination(for: HomeRoute.self) { destination(for: $0) }
         .roomDestinations()
         .tournamentDestinations()
@@ -238,12 +238,7 @@ struct CategoryTile: View {
         }
         .padding(MASpacing.md)
         .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(Color.ma.bgSurface, radius: MARadius.lg)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(category.name). \(category.detail)")
     }

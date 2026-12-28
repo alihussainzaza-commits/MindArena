@@ -73,7 +73,7 @@ struct AdminDashboardView: View {
                                     icon: "person.badge.key", tint: Color.ma.language, trailing: "Manage")
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
 
                 VStack(alignment: .leading, spacing: MASpacing.md) {
@@ -116,12 +116,7 @@ struct AuditRow: View {
             Spacer()
         }
         .padding(MASpacing.md)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
         .accessibilityElement(children: .combine)
     }
 }

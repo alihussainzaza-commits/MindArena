@@ -53,13 +53,13 @@ struct LevelsInfoView: View {
                 }
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Levels & XP")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Levels & XP")
     }
 
     // e.g. "1st 80 · 2nd 60 · 3rd 40 · 4th+ 20"
@@ -131,12 +131,7 @@ struct LevelRow: View {
             Spacer(minLength: 0)
         }
         .padding(MASpacing.md)
-        .background(isCurrent ? Color.ma.bgSelected : Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(isCurrent ? Color.ma.primary : Color.ma.borderInk, lineWidth: isCurrent ? 2 : 1)
-        )
+        .cardSurface(selected: isCurrent, fill: Color.ma.bgSurface, radius: MARadius.md)
         .accessibilityElement(children: .combine)
     }
 }

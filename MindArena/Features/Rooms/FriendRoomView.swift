@@ -27,7 +27,7 @@ struct FriendRoomSection: View {
                                 icon: "person.2.badge.plus", tint: Color.ma.language,
                                 trailing: openRoom == nil ? "Create" : "Open")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 } else {
                     LockedRow(reward: .quickLearner)
                 }
@@ -62,8 +62,7 @@ struct FriendRoomFlow: View {
         NavigationStack(path: $router.path) {
             HostRoomSettingsView()
                 .maScreenBackground()
-                .navigationTitle("Friend room")
-                .navigationBarTitleDisplayMode(.inline)
+                .screenTitle("Friend room", always: true)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Close") { dismiss() }

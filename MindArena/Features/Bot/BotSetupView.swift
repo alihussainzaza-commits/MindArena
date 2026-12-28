@@ -60,9 +60,7 @@ struct BotSetupView: View {
                 .accessibilityLabel("Category")
                 .accessibilityValue(categoryName)
                 .padding(.horizontal, MASpacing.md)
-                .background(Color.ma.bgSurface)
-                .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous).stroke(Color.ma.borderInk, lineWidth: 1))
+                .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
             }
 
             VStack(alignment: .leading, spacing: MASpacing.sm) {
@@ -94,7 +92,7 @@ struct BotSetupView: View {
                 NavigationLink(value: BotRoute.history) {
                     ButtonLabel(title: "View previous bot matches", icon: "clock.arrow.circlepath", style: .secondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
         // Extra room at the bottom so the tab bar doesn't cover the last button.

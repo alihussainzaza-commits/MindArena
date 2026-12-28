@@ -72,18 +72,18 @@ struct CategoryQuizzesView: View {
                     extraMode(.problemSolver, quiz: .marathon(category.token), icon: "figure.run")
                     extraMode(.deepThinker, quiz: .speedRound(category.token), icon: "bolt.fill")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
 
                 quizList
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle(category.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(category.name)
         .task {
             quizzes = await model.quizzes(for: category.token)
             isLoading = false
@@ -121,7 +121,7 @@ struct CategoryQuizzesView: View {
                         }
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
     }

@@ -33,21 +33,16 @@ struct ListRow: View {
                         .foregroundStyle(Color.ma.textMuted)
                 }
             }
-            Spacer()
+            Spacer(minLength: MASpacing.sm)
             Text(trailing)
-                .font(MAFont.caption.weight(.medium))
+                .font(MAFont.caption.weight(.bold))
                 .foregroundStyle(Color.ma.textLink)
             Image(systemName: "chevron.right")
                 .font(.caption)
                 .foregroundStyle(Color.ma.textMuted)
         }
         .padding(MASpacing.md)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
         .accessibilityElement(children: .combine)
     }
 }

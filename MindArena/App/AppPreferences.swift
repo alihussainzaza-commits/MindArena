@@ -59,6 +59,7 @@ struct AppPreferencesModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .dynamicTypeSize((TextSizePref(rawValue: textSizeRaw) ?? .medium).applied(to: systemSize))
+            .fontDesign(.rounded)
             .environment(\.appBackground, allowedBackground)
             .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
             .transaction { transaction in

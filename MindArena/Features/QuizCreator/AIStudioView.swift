@@ -267,7 +267,7 @@ private struct EditAIQuestionSheet: View {
                                     .foregroundStyle(question.correctIndex == index ? Color.ma.textCorrect : Color.ma.textMuted)
                                     .frame(width: MASize.hitTarget, height: MASize.hitTarget)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             .accessibilityLabel("Mark \(LiveQuestion.letters[index]) as correct")
                             TextField("Answer \(LiveQuestion.letters[index])", text: $question.options[index])
                         }
@@ -277,8 +277,7 @@ private struct EditAIQuestionSheet: View {
                     TextField("Explanation", text: $question.explanation, axis: .vertical)
                 }
             }
-            .navigationTitle("Edit AI question")
-            .navigationBarTitleDisplayMode(.inline)
+            .screenTitle("Edit AI question", always: true)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

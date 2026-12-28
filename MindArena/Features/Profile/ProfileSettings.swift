@@ -78,16 +78,16 @@ struct AccountDetailsView: View {
                                 icon: "trash", tint: Color.ma.creativity, trailing: "Delete")
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Account details")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Account details")
         .onAppear {
             // Fill the fields with the current values.
             if let user = session.currentUser {
@@ -147,7 +147,7 @@ private struct AvatarColorCard: View {
                 .padding(4)
                 .overlay { Circle().stroke(isSelected ? Color.ma.textPrimary : .clear, lineWidth: 2) }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(name(of: option))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -224,13 +224,13 @@ struct AccessibilitySettingsView: View {
                 }
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Preferences")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Preferences")
         .onChange(of: reducedMotion) { mirrorToProfile() }
         .onChange(of: soundOn) {
             mirrorToProfile()

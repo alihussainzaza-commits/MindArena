@@ -122,14 +122,13 @@ struct CreateChallengeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                ScreenHeader(contextLabel: "Challenge Host · Event settings", title: "Set up a challenge")
+            ScreenHeader(contextLabel: "Challenge Host · Event settings", title: "Set up a challenge") {
                 SegmentedTabs(options: [Kind.room, .tournament],
                               titleFor: { $0 == .room ? "Game room" : "Tournament" },
                               selection: $kind)
+                    .padding(.top, MASpacing.sm)
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.top, MASpacing.lg)
             .maReadableWidth()
 
             switch kind {
@@ -138,8 +137,7 @@ struct CreateChallengeView: View {
             }
         }
         .maScreenBackground()
-        .navigationTitle("Create")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Create")
     }
 }
 

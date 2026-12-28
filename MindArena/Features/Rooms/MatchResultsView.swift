@@ -120,7 +120,7 @@ struct LiveMatchView: View {
             NavigationLink(value: MatchRoute.results) {
                 ButtonLabel(title: "Continue to match summary", icon: "flag.checkered")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
     }
 }
@@ -186,7 +186,7 @@ struct MatchResultsView: View {
                         NavigationLink(value: MatchRoute.answerReview) {
                             ButtonLabel(title: "Review answers", icon: "list.bullet.clipboard", style: .secondary)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                 }
             } else {
@@ -210,7 +210,7 @@ struct StandingRow: View {
                 .frame(width: 24)
             if standing.place == 1 {
                 Image(systemName: "crown.fill")
-                    .foregroundStyle(Color.ma.general)
+                    .foregroundStyle(Color.ma.gold)
                     .accessibilityLabel("Winner")
             }
             Text(standing.isCurrentUser ? "\(standing.name) (you)" : standing.name)
@@ -222,12 +222,7 @@ struct StandingRow: View {
                 .foregroundStyle(Color.ma.textMuted)
         }
         .padding(MASpacing.md)
-        .background(standing.isCurrentUser ? Color.ma.bgSelected : Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(standing.isCurrentUser ? Color.ma.primary : Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(selected: standing.isCurrentUser, fill: Color.ma.bgSurface, radius: MARadius.md)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Place \(standing.place), \(standing.name)\(standing.isCurrentUser ? ", you" : ""), \(standing.points) points")
     }

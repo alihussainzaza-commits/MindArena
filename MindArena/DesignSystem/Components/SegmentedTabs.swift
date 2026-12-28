@@ -21,24 +21,20 @@ struct SegmentedTabs<T: Hashable>: View {
                     selection = option
                 } label: {
                     Text(titleFor(option))
-                        .font(MAFont.caption.weight(.semibold))
+                        .font(MAFont.body.weight(.bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, MASpacing.sm)
-                        .foregroundStyle(isSelected ? Color.ma.textOnPrimary : Color.ma.textMuted)
+                        .frame(minHeight: 40)
+                        .foregroundStyle(isSelected ? Color.ma.textOnPrimary : Color.ma.textPrimary)
                         .background(isSelected ? Color.ma.primary : Color.clear)
-                        .clipShape(RoundedRectangle(cornerRadius: MARadius.sm, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
+                .buttonStyle(.pressable)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .padding(MASpacing.xs)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .background(Color.ma.bgHighlight, in: RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
     }
 }

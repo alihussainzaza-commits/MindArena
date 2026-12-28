@@ -14,27 +14,26 @@ struct MetricTile: View {
     var icon: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MASpacing.xs) {
+        VStack(spacing: 2) {
             if let icon {
                 Image(systemName: icon)
-                    .foregroundStyle(Color.ma.highlight)
+                    .font(.headline)
+                    .foregroundStyle(Color.ma.textAccent)
             }
             Text(value)
                 .font(MAFont.stat)
                 .monospacedDigit()
                 .foregroundStyle(Color.ma.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Text(label)
                 .font(MAFont.caption)
                 .foregroundStyle(Color.ma.textMuted)
+                .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity, minHeight: 77, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 77, maxHeight: .infinity)
         .padding(MASpacing.md)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
         // Read the whole tile as one item for VoiceOver.
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(value) \(label)")

@@ -148,8 +148,7 @@ struct CreateTournamentView: View {
         .frame(maxWidth: MASpacing.readableWidth)
         .frame(maxWidth: .infinity)
         .maScreenBackground()
-        .navigationTitle(model.editing == nil ? "Create" : "Edit event")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(model.editing == nil ? "Create" : "Edit event", always: true)
         .onAppear {
             if model.editing == nil && model.settings.name.isEmpty {
                 model.settings.name = String("\(hostName)'s cup".prefix(30))

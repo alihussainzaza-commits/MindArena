@@ -69,11 +69,10 @@ struct GuestJoinView: View {
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Guest join")
+        .screenTitle("Guest join")
         // An error from another screen shouldn't show up here.
         .onAppear { session.authErrorMessage = nil }
-        .navigationBarTitleDisplayMode(.inline)
-    }
+            }
 }
 
 #Preview {

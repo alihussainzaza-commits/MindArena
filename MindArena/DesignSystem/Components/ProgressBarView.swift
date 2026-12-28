@@ -14,13 +14,13 @@ struct ProgressBarView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.ma.bgSelected)
+                Capsule().fill(Color.ma.bgHighlight)
                 Capsule()
                     .fill(Color.ma.highlight)
                     .frame(width: geo.size.width * min(max(value, 0), 1))
             }
         }
-        .frame(height: 8)
+        .frame(height: 10)
         .accessibilityValue("\(Int(min(max(value, 0), 1) * 100)) percent")
     }
 }

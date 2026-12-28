@@ -72,7 +72,7 @@ struct CreatorDashboardView: View {
                         } label: {
                             QuizRowCard(quiz: quiz)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                 }
             }
@@ -118,12 +118,7 @@ struct QuizRowCard: View {
                 .foregroundStyle(statusColor)
         }
         .padding(MASpacing.md)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
         .accessibilityElement(children: .combine)
     }
 

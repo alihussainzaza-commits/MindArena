@@ -299,13 +299,13 @@ struct ShareRoomCodeView: View {
                     .background(Color.ma.bgHighlight)
                     .clipShape(RoundedRectangle(cornerRadius: MARadius.hero, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel(copied ? "Room code \(room.code), copied" : "Room code \(room.code). Double tap to copy")
 
                 ShareLink(item: inviteText) {
                     ButtonLabel(title: "Share invite", icon: "square.and.arrow.up")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
 
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
                     RoomSectionHeader(title: "What players see")
@@ -361,15 +361,9 @@ struct RemovePlayerSheet: View {
                         onConfirm(reason)
                         dismiss()
                     } label: {
-                        Label("Confirm removal", systemImage: "person.badge.minus")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: MASize.buttonLarge)
-                            .foregroundStyle(Color.ma.textOnPrimary)
-                            .background(Color.ma.wrong)
-                            .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+                        ButtonLabel(title: "Confirm removal", icon: "person.badge.minus", style: .destructive)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     SecondaryButton("Keep player") { dismiss() }
                 }
             }

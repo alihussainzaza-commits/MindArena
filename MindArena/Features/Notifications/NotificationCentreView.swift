@@ -86,7 +86,7 @@ struct NotificationCentreView: View {
                         } label: {
                             NotificationRow(item: item)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                 }
             }
@@ -136,12 +136,7 @@ private struct NotificationRow: View {
             Spacer()
         }
         .padding(MASpacing.md)
-        .background(item.isRead ? Color.ma.bgSurface : Color.ma.bgSelected)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(item.isRead ? Color.ma.borderInk : Color.ma.primary, lineWidth: 1)
-        )
+        .cardSurface(selected: !item.isRead, selectedFill: Color.ma.bgSelected)
         .accessibilityElement(children: .combine)
         .accessibilityValue(item.isRead ? "Read" : "Unread")
     }

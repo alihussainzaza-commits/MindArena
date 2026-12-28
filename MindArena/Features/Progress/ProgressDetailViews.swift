@@ -73,9 +73,7 @@ private struct LevelBadgeCard: View {
         }
         .padding(MASpacing.md)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(isEarned ? Color.ma.bgSelected : Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous).stroke(Color.ma.borderInk, lineWidth: 1))
+        .cardSurface(isEarned ? Color.ma.bgSelected : Color.ma.bgSurface, radius: MARadius.lg)
         .accessibilityElement(children: .combine)
     }
 }
@@ -104,7 +102,6 @@ private struct BadgeCard: View {
             if let goal = nextGoal, goal > 1 {
                 ProgressBarView(value: Double(progress.current) / Double(goal))
                     // The empty part has the same colour as an earned card.
-                    .overlay(Capsule().stroke(Color.ma.borderInk, lineWidth: 1))
                 Text("\(progress.current)/\(goal)\(progress.isEarned ? " to \(nextTierName)" : "")")
                     .font(MAFont.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(Color.ma.textMuted)
@@ -112,12 +109,7 @@ private struct BadgeCard: View {
         }
         .padding(MASpacing.md)
         .frame(maxWidth: .infinity, minHeight: 170, maxHeight: .infinity, alignment: .topLeading)
-        .background(progress.isEarned ? Color.ma.bgSelected : Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
+        .cardSurface(progress.isEarned ? Color.ma.bgSelected : Color.ma.bgSurface, radius: MARadius.lg)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(progress.badge.title), \(statusText)")
         .accessibilityValue(nextGoal.map { "\(progress.current) of \($0)" } ?? "Complete")
@@ -227,7 +219,7 @@ struct MatchHistoryView: View {
             } else {
                 ForEach(entries) { entry in
                     NavigationLink(value: ProgressRoute.game(entry)) { HistoryRow(entry: entry) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                 }
             }
         }
@@ -292,7 +284,7 @@ struct PastGameDetailsView: View {
                         ButtonLabel(title: "Invite \(rival.name.split(separator: " ").first.map(String.init) ?? rival.name) for a rematch",
                                     icon: "person.badge.plus", style: .secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
         }

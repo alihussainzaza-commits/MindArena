@@ -35,7 +35,8 @@ struct QuizPracticeView: View {
                     }
                 }
                 .padding(.horizontal, MASpacing.page)
-                .padding(.vertical, MASpacing.lg)
+                .padding(.top, MASpacing.xs)
+                .padding(.bottom, MASpacing.xl)
                 .frame(maxWidth: MASpacing.readableWidth)
                 .frame(maxWidth: .infinity)
             }
@@ -43,8 +44,7 @@ struct QuizPracticeView: View {
                                     correctIndex: model.question?.correctIndex, scroll: proxy))
         }
         .maScreenBackground()
-        .navigationTitle(model.quiz.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(model.quiz.title)
         .task { await model.load() }
         .task { await model.run() }
         .onChange(of: model.result) { _, result in

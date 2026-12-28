@@ -30,13 +30,13 @@ struct LanguageGameView: View {
                 }
             }
             .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
+            .padding(.top, MASpacing.xs)
+            .padding(.bottom, MASpacing.xl)
             .frame(maxWidth: MASpacing.readableWidth)
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Language")
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle("Language")
         .onChange(of: model.result) { _, result in
             if let result { session.addXP(result.xp) }
         }
@@ -109,15 +109,15 @@ struct WordFlow: View {
     var body: some View {
         FlowLayout(spacing: MASpacing.sm) {
             ForEach(words) { word in
-                Button(word.text) { onTap(word) }
-                    .font(MAFont.body.weight(.medium))
-                    .foregroundStyle(style == .placed ? Color.ma.textOnPrimary : Color.ma.textPrimary)
-                    .padding(.horizontal, MASpacing.md)
-                    .frame(minHeight: MASize.hitTarget)
-                    .background(style == .placed ? Color.ma.language : Color.ma.bgSurface)
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(Color.ma.borderInk, lineWidth: style == .placed ? 0 : 1))
-                    .buttonStyle(.plain)
+                Button { onTap(word) } label: {
+                    Text(word.text)
+                        .font(MAFont.body.weight(.bold))
+                        .foregroundStyle(style == .placed ? Color.ma.textOnPrimary : Color.ma.textPrimary)
+                        .padding(.horizontal, MASpacing.lg)
+                        .frame(minHeight: MASize.hitTarget)
+                        .cardSurface(style == .placed ? Color.ma.language : Color.ma.bgSurface, radius: MARadius.tile)
+                }
+                    .buttonStyle(.pressable)
                     .accessibilityHint(style == .placed ? "Removes the word" : "Adds the word")
             }
         }

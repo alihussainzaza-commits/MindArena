@@ -71,7 +71,7 @@ struct HostDashboardView: View {
                                         detail: "\(event.scheduleText) · \(event.registrationText)",
                                         icon: "trophy", tint: Color.ma.general, trailing: "Manage")
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                         }
                     }
                 }

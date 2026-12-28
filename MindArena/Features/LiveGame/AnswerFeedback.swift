@@ -44,12 +44,7 @@ struct AnswerFeedbackCard<Footer: View>: View {
             .padding(MASpacing.card)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous)
-                .stroke(tint, lineWidth: 2)
-        )
+        .cardSurface(radius: MARadius.lg)
         .scaleEffect(appeared || reduceMotion ? 1 : 0.94)
         .opacity(appeared || reduceMotion ? 1 : 0)
         .onAppear {
@@ -139,7 +134,7 @@ struct AnswerFeedbackCard<Footer: View>: View {
     private var explanation: some View {
         HStack(alignment: .top, spacing: MASpacing.md) {
             Image(systemName: "lightbulb.fill")
-                .foregroundStyle(Color.ma.general)
+                .foregroundStyle(Color.ma.gold)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Why this is right")

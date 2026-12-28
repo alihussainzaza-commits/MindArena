@@ -139,7 +139,7 @@ struct AdminReviewQueueView: View {
                                         tint: question.category.color,
                                         trailing: question.status == .pending ? "Review" : "View")
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             .accessibilityAddTraits(isSplit && model.selected?.id == question.id ? .isSelected : [])
                             .overlay(
                                 RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)

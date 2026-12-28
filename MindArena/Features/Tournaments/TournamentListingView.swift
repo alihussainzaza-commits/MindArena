@@ -81,7 +81,7 @@ struct TournamentListingView: View {
                                             icon: "trophy", tint: tournament.category.color,
                                             trailing: "View details")
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.pressable)
                             }
                         }
                     }
@@ -146,7 +146,7 @@ struct TournamentListingView: View {
                 NavigationLink(value: route(for: tournament)) {
                     ButtonLabel(title: "View tournament", icon: "trophy")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
     }

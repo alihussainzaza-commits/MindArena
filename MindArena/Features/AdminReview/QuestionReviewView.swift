@@ -164,7 +164,7 @@ struct QuestionReviewView: View {
                     .frame(minHeight: MASize.hitTarget)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
             }
         }
