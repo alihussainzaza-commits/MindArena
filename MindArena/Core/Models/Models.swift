@@ -61,7 +61,7 @@ enum UserRole: String, Codable, CaseIterable, Identifiable {
 // MARK: - Categories
 
 // Each category has its own colour.
-enum CategoryToken: String, Codable {
+enum CategoryToken: String, Codable, CaseIterable {
     case reasoning, memory, creativity, language, general
 
     var color: Color {
@@ -154,6 +154,15 @@ struct AppUser: Identifiable, Hashable {
 
     // Settings saved on the device and copied here.
     var prefs: UserPrefs = .init()
+
+    // Admins don't play, so nothing is locked for them.
+    func has(_ reward: LevelReward) -> Bool {
+        role == .admin || reward.isUnlocked(atLevel: level)
+    }
+
+    var avatarTint: Color {
+        has(.sharpThinker) ? (prefs.avatarColor?.color ?? Color.ma.primary) : Color.ma.primary
+    }
 }
 
 // The user's accessibility and practice settings.
@@ -162,6 +171,8 @@ struct UserPrefs: Hashable {
     var reducedMotion: Bool = false
     var soundOn: Bool = true
     var textSize: TextSizePref = .medium
+    // nil is the normal orange. Unlocked at level 5.
+    var avatarColor: CategoryToken?
 }
 
 // Age range only changes the recommended practice difficulty. We don't store a birthday.

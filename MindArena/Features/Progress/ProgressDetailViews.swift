@@ -14,6 +14,9 @@ struct BadgesView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.isPadLayout) private var isPad
     @State private var model = ProgressViewModel()
+    @Environment(SessionStore.self) private var session: SessionStore?
+
+    private var level: Int { session?.currentUser?.level ?? 1 }
 
     private var columns: [GridItem] {
         // One badge per row when the text is very large.
@@ -35,6 +38,11 @@ struct BadgesView: View {
                 ProgressStatusView(state: model.state) { Task { await model.load() } }
             }
 
+            RoomSectionHeader(title: "Level badges · \(level) of \(LevelReward.allCases.count)")
+            LazyVGrid(columns: columns, spacing: MASpacing.md) {
+                ForEach(LevelReward.allCases) { LevelBadgeCard(reward: $0, isEarned: $0.isUnlocked(atLevel: level)) }
+            }
+
             InfoNote(text: "Keep going after a badge: 3 times the goal makes it Silver and 5 times makes it Gold.",
                      icon: "medal")
 
@@ -42,6 +50,33 @@ struct BadgesView: View {
                      icon: "info.circle")
         }
         .task { await model.load() }
+    }
+}
+
+// The badge of one level, with the xp it needs.
+private struct LevelBadgeCard: View {
+    let reward: LevelReward
+    let isEarned: Bool
+
+    var body: some View {
+        HStack(spacing: MASpacing.sm) {
+            LevelBadge(reward: reward, size: 44, isUnlocked: isEarned)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(reward.title)
+                    .font(MAFont.rowTitle)
+                    .foregroundStyle(Color.ma.textPrimary)
+                Text(isEarned ? "Level \(reward.level)" : "\(reward.xpNeeded.formatted()) XP")
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(MASpacing.md)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(isEarned ? Color.ma.bgSelected : Color.ma.bgSurface)
+        .clipShape(RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: MARadius.lg, style: .continuous).stroke(Color.ma.borderInk, lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 }
 

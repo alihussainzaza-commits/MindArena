@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-// Everything to play in one category. The level is picked at the top,
+// Everything to play in one category. The difficulty is picked at the top,
 // then one tap starts a random mix, the mini-game or a quiz.
 struct CategoryQuizzesView: View {
     let category: Category
@@ -27,6 +27,11 @@ struct CategoryQuizzesView: View {
         }
     }
 
+    // Experienced players are advised to try Hard. Nothing is locked here.
+    private var suggestsHard: Bool {
+        (session?.currentUser?.level ?? 1) >= 5 && level != .hard
+    }
+
     private var level: Difficulty { picked ?? recommended }
     private var mix: QuizSummary { .randomMix(category.token) }
 
@@ -38,7 +43,7 @@ struct CategoryQuizzesView: View {
                              subtitle: category.detail)
 
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
-                    Text("Level")
+                    Text("Difficulty")
                         .font(MAFont.section)
                         .foregroundStyle(Color.ma.textPrimary)
                     SegmentedTabs(options: Difficulty.allCases, titleFor: \.title,
@@ -46,6 +51,11 @@ struct CategoryQuizzesView: View {
                     Text(levelNote)
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
+                    if suggestsHard {
+                        Label("You're level \(session?.currentUser?.level ?? 5). Try Hard for a bigger challenge.", systemImage: "flame")
+                            .font(MAFont.caption)
+                            .foregroundStyle(Color.ma.textLink)
+                    }
                 }
 
                 VStack(spacing: MASpacing.sm) {
@@ -59,6 +69,8 @@ struct CategoryQuizzesView: View {
                                     icon: category.icon, tint: category.color, trailing: "Play")
                         }
                     }
+                    extraMode(.problemSolver, quiz: .marathon(category.token), icon: "figure.run")
+                    extraMode(.deepThinker, quiz: .speedRound(category.token), icon: "bolt.fill")
                 }
                 .buttonStyle(.plain)
 
@@ -75,6 +87,20 @@ struct CategoryQuizzesView: View {
         .task {
             quizzes = await model.quizzes(for: category.token)
             isLoading = false
+        }
+    }
+
+    // A way to play that a level unlocks.
+    @ViewBuilder
+    private func extraMode(_ reward: LevelReward, quiz: QuizSummary, icon: String) -> some View {
+        if session?.currentUser?.has(reward) ?? false {
+            let seconds = QuizPracticeViewModel.seconds(for: level, quizTime: quiz.timePerQuestion)
+            NavigationLink(value: HomeRoute.quiz(quiz, level)) {
+                ListRow(title: reward.unlockTitle, detail: "\(quiz.questionCount) random questions, \(seconds)s each",
+                        icon: icon, tint: category.color, trailing: "Play")
+            }
+        } else {
+            LockedRow(reward: reward)
         }
     }
 
@@ -103,7 +129,7 @@ struct CategoryQuizzesView: View {
     private var levelNote: String {
         let seconds = QuizPracticeViewModel.seconds(for: level, quizTime: mix.timePerQuestion)
         let note = "\(level.blurb) · \(seconds)s and \(level.basePoints) points per question"
-        return level == recommended ? note + " · recommended for you" : note
+        return level == recommended && !suggestsHard ? note + " · recommended for you" : note
     }
 
     // Shows what the level changes in this game.

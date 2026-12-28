@@ -296,7 +296,8 @@ final class FirebaseAuthService: AuthServiceProtocol {
             "ageRange": prefs.ageRange.rawValue,
             "reducedMotion": prefs.reducedMotion,
             "soundOn": prefs.soundOn,
-            "textSize": prefs.textSize.rawValue
+            "textSize": prefs.textSize.rawValue,
+            "avatarColor": prefs.avatarColor?.rawValue ?? ""
         ]
     }
 
@@ -310,8 +311,9 @@ final class FirebaseAuthService: AuthServiceProtocol {
             isGuest: data["isGuest"] as? Bool ?? false
         )
         user.pendingRoleRequest = (data["pendingRoleRequest"] as? String).flatMap(UserRole.init)
-        user.level = data["level"] as? Int ?? 1
         user.totalXP = data["totalXP"] as? Int ?? 0
+        // Worked out from the xp, so the level can't be different from it.
+        user.level = LevelSystem.level(for: user.totalXP)
         user.weeklyXP = data["weeklyXP"] as? Int ?? 0
         user.categoryXP = data["categoryXP"] as? [String: Int] ?? [:]
         if let prefs = data["prefs"] as? [String: Any] {
@@ -319,6 +321,7 @@ final class FirebaseAuthService: AuthServiceProtocol {
             user.prefs.reducedMotion = prefs["reducedMotion"] as? Bool ?? false
             user.prefs.soundOn = prefs["soundOn"] as? Bool ?? true
             user.prefs.textSize = (prefs["textSize"] as? String).flatMap(TextSizePref.init) ?? .medium
+            user.prefs.avatarColor = (prefs["avatarColor"] as? String).flatMap(CategoryToken.init)
         }
         return user
     }

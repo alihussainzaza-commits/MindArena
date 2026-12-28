@@ -28,7 +28,7 @@ struct MindArenaApp: App {
         WindowGroup {
             ContentView()
                 .environment(session)
-                .modifier(AppPreferencesModifier())
+                .modifier(AppPreferencesModifier(user: session.currentUser))
         }
     }
 }

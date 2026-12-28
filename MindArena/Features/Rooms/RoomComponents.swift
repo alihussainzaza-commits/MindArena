@@ -229,12 +229,21 @@ struct LobbyPlayerRow: View {
     var body: some View {
         AdaptiveStack {
             AvatarInitials(name: player.nickname, size: 40,
-                           tint: isCurrentUser ? Color.ma.primary : Color.ma.reasoning)
+                           tint: isCurrentUser ? Color.ma.primary : Color.ma.reasoning,
+                           hasGoldRing: LevelReward.mastermind.isUnlocked(atLevel: player.level))
             VStack(alignment: .leading, spacing: 2) {
-                Text(isCurrentUser ? "\(player.nickname) (you)" : player.nickname)
-                    .font(MAFont.rowTitle)
-                    .foregroundStyle(Color.ma.textPrimary)
-                Text("Level \(player.level)")
+                HStack(spacing: MASpacing.xs) {
+                    Text(isCurrentUser ? "\(player.nickname) (you)" : player.nickname)
+                        .font(MAFont.rowTitle)
+                        .foregroundStyle(Color.ma.textPrimary)
+                    if LevelReward.arenaMaster.isUnlocked(atLevel: player.level) {
+                        Image(systemName: "crown.fill")
+                            .font(.caption)
+                            .foregroundStyle(Color.ma.general)
+                            .accessibilityLabel("MindArena Master")
+                    }
+                }
+                Text("Level \(player.level) · \(LevelSystem.title(forLevel: player.level))")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
             }

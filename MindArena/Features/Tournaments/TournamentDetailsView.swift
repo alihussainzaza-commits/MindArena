@@ -193,6 +193,7 @@ private struct PlayerTournamentView: View {
                     ScreenHeader(contextLabel: "Player · My tournament", title: tournament.name,
                                  subtitle: "Hosted by \(tournament.hostName) · \(tournament.questionsPerRound) questions, \(tournament.timerSeconds) sec each")
                     TournamentStatusCard(model: model)
+                    LevelUpCard()
                 }
                 .padding(.horizontal, MASpacing.page)
 

@@ -42,6 +42,8 @@ struct AccountDetailsView: View {
                                 keyboard: .emailAddress, textContentType: .emailAddress)
                 }
 
+                AvatarColorCard()
+
                 Label("A new email is only used after you verify it.",
                       systemImage: "info.circle")
                     .font(MAFont.caption)
@@ -107,6 +109,58 @@ struct AccountDetailsView: View {
             savedMessage = "Account saved. Check \(newEmail) to confirm the new email."
         }
         withAnimation { showSaved = true }
+    }
+}
+
+// The colour behind the user's initials, unlocked with a level.
+private struct AvatarColorCard: View {
+    @Environment(SessionStore.self) private var session
+
+    // nil is the normal orange.
+    private let options: [CategoryToken?] = [nil] + CategoryToken.allCases
+
+    var body: some View {
+        if let user = session.currentUser {
+            if user.has(.sharpThinker) {
+                CardView {
+                    VStack(alignment: .leading, spacing: MASpacing.md) {
+                        Text("Avatar colour")
+                            .font(MAFont.rowTitle)
+                            .foregroundStyle(Color.ma.textPrimary)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: MASpacing.sm)], spacing: MASpacing.sm) {
+                            ForEach(options, id: \.self) { option in choice(option, for: user) }
+                        }
+                    }
+                }
+            } else {
+                LockedRow(reward: .sharpThinker)
+            }
+        }
+    }
+
+    private func choice(_ option: CategoryToken?, for user: AppUser) -> some View {
+        let isSelected = user.prefs.avatarColor == option
+        return Button {
+            session.updateProfile { $0.prefs.avatarColor = option }
+        } label: {
+            AvatarInitials(name: user.displayName, size: 44, tint: option?.color ?? Color.ma.primary)
+                .padding(4)
+                .overlay { Circle().stroke(isSelected ? Color.ma.textPrimary : .clear, lineWidth: 2) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name(of: option))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func name(of option: CategoryToken?) -> String {
+        switch option {
+        case nil: "Orange"
+        case .reasoning: "Blue"
+        case .memory: "Purple"
+        case .creativity: "Pink"
+        case .language: "Teal"
+        case .general: "Yellow"
+        }
     }
 }
 

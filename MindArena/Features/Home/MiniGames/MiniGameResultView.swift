@@ -21,6 +21,8 @@ struct MiniGameResultView: View {
                          title: result.isPerfect ? "Perfect run!" : "Challenge complete",
                          subtitle: detail)
 
+            LevelUpCard()
+
             HStack(spacing: MASpacing.md) {
                 MetricTile(value: "+\(result.xp)", label: "Practice XP", icon: "bolt")
                 MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct", icon: "checkmark.circle")

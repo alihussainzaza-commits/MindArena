@@ -92,13 +92,13 @@ final class TournamentLiveModel {
     }
 
     // Moves everything on to the current time.
-    func step(at time: Date = ServerClock.now) {
-        now = time
+    func step(at time: Date? = nil) {
+        now = time ?? ServerClock.now
         guard !isCancelled else {
             stopAnswering()
             return
         }
-        state = snapshot.state(at: time)
+        state = snapshot.state(at: now)
         closeIfOver()
         collectRewards()
         guard isPlayer else { return }

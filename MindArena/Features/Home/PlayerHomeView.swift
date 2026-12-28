@@ -33,6 +33,8 @@ struct PlayerHomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.xl) {
+                LevelUpCard()
+
                 welcomeCard
 
                 section("Game modes") {
@@ -98,7 +100,8 @@ struct PlayerHomeView: View {
         CardView {
             VStack(alignment: .leading, spacing: MASpacing.md) {
                 HStack(spacing: MASpacing.md) {
-                    AvatarInitials(name: user.displayName, size: 52)
+                    AvatarInitials(name: user.displayName, size: 52, tint: user.avatarTint,
+                                   hasGoldRing: user.has(.mastermind))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(user.role.displayName) · \(user.displayName)".uppercased())
                             .font(MAFont.contextLabel)
@@ -108,6 +111,7 @@ struct PlayerHomeView: View {
                             .foregroundStyle(Color.ma.textPrimary)
                     }
                     Spacer()
+                    LevelBadge(reward: LevelSystem.reward(forLevel: user.level), size: 44)
                 }
                 ProgressBarView(value: LevelSystem.progressInLevel(fromTotalXP: user.totalXP))
                 HStack {
@@ -121,6 +125,12 @@ struct PlayerHomeView: View {
                             .font(MAFont.caption)
                             .foregroundStyle(Color.ma.textMuted)
                     }
+                }
+                if user.level < LevelReward.allCases.count {
+                    let next = LevelSystem.reward(forLevel: user.level + 1)
+                    Label("Level \(next.level) unlocks: \(next.unlockTitle)", systemImage: "lock")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textPrimary)
                 }
                 HStack(spacing: MASpacing.md) {
                     Label(user.weeklyRank > 0 ? "Weekly rank #\(user.weeklyRank)" : "Not ranked this week", systemImage: "chart.bar")

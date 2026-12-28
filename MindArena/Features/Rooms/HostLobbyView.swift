@@ -144,7 +144,7 @@ struct HostLobbyView: View {
     var body: some View {
         @Bindable var model = model
         RoomScreen(navigationTitle: "Host lobby", isWide: true) {
-            ScreenHeader(contextLabel: "Challenge Host · Lobby", title: "Your room is ready")
+            ScreenHeader(contextLabel: router.isFriendRoom ? "Friend room · Lobby" : "Challenge Host · Lobby", title: "Your room is ready")
 
             SideBySide {
                 roomCard
@@ -158,7 +158,7 @@ struct HostLobbyView: View {
                     PrimaryButton("Start game", icon: "play.fill", isEnabled: model.canStart) {
                         startGame()
                     }
-                    SecondaryButton("Back to hosting hub", icon: "chevron.left") {
+                    SecondaryButton(router.isFriendRoom ? "Leave the lobby open" : "Back to hosting hub", icon: "chevron.left") {
                         model.stopListening()
                         router.popToRoot()
                     }
@@ -278,7 +278,7 @@ struct ShareRoomCodeView: View {
     var body: some View {
         NavigationStack {
             RoomScreen(navigationTitle: "Share code") {
-                ScreenHeader(contextLabel: "Challenge Host · Invite", title: "Bring your people",
+                ScreenHeader(contextLabel: "\(room.name) · Invite", title: "Bring your people",
                              subtitle: "Share this code with your friends. They can enter it on the welcome screen and join as guests.")
 
                 Button {

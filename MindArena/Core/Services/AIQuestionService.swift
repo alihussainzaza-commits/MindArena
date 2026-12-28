@@ -38,7 +38,7 @@ struct AIQuestionService {
         var lastError: Error = AIError.unavailable
         for name in Self.modelNames {
             do {
-                return try await ask(name, prompt: prompt, count: request.count)
+                return try await ask(name, prompt: prompt, count: request.count, avoiding: existing)
             } catch {
                 lastError = error
             }
@@ -46,7 +46,7 @@ struct AIQuestionService {
         throw lastError
     }
 
-    private func ask(_ modelName: String, prompt: String, count: Int) async throws -> [QuizQuestion] {
+    private func ask(_ modelName: String, prompt: String, count: Int, avoiding existing: [String]) async throws -> [QuizQuestion] {
         let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
             modelName: modelName,
             // Low thinking keeps it quick, quiz questions don't need deep reasoning.
@@ -57,8 +57,7 @@ struct AIQuestionService {
         )
         let response = try await model.generateContent(prompt)
         guard let data = response.text?.data(using: .utf8) else { throw AIError.unavailable }
-        let drafts = try JSONDecoder().decode([Draft].self, from: data)
-        let questions = Self.validQuestions(from: drafts)
+        let questions = try Self.questions(from: data, avoiding: existing)
         guard !questions.isEmpty else { throw AIError.unavailable }
         return Array(questions.prefix(count))
     }
@@ -78,15 +77,17 @@ struct AIQuestionService {
         return lines.joined(separator: "\n")
     }
 
-    // Drops anything broken, e.g. the wrong number of options or a bad answer index.
-    private static func validQuestions(from drafts: [Draft]) -> [QuizQuestion] {
-        drafts.compactMap { draft in
-            let options = draft.options.map(\.trimmed)
-            guard !draft.text.trimmed.isEmpty, options.count == 4, options.allSatisfy({ !$0.isEmpty }),
-                  Set(options).count == 4, (0..<4).contains(draft.correctIndex) else { return nil }
-            return QuizQuestion(id: UUID().uuidString, text: draft.text.trimmed, options: options,
-                                correctIndex: draft.correctIndex, explanation: draft.explanation.trimmed,
-                                isAIGenerated: true)
+    // Drops anything broken, e.g. the wrong number of options or a bad answer index,
+    // and questions the quiz already has.
+    static func questions(from data: Data, avoiding existing: [String] = []) throws -> [QuizQuestion] {
+        var texts = Set(existing.map { $0.trimmed.lowercased() })
+        return try JSONDecoder().decode([Draft].self, from: data).compactMap { draft in
+            let question = QuizQuestion(id: UUID().uuidString, text: draft.text.trimmed,
+                                        options: draft.options.map(\.trimmed), correctIndex: draft.correctIndex,
+                                        explanation: draft.explanation.trimmed, isAIGenerated: true)
+            guard question.options.count == 4, question.isComplete, (0..<4).contains(question.correctIndex),
+                  texts.insert(question.text.lowercased()).inserted else { return nil }
+            return question
         }
     }
 }

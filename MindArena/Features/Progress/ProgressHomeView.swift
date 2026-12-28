@@ -139,6 +139,8 @@ struct ProgressHomeView: View {
         RoomScreen(navigationTitle: "Progress", isWide: isPad) {
             ScreenHeader(contextLabel: "Player · \(user.displayName)", title: "Your progress")
 
+            LevelUpCard()
+
             if model.state == .ready {
                 PadColumns {
                     levelCard
@@ -179,9 +181,12 @@ struct ProgressHomeView: View {
     private var levelCard: some View {
         CardView {
             VStack(alignment: .leading, spacing: MASpacing.sm) {
-                Text("Level \(user.level) · \(LevelSystem.title(forLevel: user.level))")
-                    .font(MAFont.section)
-                    .foregroundStyle(Color.ma.textPrimary)
+                HStack(spacing: MASpacing.md) {
+                    LevelBadge(reward: LevelSystem.reward(forLevel: user.level), size: 44)
+                    Text("Level \(user.level) · \(LevelSystem.title(forLevel: user.level))")
+                        .font(MAFont.section)
+                        .foregroundStyle(Color.ma.textPrimary)
+                }
                 ProgressBarView(value: LevelSystem.progressInLevel(fromTotalXP: user.totalXP))
                 Text(xpText)
                     .font(MAFont.caption)

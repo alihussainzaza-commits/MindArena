@@ -17,7 +17,7 @@ enum FairPlay {
     static func isBoosting(_ plays: [TournamentPlay], now: Date) -> Bool {
         let recent = plays.filter { now.timeIntervalSince($0.joinedAt) < window }
         let matches = Dictionary(grouping: recent) { "\($0.tournamentId)-\($0.round)" }
-        return matches.values.filter(wasGivenAway).count >= limit
+        return matches.values.filter { wasGivenAway($0) }.count >= limit
     }
 
     // True if the loser didn't really play. A close or normal loss never counts.

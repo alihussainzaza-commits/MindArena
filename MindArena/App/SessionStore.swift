@@ -36,6 +36,9 @@ final class SessionStore {
     // to open the new dashboard, so a match isn't closed suddenly.
     private(set) var grantedRole: UserRole?
 
+    // The level the player just reached. The screens show it until it's closed.
+    private(set) var newLevel: LevelReward?
+
     private let auth: AuthServiceProtocol
     private let defaults: UserDefaults
     private var roleTask: Task<Void, Never>?
@@ -129,8 +132,13 @@ final class SessionStore {
         guard var user = currentUser else { return }
         user.totalXP += xp
         user.level = LevelSystem.level(for: user.totalXP)
+        if user.level > (currentUser?.level ?? user.level) {
+            newLevel = LevelSystem.reward(forLevel: user.level)
+        }
         currentUser = user
     }
+
+    func closeNewLevel() { newLevel = nil }
 
     // The weekly rank isn't saved on the profile, so it's worked out from the leaderboard.
     // 0 means not ranked this week.
@@ -207,6 +215,7 @@ final class SessionStore {
         currentUser = nil
         justRequestedRole = nil
         grantedRole = nil
+        newLevel = nil
         clearRoomCode()
         phase = .signedOut
     }

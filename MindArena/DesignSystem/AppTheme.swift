@@ -41,6 +41,22 @@ enum AppBackground: Int, CaseIterable, Identifiable {
         }
     }
 
+    // The level that unlocks it. Default and Black & white are for everyone,
+    // because some people need them to read well.
+    var reward: LevelReward? {
+        switch self {
+        case .standard, .plain: nil
+        case .green: .rookie
+        case .ocean: .curiousChallenger
+        case .violet, .rose: .grandTactician
+        }
+    }
+
+    func isUnlocked(for user: AppUser?) -> Bool {
+        guard let reward, let user else { return true }
+        return user.has(reward)
+    }
+
     // One set for light mode and one for dark mode.
     struct Shades {
         let base, surface, highlight, selected, disabled, border, softBorder: UInt
@@ -98,6 +114,7 @@ extension EnvironmentValues {
 struct AppearanceCard: View {
     @AppStorage(AppPreferences.appearance) private var appearance = AppAppearance.system.rawValue
     @AppStorage(AppPreferences.background) private var background = 0
+    @Environment(SessionStore.self) private var session: SessionStore?
 
     var body: some View {
         CardView {
@@ -113,7 +130,7 @@ struct AppearanceCard: View {
                 Text("Background")
                     .font(MAFont.rowTitle)
                     .foregroundStyle(Color.ma.textPrimary)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: MASpacing.sm)], spacing: MASpacing.sm) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: MASpacing.sm, alignment: .top)], spacing: MASpacing.sm) {
                     ForEach(AppBackground.allCases) { option in swatch(option) }
                 }
             }
@@ -121,9 +138,10 @@ struct AppearanceCard: View {
     }
 
     private func swatch(_ option: AppBackground) -> some View {
-        let isSelected = background == option.rawValue
+        let isUnlocked = option.isUnlocked(for: session?.currentUser)
+        let isSelected = isUnlocked && background == option.rawValue
         return Button {
-            background = option.rawValue
+            if isUnlocked { background = option.rawValue }
         } label: {
             VStack(spacing: MASpacing.xs) {
                 // The light side and the dark side of the background.
@@ -141,6 +159,10 @@ struct AppearanceCard: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.title2)
                             .foregroundStyle(Color.ma.textOnPrimary, Color.ma.primary)
+                    } else if !isUnlocked {
+                        Image(systemName: "lock.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(Color.ma.textPrimary, Color.ma.bgSurface)
                     }
                 }
                 .frame(height: 48)
@@ -148,10 +170,16 @@ struct AppearanceCard: View {
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textPrimary)
                     .multilineTextAlignment(.center)
+                if let reward = option.reward, !isUnlocked {
+                    Text("Level \(reward.level)")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
+                }
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(option.title) background")
+        .accessibilityLabel(isUnlocked ? "\(option.title) background"
+                                       : "\(option.title) background, locked until level \(option.reward?.level ?? 1)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

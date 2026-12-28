@@ -35,27 +35,21 @@ struct LevelsInfoView: View {
                     }
                 }
 
+                VStack(alignment: .leading, spacing: MASpacing.sm) {
+                    Text("What each level gives you")
+                        .font(MAFont.section)
+                        .foregroundStyle(Color.ma.textPrimary)
+                    Text("A title, a badge and something new to use. No level gives more points in a match.")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
+                    ForEach(LevelReward.allCases) { LevelRow(reward: $0, currentLevel: currentLevel) }
+                }
+
                 groupCard("How you earn XP") {
                     bullet("Multiplayer match", "\(XPEngine.perCorrectMultiplayer) XP per correct answer plus a placement bonus (\(placementText)).")
                     bullet("Bot practice", "\(XPEngine.perCorrectPractice) XP per correct answer plus \(XPEngine.practiceBase). Practice XP is kept separate from rankings.")
                     bullet("Mini-games", "\(XPEngine.miniGameComplete) XP for finishing, or \(XPEngine.miniGamePerfect) for a perfect run.")
                     bullet("Tournament champion", "A \(XPEngine.championBonus) XP bonus and the Campus Champion badge.")
-                }
-
-                groupCard("Levels") {
-                    ForEach(Array(LevelSystem.thresholds.enumerated()), id: \.offset) { index, threshold in
-                        let level = index + 1
-                        LevelRow(level: level,
-                                 title: LevelSystem.title(forLevel: level),
-                                 xp: threshold,
-                                 isCurrent: level == currentLevel)
-                    }
-                }
-
-                groupCard("What levels unlock") {
-                    bullet("Looks only", "Levels unlock titles and profile colours, never an advantage in a match.")
-                    bullet("From Level 3", "Host a private friend challenge.")
-                    bullet("From Level 5", "Hard difficulty is recommended for you.")
                 }
             }
             .padding(.horizontal, MASpacing.page)
@@ -108,33 +102,42 @@ struct LevelsInfoView: View {
     }
 }
 
-// One line of the level table.
+// One level: its badge, title, xp and what it unlocks.
 struct LevelRow: View {
-    let level: Int
-    let title: String
-    let xp: Int
-    let isCurrent: Bool
+    let reward: LevelReward
+    let currentLevel: Int
+
+    private var isUnlocked: Bool { reward.isUnlocked(atLevel: currentLevel) }
+    private var isCurrent: Bool { reward.level == currentLevel }
 
     var body: some View {
-        HStack(spacing: MASpacing.md) {
-            Text("L\(level)")
-                .font(MAFont.rowTitle)
-                .monospacedDigit()
-                .foregroundStyle(isCurrent ? Color.ma.textOnPrimary : Color.ma.textPrimary)
-                .frame(width: 40, height: 32)
-                .background(isCurrent ? Color.ma.primary : Color.ma.bgSelected)
-                .clipShape(RoundedRectangle(cornerRadius: MARadius.sm, style: .continuous))
-            Text(title)
-                .font(MAFont.body)
-                .foregroundStyle(Color.ma.textPrimary)
-            Spacer()
-            Text("\(xp.formatted()) XP")
-                .font(MAFont.caption)
-                .monospacedDigit()
-                .foregroundStyle(Color.ma.textMuted)
+        HStack(alignment: .top, spacing: MASpacing.md) {
+            LevelBadge(reward: reward, size: 52, isUnlocked: isUnlocked)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Level \(reward.level) · \(reward.xpNeeded.formatted()) XP\(isCurrent ? " · You're here" : "")")
+                    .font(MAFont.contextLabel)
+                    .foregroundStyle(isCurrent ? Color.ma.textLink : Color.ma.textMuted)
+                Text(reward.title)
+                    .font(MAFont.rowTitle)
+                    .foregroundStyle(Color.ma.textPrimary)
+                Label(reward.unlockTitle, systemImage: isUnlocked ? "lock.open.fill" : "lock.fill")
+                    .font(MAFont.caption.weight(.semibold))
+                    .foregroundStyle(isUnlocked ? Color.ma.textCorrect : Color.ma.textMuted)
+                    .padding(.top, 2)
+                Text(reward.unlockDetail)
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+            }
+            Spacer(minLength: 0)
         }
+        .padding(MASpacing.md)
+        .background(isCurrent ? Color.ma.bgSelected : Color.ma.bgSurface)
+        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
+                .stroke(isCurrent ? Color.ma.primary : Color.ma.borderInk, lineWidth: isCurrent ? 2 : 1)
+        )
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Level \(level), \(title), \(xp) XP\(isCurrent ? ", current level" : "")")
     }
 }
 

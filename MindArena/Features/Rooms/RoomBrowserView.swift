@@ -114,6 +114,8 @@ struct RoomBrowserView: View {
                 }
             }
 
+            FriendRoomSection()
+
             FilterChipBar(options: RoomFilter.allOptions, titleFor: \.title, selection: $model.filter)
 
             VStack(alignment: .leading, spacing: MASpacing.md) {

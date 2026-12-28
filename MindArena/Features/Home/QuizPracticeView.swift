@@ -149,6 +149,7 @@ struct QuizPracticeResultView: View {
             ScreenHeader(contextLabel: "\(result.quiz.title) · \(result.difficulty.title)",
                          title: result.isPerfect ? "Perfect round!" : "Quiz complete",
                          subtitle: "You got \(result.correct) of \(result.total) right.")
+            LevelUpCard()
             HStack(spacing: MASpacing.md) {
                 MetricTile(value: result.points.formatted(), label: "Points", icon: "star")
                 MetricTile(value: "+\(result.xp)", label: "Practice XP", icon: "bolt")

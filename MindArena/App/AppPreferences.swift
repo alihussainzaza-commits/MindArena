@@ -48,11 +48,18 @@ struct AppPreferencesModifier: ViewModifier {
     @AppStorage(AppPreferences.appearance) private var appearance = AppAppearance.system.rawValue
     @AppStorage(AppPreferences.background) private var background = 0
     @ReducedMotion private var reduceMotion
+    let user: AppUser?
+
+    // Someone else on this phone may not have unlocked the saved background.
+    private var allowedBackground: Int {
+        let chosen = AppBackground(rawValue: background) ?? .standard
+        return chosen.isUnlocked(for: user) ? chosen.rawValue : AppBackground.standard.rawValue
+    }
 
     func body(content: Content) -> some View {
         content
             .dynamicTypeSize((TextSizePref(rawValue: textSizeRaw) ?? .medium).applied(to: systemSize))
-            .environment(\.appBackground, background)
+            .environment(\.appBackground, allowedBackground)
             .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
             .transaction { transaction in
                 if reduceMotion { transaction.animation = nil }
