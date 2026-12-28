@@ -115,6 +115,7 @@ struct MATabBar: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
+                    .accessibilityHidden(true)
                     .foregroundStyle(isSelected ? Color.ma.textOnPrimary : Color.ma.textMuted)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .background {
