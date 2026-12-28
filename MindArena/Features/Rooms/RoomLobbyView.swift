@@ -56,12 +56,14 @@ final class RoomLobbyViewModel {
         room.players.count >= Self.minimumPlayers && readyCount == room.players.count
     }
 
-    // Takes a seat in the room (as not ready) and starts listening for changes.
+    // Takes a seat in the room and starts listening for changes.
     func enter(as user: AppUser?) async {
         guard currentUserID.isEmpty else { return }
         let id = user?.id ?? "you"
         currentUserID = id
-        let me = RoomPlayer(id: id, nickname: user?.displayName ?? "You", level: user?.level ?? 1)
+        // Joining means ready. In auto-start rooms the game would start too early, so they still tap.
+        let me = RoomPlayer(id: id, nickname: user?.displayName ?? "You", level: user?.level ?? 1,
+                            isReady: syncsLive && room.startMode == .hostStarts)
         do {
             room = try await service.join(room, as: me)
         } catch let error as RoomJoinError {
@@ -80,6 +82,7 @@ final class RoomLobbyViewModel {
             self.presence = presence
         }
         apply(room)
+        if me.isReady { await GameStartNotifier.shared.requestPermission() }
     }
 
     func toggleReady() {

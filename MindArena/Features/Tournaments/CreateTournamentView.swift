@@ -16,6 +16,7 @@ final class CreateTournamentViewModel {
     private(set) var isPublishing = false
     var errorMessage: String?
     let editing: Tournament?
+    private var hasLoaded = false
 
     private let roomService: RoomServiceProtocol
     private let service: TournamentServiceProtocol
@@ -26,6 +27,7 @@ final class CreateTournamentViewModel {
         self.editing = editing
         self.roomService = roomService ?? FirestoreRoomService()
         self.service = service ?? FirestoreTournamentService()
+        settings.quiz = .randomMix(.reasoning)
     }
 
     // Live rule summary, e.g. "32 players → 5 knockout rounds".
@@ -35,12 +37,14 @@ final class CreateTournamentViewModel {
     }
 
     func load() async {
-        guard quizzes.isEmpty else { return }
+        guard !hasLoaded else { return }
+        hasLoaded = true
         quizzes = await roomService.publishedQuizzes()
         if let editing {
-            settings = TournamentSettings(from: editing, quiz: quizzes.first { $0.title == editing.quizTitle })
-        } else if settings.quiz == nil {
-            settings.quiz = quizzes.first
+            let quiz = QuizSummary.isRandomMix(editing.quizId)
+                ? .randomMix(editing.category, count: editing.questionsPerRound)
+                : quizzes.first { $0.id == editing.quizId || $0.title == editing.quizTitle }
+            settings = TournamentSettings(from: editing, quiz: quiz)
         }
     }
 
@@ -85,13 +89,12 @@ struct CreateTournamentView: View {
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textError)
                 }
-                Picker("Published quiz", selection: $model.settings.quiz) {
-                    ForEach(model.quizzes) { quiz in
-                        Text(quiz.title).tag(Optional(quiz))
-                    }
-                }
             }
             .listRowBackground(Color.ma.bgSurface)
+
+            QuestionPickerSection(quiz: $model.settings.quiz, quizzes: model.quizzes)
+            // Changed later with a button on the event page.
+            if model.editing == nil { HostRoleSection(hostPlays: $model.settings.hostPlays) }
 
             Section("Capacity and privacy") {
                 Picker("Player limit", selection: $model.settings.playerLimit) {
@@ -113,8 +116,10 @@ struct CreateTournamentView: View {
                     LabeledContent("Longest round", value: "\(TournamentSchedule(questions: quiz.questionCount, timerSeconds: model.settings.timerSeconds).roundMinutes) min")
                 }
                 DatePicker("Start date and time", selection: $model.settings.startAt, in: Date.now...)
-                Toggle("Shuffle answers", isOn: $model.settings.shuffleAnswers)
-                    .tint(Color.ma.primary)
+                if model.settings.quiz?.isRandomMix == false {
+                    Toggle("Shuffle answers", isOn: $model.settings.shuffleAnswers)
+                        .tint(Color.ma.primary)
+                }
             }
             .listRowBackground(Color.ma.bgSurface)
 
@@ -123,27 +128,33 @@ struct CreateTournamentView: View {
                     .font(MAFont.caption)
             }
             .listRowBackground(Color.ma.bgHighlight)
-
-            Section {
-                PrimaryButton(buttonTitle, icon: "paperplane",
-                              isEnabled: model.settings.isValid && !model.isPublishing) {
-                    Task {
-                        if let tournament = await model.publish(hostName: hostName) {
-                            router.replaceTop(with: .event(tournament))
-                        }
-                    }
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
         }
         .foregroundStyle(Color.ma.textPrimary)
         .scrollContentBackground(.hidden)
+        // Always in reach, without scrolling to the end of the form.
+        .safeAreaInset(edge: .bottom) {
+            PrimaryButton(buttonTitle, icon: "paperplane",
+                          isEnabled: model.settings.isValid && !model.isPublishing) {
+                Task {
+                    if let tournament = await model.publish(hostName: hostName) {
+                        router.replaceTop(with: .event(tournament))
+                    }
+                }
+            }
+            .padding(.horizontal, MASpacing.page)
+            .padding(.vertical, MASpacing.sm)
+            .background(Color.ma.bgBase)
+        }
         .frame(maxWidth: MASpacing.readableWidth)
         .frame(maxWidth: .infinity)
         .maScreenBackground()
         .navigationTitle(model.editing == nil ? "Create" : "Edit event")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if model.editing == nil && model.settings.name.isEmpty {
+                model.settings.name = String("\(hostName)'s cup".prefix(30))
+            }
+        }
         .task { await model.load() }
         .alert("Couldn't save", isPresented: Binding(
             get: { model.errorMessage != nil },

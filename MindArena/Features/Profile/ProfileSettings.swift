@@ -126,8 +126,10 @@ struct AccessibilitySettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: MASpacing.lg) {
                 ScreenHeader(contextLabel: "Settings",
-                             title: "Accessibility & preferences",
+                             title: "Appearance & preferences",
                              subtitle: "Tune MindArena to how you play best.")
+
+                AppearanceCard()
 
                 CardView {
                     VStack(spacing: MASpacing.md) {
@@ -173,7 +175,7 @@ struct AccessibilitySettingsView: View {
             .frame(maxWidth: .infinity)
         }
         .maScreenBackground()
-        .navigationTitle("Accessibility")
+        .navigationTitle("Preferences")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: reducedMotion) { mirrorToProfile() }
         .onChange(of: soundOn) {

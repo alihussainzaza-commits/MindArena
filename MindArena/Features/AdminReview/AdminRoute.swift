@@ -69,7 +69,7 @@ struct AdminTabs: View {
                 .environment(reviewRouter)
             }
             Tab("Reports", systemImage: "flag") {
-                NavigationStack { SectionPlaceholder(role: .admin, title: "Reports") }
+                NavigationStack { ReportsView() }
             }
             Tab("Activity", systemImage: "chart.bar") {
                 NavigationStack(path: $activityRouter.path) {

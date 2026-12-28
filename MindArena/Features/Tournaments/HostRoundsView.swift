@@ -14,7 +14,12 @@ struct HostRoundsView: View {
     @Environment(SessionStore.self) private var session: SessionStore?
 
     var body: some View {
-        HostLiveView(tournament: tournament, uid: session?.currentUser?.id)
+        if tournament.isRegistered {
+            // A host who plays gets the player's page.
+            TournamentDetailsView(tournament: tournament)
+        } else {
+            HostLiveView(tournament: tournament, uid: session?.currentUser?.id)
+        }
     }
 }
 

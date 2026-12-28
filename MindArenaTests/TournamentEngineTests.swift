@@ -177,7 +177,6 @@ private struct FakeTournamentService: TournamentServiceProtocol {
 
     func tournaments() async -> [Tournament] { [] }
     func registrations(for tournament: Tournament) async -> [TournamentRegistration] { [] }
-    func submissions(for tournament: Tournament) async -> [QuizSubmission] { [] }
     func register(for tournament: Tournament) async throws -> Tournament { tournament }
     func withdraw(from tournament: Tournament) async throws -> Tournament { tournament }
     func refresh(_ tournament: Tournament) async -> Tournament { tournament }

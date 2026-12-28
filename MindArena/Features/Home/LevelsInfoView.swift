@@ -1,112 +1,11 @@
 //
-//  DifficultyAndLevels.swift
+//  LevelsInfoView.swift
 //  MindArena
 //
 //  Created by BP-36-201-02 on 03/12/2026.
 //
 
 import SwiftUI
-
-// MARK: - Difficulty
-
-// Lets the player choose Easy, Medium or Hard before starting a challenge.
-struct ChallengeDifficultyView: View {
-    let category: Category
-    let quiz: QuizSummary
-    @Environment(SessionStore.self) private var session
-    @State private var selected: Difficulty = .medium
-
-    // Suggests an easier level for younger and older age ranges. This only
-    // changes the suggestion, not the scoring.
-    private var recommended: Difficulty {
-        switch session.currentUser?.prefs.ageRange ?? .a18to24 {
-        case .a14to17: .easy
-        case .a64plus: .easy
-        default: .medium
-        }
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Category · \(category.name)",
-                             title: "Choose a difficulty",
-                             subtitle: miniGame == nil ? "\(quiz.title) · \(quiz.questionCount) questions"
-                                                       : "Practice mini-game · \(XPEngine.miniGameComplete)–\(XPEngine.miniGamePerfect) XP")
-
-                VStack(spacing: MASpacing.sm) {
-                    ForEach(Difficulty.allCases) { difficulty in
-                        RadioCard(title: difficulty.title,
-                                  subtitle: subtitle(for: difficulty),
-                                  icon: icon(for: difficulty),
-                                  isSelected: selected == difficulty) {
-                            selected = difficulty
-                        }
-                    }
-                }
-
-                Label("Recommended for you: \(recommended.title). This only affects practice suggestions, never competition scoring.",
-                      systemImage: "sparkles")
-                    .font(MAFont.caption)
-                    .foregroundStyle(Color.ma.textMuted)
-
-                NavigationLink(value: startRoute) {
-                    Text("Start challenge")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: MASize.buttonLarge)
-                        .foregroundStyle(Color.ma.textOnPrimary)
-                        .background(Color.ma.primary)
-                        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
-            .frame(maxWidth: MASpacing.readableWidth)
-            .frame(maxWidth: .infinity)
-        }
-        .maScreenBackground()
-        .navigationTitle("Difficulty")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    // Memory, Language and Creativity open their mini-game, the others play the quiz.
-    private var miniGame: MiniGameKind? { MiniGameKind(category: category.token) }
-
-    private var startRoute: HomeRoute {
-        if let miniGame { return .miniGame(miniGame, selected) }
-        return .quiz(quiz, selected)
-    }
-
-    // Shows what the difficulty changes in this game.
-    private func subtitle(for difficulty: Difficulty) -> String {
-        switch miniGame {
-        case .memory: "\(difficulty.blurb) · \(MemoryBoard.pairs(for: difficulty)) pairs"
-        case .language: "\(difficulty.blurb) · \(LanguageSentences.rounds(for: difficulty)) sentences"
-        case .creativity:
-            if let limit = CreativityGameViewModel.timeLimit(for: difficulty) {
-                "\(difficulty.blurb) · \(limit)s for 3 ideas"
-            } else {
-                "\(difficulty.blurb) · no timer"
-            }
-        case nil:
-            if quiz.timePerQuestion > 0 {
-                "\(difficulty.blurb) · \(QuizPracticeViewModel.seconds(for: difficulty, quizTime: quiz.timePerQuestion))s each · \(difficulty.basePoints) points"
-            } else {
-                "\(difficulty.blurb) · \(difficulty.basePoints) points"
-            }
-        }
-    }
-
-    private func icon(for difficulty: Difficulty) -> String {
-        switch difficulty {
-        case .easy: "leaf"
-        case .medium: "flame"
-        case .hard: "bolt"
-        }
-    }
-}
 
 // MARK: - Levels & XP
 
@@ -236,13 +135,6 @@ struct LevelRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Level \(level), \(title), \(xp) XP\(isCurrent ? ", current level" : "")")
-    }
-}
-
-#Preview("Difficulty") {
-    NavigationStack {
-        ChallengeDifficultyView(category: SeedData.categories[0], quiz: SeedData.quizzes[0])
-            .environment(SessionStore())
     }
 }
 

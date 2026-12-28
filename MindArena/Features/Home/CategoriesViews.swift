@@ -7,88 +7,62 @@
 
 import SwiftUI
 
-// MARK: - All categories
-
-// Shows every category in a grid.
-struct AllCategoriesView: View {
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var model = CatalogViewModel()
-
-    private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: sizeClass == .regular ? 220 : 150), spacing: MASpacing.md)]
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Player",
-                             title: "All categories",
-                             subtitle: "Pick a theme to explore its quizzes.")
-                LazyVGrid(columns: columns, spacing: MASpacing.md) {
-                    ForEach(model.categories) { category in
-                        NavigationLink(value: HomeRoute.category(category)) {
-                            CategoryTile(category: category)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .padding(.horizontal, MASpacing.page)
-            .padding(.vertical, MASpacing.lg)
-            .frame(maxWidth: MASpacing.readableWidth)
-            .frame(maxWidth: .infinity)
-        }
-        .maScreenBackground()
-        .navigationTitle("All categories")
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await model.loadCategories() }
-    }
-}
-
-// MARK: - Category quizzes
-
-// Lists the quizzes in one category, with a search box.
+// Everything to play in one category. The level is picked at the top,
+// then one tap starts a random mix, the mini-game or a quiz.
 struct CategoryQuizzesView: View {
     let category: Category
+
+    @Environment(SessionStore.self) private var session: SessionStore?
     @State private var model = CatalogViewModel()
     @State private var quizzes: [QuizSummary] = []
     @State private var isLoading = true
-    @State private var searchText = ""
+    @State private var picked: Difficulty?
 
-    // Filters the list by the search text.
-    private var filtered: [QuizSummary] {
-        guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return quizzes }
-        return quizzes.filter { $0.title.localizedCaseInsensitiveContains(searchText) }
+    // Suggests an easier level for younger and older age ranges. This only
+    // changes the suggestion, not the scoring.
+    private var recommended: Difficulty {
+        switch session?.currentUser?.prefs.ageRange ?? .a18to24 {
+        case .a14to17, .a64plus: .easy
+        default: .medium
+        }
     }
+
+    private var level: Difficulty { picked ?? recommended }
+    private var mix: QuizSummary { .randomMix(category.token) }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: MASpacing.lg) {
-                ScreenHeader(contextLabel: "Category · \(category.name)",
+            VStack(alignment: .leading, spacing: MASpacing.xl) {
+                ScreenHeader(contextLabel: "Practice · \(category.name)",
                              title: category.name,
                              subtitle: category.detail)
 
-                if isLoading {
-                    ProgressView("Loading quizzes…")
-                        .frame(maxWidth: .infinity, minHeight: 160)
-                } else if quizzes.isEmpty {
-                    EmptyStateView(icon: "tray",
-                                   title: "No quizzes yet",
-                                   message: "New quizzes for this category will show here.")
-                } else if filtered.isEmpty {
-                    EmptyStateView(icon: "magnifyingglass",
-                                   title: "No results",
-                                   message: "No quizzes match “\(searchText)”. Try another search.")
-                } else {
-                    VStack(spacing: MASpacing.sm) {
-                        ForEach(filtered) { quiz in
-                            NavigationLink(value: HomeRoute.difficulty(category, quiz)) {
-                                QuizRow(quiz: quiz, tint: category.color)
-                            }
-                            .buttonStyle(.plain)
+                VStack(alignment: .leading, spacing: MASpacing.sm) {
+                    Text("Level")
+                        .font(MAFont.section)
+                        .foregroundStyle(Color.ma.textPrimary)
+                    SegmentedTabs(options: Difficulty.allCases, titleFor: \.title,
+                                  selection: Binding(get: { level }, set: { picked = $0 }))
+                    Text(levelNote)
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
+                }
+
+                VStack(spacing: MASpacing.sm) {
+                    NavigationLink(value: HomeRoute.quiz(mix, level)) {
+                        ListRow(title: "Quick mix", detail: "\(mix.questionCount) random questions, new ones each time",
+                                icon: "shuffle", tint: category.color, trailing: "Play")
+                    }
+                    if let game = MiniGameKind(category: category.token) {
+                        NavigationLink(value: HomeRoute.miniGame(game, level)) {
+                            ListRow(title: game.title, detail: detail(of: game),
+                                    icon: category.icon, tint: category.color, trailing: "Play")
                         }
                     }
                 }
+                .buttonStyle(.plain)
+
+                quizList
             }
             .padding(.horizontal, MASpacing.page)
             .padding(.vertical, MASpacing.lg)
@@ -98,59 +72,58 @@ struct CategoryQuizzesView: View {
         .maScreenBackground()
         .navigationTitle(category.name)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $searchText, prompt: "Search quizzes")
         .task {
             quizzes = await model.quizzes(for: category.token)
             isLoading = false
         }
     }
-}
 
-// A quiz in the list, showing its difficulty, question count and timer.
-struct QuizRow: View {
-    let quiz: QuizSummary
-    var tint: Color
-
-    var body: some View {
-        HStack(spacing: MASpacing.md) {
-            Image(systemName: "list.bullet.rectangle")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Color.ma.textOnPrimary)
-                .frame(width: MASize.iconTile, height: MASize.iconTile)
-                .background(tint)
-                .clipShape(RoundedRectangle(cornerRadius: MARadius.tile, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(quiz.title)
-                    .font(MAFont.rowTitle)
+    @ViewBuilder
+    private var quizList: some View {
+        if isLoading {
+            ProgressView("Loading quizzes…").frame(maxWidth: .infinity)
+        } else if !quizzes.isEmpty {
+            VStack(alignment: .leading, spacing: MASpacing.md) {
+                Text("Quizzes")
+                    .font(MAFont.section)
                     .foregroundStyle(Color.ma.textPrimary)
-                Text("\(quiz.difficulty.title) · \(quiz.questionCount) questions · \(quiz.timePerQuestion)s each")
-                    .font(MAFont.caption)
-                    .foregroundStyle(Color.ma.textMuted)
+                VStack(spacing: MASpacing.sm) {
+                    ForEach(quizzes) { quiz in
+                        NavigationLink(value: HomeRoute.quiz(quiz, level)) {
+                            ListRow(title: quiz.title, detail: "\(quiz.questionCount) questions · by \(quiz.creatorName)",
+                                    icon: "list.bullet.rectangle", tint: category.color, trailing: "Play")
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
             }
-            Spacer()
-            Image(systemName: "chevron.right")
-                .font(.caption)
-                .foregroundStyle(Color.ma.textMuted)
         }
-        .padding(MASpacing.md)
-        .background(Color.ma.bgSurface)
-        .clipShape(RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MARadius.md, style: .continuous)
-                .stroke(Color.ma.borderInk, lineWidth: 1)
-        )
-        .accessibilityElement(children: .combine)
+    }
+
+    private var levelNote: String {
+        let seconds = QuizPracticeViewModel.seconds(for: level, quizTime: mix.timePerQuestion)
+        let note = "\(level.blurb) · \(seconds)s and \(level.basePoints) points per question"
+        return level == recommended ? note + " · recommended for you" : note
+    }
+
+    // Shows what the level changes in this game.
+    private func detail(of game: MiniGameKind) -> String {
+        switch game {
+        case .memory: return "Mini-game · \(MemoryBoard.pairs(for: level)) pairs"
+        case .language: return "Mini-game · \(LanguageSentences.rounds(for: level)) sentences"
+        case .creativity:
+            let limit = CreativityGameViewModel.timeLimit(for: level)
+            return "Mini-game · " + (limit.map { "\($0)s for 3 ideas" } ?? "no timer")
+        }
     }
 }
 
-#Preview("All categories") {
-    NavigationStack {
-        AllCategoriesView()
-    }
+#Preview("Category · light") {
+    NavigationStack { CategoryQuizzesView(category: SeedData.categories[0]) }
+        .preferredColorScheme(.light)
 }
 
-#Preview("Category quizzes") {
-    NavigationStack {
-        CategoryQuizzesView(category: SeedData.categories[0])
-    }
+#Preview("Category with a mini-game · dark") {
+    NavigationStack { CategoryQuizzesView(category: SeedData.categories[1]) }
+        .preferredColorScheme(.dark)
 }

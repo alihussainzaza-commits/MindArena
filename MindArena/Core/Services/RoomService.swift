@@ -111,7 +111,7 @@ struct MockRoomService: RoomServiceProtocol {
                         maxPlayers: settings.playerLimit, visibility: settings.visibility,
                         shuffleAnswers: settings.shuffleAnswers,
                         allowSpectators: settings.allowSpectators,
-                        startMode: settings.startMode)
+                        startMode: settings.startMode, quizId: quiz.id, hostPlays: settings.hostPlays)
     }
 
     // Nothing is shared in the sample version, so these only change the local copy.

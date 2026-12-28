@@ -27,15 +27,25 @@ service cloud.firestore {
 
     // Profiles. Users can't give themselves a role, only an admin can.
     match /users/{uid} {
+      // One save can't add more XP than the biggest prize (500 for a champion)
+      // and XP never goes down. It stops someone from typing in a high score.
+      function xpIsPossible() {
+        let before = resource.data.get('totalXP', 0);
+        let after = request.resource.data.get('totalXP', 0);
+        let week = request.resource.data.get('weeklyXP', 0);
+        let sameWeek = request.resource.data.get('weekId', '') == resource.data.get('weekId', '');
+        return after >= before && after <= before + 600
+          && week <= (sameWeek ? resource.data.get('weeklyXP', 0) : 0) + 600;
+      }
       allow read: if signedIn();
       // The admin can also add the demo leaderboard players.
       allow create: if isAdmin() || (isSelf(uid)
         && request.resource.data.role in ['player', 'guest']);
       // A guest can only move up to player, when they create an account.
       allow update: if isAdmin()
-        || (isSelf(uid) && request.resource.data.role == resource.data.role)
+        || (isSelf(uid) && request.resource.data.role == resource.data.role && xpIsPossible())
         || (isSelf(uid) && resource.data.role == 'guest'
-            && request.resource.data.role == 'player');
+            && request.resource.data.role == 'player' && xpIsPossible());
       allow delete: if isSelf(uid) || isAdmin();
 
       // Badges, history and notifications belong to the user.

@@ -152,18 +152,6 @@ struct TournamentRegistration: Identifiable, Hashable {
     var removedAt: Date?
 }
 
-// A creator offering one of their published quizzes to an event.
-struct QuizSubmission: Identifiable, Hashable {
-    enum Status: Hashable { case pending, accepted, declined }
-
-    let id: String
-    var quizTitle: String
-    var creatorName: String
-    var questionCount: Int
-    var status: Status = .pending
-    var feedback: String = ""
-}
-
 // What the host fills in on the tournament setup form.
 struct TournamentSettings: Hashable {
     var name = ""
@@ -171,11 +159,18 @@ struct TournamentSettings: Hashable {
     var playerLimit = 32
     var visibility: RoomVisibility = .public
     var timerSeconds = 20
-    var startAt = Date.now.addingTimeInterval(7 * 24 * 3600)
+    var startAt = TournamentSettings.nextHalfHour()
     var shuffleAnswers = false
     var allowSpectators = false
+    var hostPlays = true
 
     static let playerLimits = [4, 8, 16, 32, 64]
+
+    // The next full or half hour that is at least 30 minutes away.
+    static func nextHalfHour(after now: Date = .now) -> Date {
+        let half: TimeInterval = 1800
+        return Date(timeIntervalSinceReferenceDate: ((now.timeIntervalSinceReferenceDate + half) / half).rounded(.up) * half)
+    }
 
     var isNameValid: Bool {
         (2...30).contains(name.trimmingCharacters(in: .whitespaces).count)

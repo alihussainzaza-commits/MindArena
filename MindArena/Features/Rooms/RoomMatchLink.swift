@@ -15,6 +15,8 @@ import Observation
 final class RoomMatchLink {
     private(set) var room: GameRoom
     let playerID: String
+    // The host is playing too. LiveHostViewModel already looks after their connection.
+    var isHost: Bool { !playerID.isEmpty && playerID == room.hostId }
 
     private let service: RoomServiceProtocol
     private var listener: RoomListener?
@@ -64,6 +66,7 @@ final class RoomMatchLink {
 
     // Called on every tick of the question screen.
     func checkHost() {
+        guard !isHost else { return }
         guard room.status != .ended, !isHostGone else {
             isHostAway = false
             return

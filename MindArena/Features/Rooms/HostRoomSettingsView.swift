@@ -11,7 +11,11 @@ import SwiftUI
 @MainActor
 @Observable
 final class HostRoomSettingsViewModel {
-    var settings = RoomSettings()
+    var settings: RoomSettings = {
+        var settings = RoomSettings()
+        settings.quiz = .randomMix(.reasoning)
+        return settings
+    }()
     private(set) var quizzes: [QuizSummary] = []
     private(set) var isCreating = false
     var errorMessage: String?
@@ -25,7 +29,6 @@ final class HostRoomSettingsViewModel {
     func load() async {
         guard quizzes.isEmpty else { return }
         quizzes = await service.publishedQuizzes()
-        if settings.quiz == nil { settings.quiz = quizzes.first }
     }
 
     func create(hostName: String) async -> GameRoom? {
@@ -63,18 +66,11 @@ struct HostRoomSettingsView: View {
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textError)
                 }
-                Picker("Published quiz", selection: $model.settings.quiz) {
-                    ForEach(model.quizzes) { quiz in
-                        Text(quiz.title).tag(Optional(quiz))
-                    }
-                }
-                if let quiz = model.settings.quiz {
-                    Text("\(categoryName(quiz.category)) · \(quiz.questionCount) questions · \(quiz.difficulty.title)")
-                        .font(MAFont.caption)
-                        .foregroundStyle(Color.ma.textMuted)
-                }
             }
             .listRowBackground(Color.ma.bgSurface)
+
+            QuestionPickerSection(quiz: $model.settings.quiz, quizzes: model.quizzes)
+            HostRoleSection(hostPlays: $model.settings.hostPlays)
 
             Section("Room settings") {
                 Picker("Player limit", selection: $model.settings.playerLimit) {
@@ -94,39 +90,37 @@ struct HostRoomSettingsView: View {
                 Picker("Start mode", selection: $model.settings.startMode) {
                     ForEach(StartMode.allCases) { Text($0.title).tag($0) }
                 }
-                Toggle("Shuffle answers", isOn: $model.settings.shuffleAnswers)
-                    .tint(Color.ma.primary)
+                // The answers of a random mix are always shuffled.
+                if model.settings.quiz?.isRandomMix == false {
+                    Toggle("Shuffle answers", isOn: $model.settings.shuffleAnswers)
+                        .tint(Color.ma.primary)
+                }
             }
             .listRowBackground(Color.ma.bgSurface)
-
-            Section("Room preview") {
-                Label("\(model.settings.visibility.title) room", systemImage: model.settings.visibility == .public ? "globe" : "lock")
-                Label("Up to \(model.settings.playerLimit) players", systemImage: "person.2")
-                Label("\(hostName) hosts", systemImage: "person")
-                Text("Share the room code after creating your lobby.")
-                    .font(MAFont.caption)
-                    .foregroundStyle(Color.ma.textMuted)
-            }
-            .listRowBackground(Color.ma.bgHighlight)
-
-            Section {
-                PrimaryButton(model.isCreating ? "Creating…" : "Create room & open lobby",
-                              icon: "plus.circle",
-                              isEnabled: model.settings.isValid && !model.isCreating) {
-                    Task {
-                        if let room = await model.create(hostName: hostName) {
-                            router.replaceTop(with: .lobby(room))
-                        }
-                    }
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
         }
         .foregroundStyle(Color.ma.textPrimary)
         .scrollContentBackground(.hidden)
+        // Always in reach, without scrolling to the end of the form.
+        .safeAreaInset(edge: .bottom) {
+            PrimaryButton(model.isCreating ? "Creating…" : "Create room & open lobby",
+                          icon: "plus.circle",
+                          isEnabled: model.settings.isValid && !model.isCreating) {
+                Task {
+                    if let room = await model.create(hostName: hostName) {
+                        router.replaceTop(with: .lobby(room))
+                    }
+                }
+            }
+            .padding(.horizontal, MASpacing.page)
+            .padding(.vertical, MASpacing.sm)
+            .background(Color.ma.bgBase)
+        }
         .frame(maxWidth: MASpacing.readableWidth)
         .frame(maxWidth: .infinity)
+        .onAppear {
+            // A ready name saves typing, it can still be changed.
+            if model.settings.name.isEmpty { model.settings.name = String("\(hostName)'s game".prefix(30)) }
+        }
         .task { await model.load() }
         .alert("Something went wrong", isPresented: Binding(
             get: { model.errorMessage != nil },
@@ -137,14 +131,10 @@ struct HostRoomSettingsView: View {
             Text(model.errorMessage ?? "")
         }
     }
-
-    private func categoryName(_ token: CategoryToken) -> String {
-        SeedData.categories.first { $0.token == token }?.name ?? token.rawValue.capitalized
-    }
 }
 
 #Preview("Create room · dark") {
-    NavigationStack { CreateChallengeView() }
+    NavigationStack { CreateChallengeView(kind: .room) }
         .environment(HostRouter())
         .environment({
             let store = SessionStore()
@@ -155,7 +145,7 @@ struct HostRoomSettingsView: View {
 }
 
 #Preview("Create room · light") {
-    NavigationStack { CreateChallengeView() }
+    NavigationStack { CreateChallengeView(kind: .room) }
         .environment(HostRouter())
         .environment(SessionStore())
         .preferredColorScheme(.light)

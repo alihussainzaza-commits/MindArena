@@ -105,63 +105,7 @@ struct PlayerTabs: View {
     }
 }
 
-// MARK: - Tab bar for the other roles
-
-struct RoleTabDef: Identifiable {
-    let id = UUID()
-    let title: String
-    let icon: String
-    init(_ title: String, _ icon: String) {
-        self.title = title
-        self.icon = icon
-    }
-}
-
-struct RoleTabsScaffold: View {
-    let role: UserRole
-    let tabs: [RoleTabDef]
-
-    var body: some View {
-        TabView {
-            ForEach(tabs) { tab in
-                Tab(tab.title, systemImage: tab.icon) {
-                    NavigationStack {
-                        SectionPlaceholder(role: role, title: tab.title)
-                    }
-                }
-            }
-            Tab("Profile", systemImage: "person.crop.circle") {
-                NavigationStack { ProfileView(role: role) }
-            }
-        }
-        .tabViewStyle(.sidebarAdaptable)
-        .tint(Color.ma.primary)
-    }
-}
-
-// MARK: - Empty sections
-
-// Shown for sections that don't have any content to display yet.
-struct SectionPlaceholder: View {
-    let role: UserRole
-    let title: String
-
-    var body: some View {
-        VStack {
-            ScreenHeader(contextLabel: "\(role.displayName) · \(title)", title: title)
-                .padding(MASpacing.page)
-            Spacer()
-            EmptyStateView(icon: "tray",
-                           title: "Nothing here yet",
-                           message: "Content for this section will appear here.")
-            Spacer()
-        }
-        .frame(maxWidth: .infinity)
-        .maScreenBackground()
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
+// MARK: - Guest
 
 // Where a guest waits after joining a room with a code.
 struct GuestLobbyView: View {

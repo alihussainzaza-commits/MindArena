@@ -86,8 +86,8 @@ struct FirestoreQuizService: QuizServiceProtocol {
 
     // MARK: Published quizzes
 
-    // Only published quizzes can be played or used by hosts. Falls back to the
-    // samples when nothing is published yet, so the app is never empty.
+    // Only published quizzes can be played or used by hosts. When there are none,
+    // the random mixes still work.
     func publishedQuizzes(in category: CategoryToken? = nil) async -> [QuizSummary] {
         let samples = category.map(SeedData.quizzes(for:)) ?? SeedData.quizzes
         guard isFirebaseReady else { return samples }
@@ -95,7 +95,7 @@ struct FirestoreQuizService: QuizServiceProtocol {
         if let category {
             query = query.whereField("category", isEqualTo: category.rawValue)
         }
-        guard let snapshot = try? await query.getDocuments(), !snapshot.documents.isEmpty else { return samples }
+        guard let snapshot = try? await query.getDocuments() else { return [] }
         return snapshot.documents.compactMap { document in
             let data = document.data()
             guard let title = data["title"] as? String,
@@ -113,14 +113,14 @@ struct FirestoreQuizService: QuizServiceProtocol {
     // MARK: Leaderboards
 
     func leaderboard(scope: LeaderboardScope, category: CategoryToken?) async -> [LeaderboardEntry] {
-        guard isFirebaseReady, scope != .friends else {
+        guard isFirebaseReady else {
             return await MockQuizService.shared.leaderboard(scope: scope, category: category)
         }
         return await ranked(scope: scope, category: category)
     }
 
     func myRanking(scope: LeaderboardScope, category: CategoryToken?) async -> MyRanking {
-        guard isFirebaseReady, scope != .friends else {
+        guard isFirebaseReady else {
             return await MockQuizService.shared.myRanking(scope: scope, category: category)
         }
         let board = await ranked(scope: scope, category: category)

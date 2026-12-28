@@ -90,6 +90,7 @@ struct RoomSettings: Hashable {
     var startMode: StartMode = .hostStarts
     var shuffleAnswers = false
     var allowSpectators = false
+    var hostPlays = true
 
     static let playerLimits = [2, 4, 6, 8, 10, 16]
     static let timerOptions = [10, 15, 20, 30, 45, 60]
@@ -154,6 +155,8 @@ struct GameRoom: Identifiable, Hashable {
     var pausedAt: Date?
     // Set when the room is a tournament match, so it's saved as a tournament game.
     var tournamentId: String = ""
+    // The host answers the questions too, instead of only running the game.
+    var hostPlays: Bool = false
 
     var isFull: Bool { players.count >= maxPlayers }
     var hasTimer: Bool { timerSeconds > 0 }

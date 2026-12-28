@@ -44,8 +44,9 @@ struct HostDashboardView: View {
                     MetricTile(value: "\(dashboard.playersToday)", label: "Players today", icon: "person.2")
                 }
 
-                PrimaryButton("Create game or tournament", icon: "plus") {
-                    router.push(.createRoom)
+                AdaptiveStack(spacing: MASpacing.sm) {
+                    PrimaryButton("New game", icon: "plus") { router.push(.createRoom) }
+                    SecondaryButton("New tournament", icon: "trophy") { router.push(.createTournament) }
                 }
 
                 if let live = dashboard.liveRoom {
@@ -79,7 +80,10 @@ struct HostDashboardView: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .task { await model.load() }
+        .task(id: router.path.count) {
+            if router.path.isEmpty { await model.load() }
+        }
+        .refreshable { await model.load() }
     }
 
     private func liveCard(_ room: GameRoom, question: Int) -> some View {

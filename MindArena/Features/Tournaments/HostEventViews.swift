@@ -29,7 +29,7 @@ struct HostEventsView: View {
             SegmentedTabs(options: [false, true], titleFor: { $0 ? "Completed" : "Upcoming" },
                           selection: $showCompleted)
 
-            PrimaryButton("Create tournament", icon: "plus") { router.push(.createRoom) }
+            PrimaryButton("Create tournament", icon: "plus") { router.push(.createTournament) }
 
             if isLoading {
                 ProgressView("Loading events…")
@@ -69,6 +69,8 @@ struct HostEventManagementView: View {
     @State private var tournament: Tournament
     @Environment(HostRouter.self) private var router
     @State private var showCancel = false
+    @State private var isWorking = false
+    @State private var errorMessage: String?
 
     private let service: TournamentServiceProtocol = FirestoreTournamentService()
 
@@ -95,24 +97,39 @@ struct HostEventManagementView: View {
 
             CardGrid {
                 if tournament.status != .cancelled {
-                    actionRow(tournament.status == .live ? "Watch live" : "Tournament and bracket",
+                    actionRow(tournament.isRegistered ? "Open and play" : tournament.status == .live ? "Watch live" : "Tournament and bracket",
                               icon: "play.circle", route: .rounds(tournament))
                 }
                 if tournament.canEdit {
                     actionRow("Edit schedule and rules", icon: "slider.horizontal.3", route: .editEvent(tournament))
                 }
-                actionRow("Review submitted quizzes", icon: "tray.full", route: .submissions(tournament))
                 actionRow("Players", icon: "person.3", route: .registrations(tournament))
             }
 
             InfoNote(text: "The tournament and its rounds start by themselves, also when you aren't here. Players who don't show up lose their match.",
                      icon: "info.circle")
 
+            if tournament.canEdit {
+                SecondaryButton(isWorking ? "Saving…" : tournament.isRegistered ? "Stop playing, only monitor" : "Play in this tournament",
+                                icon: tournament.isRegistered ? "eye" : "gamecontroller") {
+                    Task { await changeRole() }
+                }
+                .disabled(isWorking)
+            }
+
             if tournament.status != .completed && tournament.status != .cancelled {
                 SecondaryButton("Cancel tournament", icon: "xmark.circle") { showCancel = true }
             }
         }
         .task(id: router.path.count) { tournament = await service.refresh(tournament) }
+        .alert("Tournament", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("OK") {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
         .sheet(isPresented: $showCancel) {
             CancelEventSheet(tournament: tournament) { reason in
                 Task {
@@ -120,6 +137,20 @@ struct HostEventManagementView: View {
                     router.replaceTop(with: .eventCancelled(tournament, reason))
                 }
             }
+        }
+    }
+
+    // Takes a place in the tournament, or gives it back.
+    private func changeRole() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            tournament = tournament.isRegistered ? try await service.withdraw(from: tournament)
+                                                 : try await service.register(for: tournament)
+        } catch RoomJoinError.full {
+            errorMessage = "This tournament is full."
+        } catch {
+            errorMessage = (error as? TournamentError)?.errorDescription ?? "That didn't work. Check your connection and try again."
         }
     }
 
@@ -148,7 +179,10 @@ struct HostRegistrationsView: View {
     @State private var removing: TournamentRegistration?
     @State private var hasFailed = false
 
-    private var isOver: Bool { tournament.status == .completed || tournament.status == .cancelled }
+    // A host who plays can't remove their opponents once it has started.
+    private var canRemove: Bool {
+        tournament.canEdit || (tournament.status == .live && !tournament.isRegistered)
+    }
 
     var body: some View {
         RoomScreen(navigationTitle: "Registrations") {
@@ -174,7 +208,7 @@ struct HostRegistrationsView: View {
                                 Text("Removed")
                                     .font(MAFont.caption)
                                     .foregroundStyle(Color.ma.textMuted)
-                            } else if !isOver {
+                            } else if canRemove {
                                 Button("Remove") { removing = registration }
                                     .font(MAFont.caption.weight(.semibold))
                                     .foregroundStyle(Color.ma.textError)
@@ -193,7 +227,8 @@ struct HostRegistrationsView: View {
                 .foregroundStyle(Color.ma.textPrimary)
             }
 
-            InfoNote(text: "You can remove a player at any time. During a match their opponent goes through.",
+            InfoNote(text: tournament.isRegistered ? "You play too, so you can only remove players before the start."
+                                                  : "You can remove a player at any time. During a match their opponent goes through.",
                      icon: "info.circle")
 
             PrimaryButton("View tournament bracket", icon: "square.grid.3x3") {
@@ -225,118 +260,6 @@ struct HostRegistrationsView: View {
     private func load() async {
         registrations = await service.registrations(for: tournament)
         isLoading = false
-    }
-}
-
-// MARK: - Quiz submissions
-
-struct HostQuizSubmissionsView: View {
-    let tournament: Tournament
-    @State private var submissions: [QuizSubmission] = []
-    @State private var declining: QuizSubmission?
-
-    private let service: TournamentServiceProtocol = FirestoreTournamentService()
-
-    var body: some View {
-        RoomScreen(navigationTitle: "Submissions") {
-            ScreenHeader(contextLabel: "Challenge Host · \(tournament.name)",
-                         title: "Choose quality content",
-                         subtitle: "Creators offered these published quizzes for your event.")
-
-            VStack(spacing: MASpacing.md) {
-                ForEach(submissions) { submission in
-                    submissionCard(submission)
-                }
-            }
-
-            InfoNote(text: "Only published questions are eligible. Hosts choose event content; admins alone approve question accuracy.",
-                     icon: "checkmark.shield")
-        }
-        .task {
-            if submissions.isEmpty { submissions = await service.submissions(for: tournament) }
-        }
-        .sheet(item: $declining) { submission in
-            DeclineSubmissionSheet(submission: submission) { feedback in
-                update(submission.id) {
-                    $0.status = .declined
-                    $0.feedback = feedback
-                }
-            }
-        }
-    }
-
-    private func submissionCard(_ submission: QuizSubmission) -> some View {
-        CardView(fill: Color.ma.bgSurface) {
-            VStack(alignment: .leading, spacing: MASpacing.sm) {
-                Text(submission.quizTitle)
-                    .font(MAFont.section)
-                    .foregroundStyle(Color.ma.textPrimary)
-                Text("\(submission.creatorName) · Published · \(submission.questionCount) approved questions")
-                    .font(MAFont.caption)
-                    .foregroundStyle(Color.ma.textMuted)
-                Text("Submitted for \(tournament.name)")
-                    .font(MAFont.caption)
-                    .foregroundStyle(Color.ma.textMuted)
-
-                switch submission.status {
-                case .pending:
-                    AdaptiveStack(spacing: MASpacing.sm) {
-                        PrimaryButton("Accept quiz", icon: "checkmark") {
-                            update(submission.id) { $0.status = .accepted }
-                        }
-                        SecondaryButton("Decline") { declining = submission }
-                    }
-                case .accepted:
-                    Label("Accepted for this event", systemImage: "checkmark.circle.fill")
-                        .font(MAFont.caption.weight(.semibold))
-                        .foregroundStyle(Color.ma.textCorrect)
-                case .declined:
-                    VStack(alignment: .leading, spacing: MASpacing.xs) {
-                        Label("Submission declined", systemImage: "xmark.circle.fill")
-                            .font(MAFont.caption.weight(.semibold))
-                            .foregroundStyle(Color.ma.textError)
-                        Text("Feedback: \(submission.feedback) \(submission.creatorName) is notified; its published status is unchanged.")
-                            .font(MAFont.caption)
-                            .foregroundStyle(Color.ma.textMuted)
-                    }
-                }
-            }
-        }
-    }
-
-    private func update(_ id: String, _ change: (inout QuizSubmission) -> Void) {
-        guard let index = submissions.firstIndex(where: { $0.id == id }) else { return }
-        change(&submissions[index])
-    }
-}
-
-// Declining needs feedback for the creator.
-private struct DeclineSubmissionSheet: View {
-    let submission: QuizSubmission
-    let onConfirm: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var feedback = ""
-
-    private var isValid: Bool { !feedback.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-    var body: some View {
-        NavigationStack {
-            RoomScreen(navigationTitle: "Decline") {
-                ScreenHeader(contextLabel: "Challenge Host · Submissions",
-                             title: "Decline \(submission.quizTitle)?",
-                             subtitle: "Tell \(submission.creatorName) why. Feedback is required.")
-                MATextField(title: "Feedback", text: $feedback,
-                            placeholder: "e.g. This quiz does not match the event topic.")
-                DestructiveButton(title: "Decline with feedback", icon: "xmark") {
-                    onConfirm(feedback.trimmingCharacters(in: .whitespacesAndNewlines))
-                    dismiss()
-                }
-                .disabled(!isValid)
-                .opacity(isValid ? 1 : 0.5)
-                SecondaryButton("Back to submissions") { dismiss() }
-            }
-        }
-        .presentationDetents([.medium, .large])
     }
 }
 
@@ -408,13 +331,6 @@ struct EventCancelledView: View {
     .environment(HostRouter())
     .environment(SessionStore())
     .preferredColorScheme(.dark)
-}
-
-#Preview("Submissions · light") {
-    NavigationStack {
-        HostQuizSubmissionsView(tournament: SeedData.tournaments[0])
-    }
-    .preferredColorScheme(.light)
 }
 
 #Preview("Registrations · dark") {

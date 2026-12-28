@@ -27,7 +27,7 @@ final class NotificationCentreViewModel {
         switch role {
         case .player, .guest: "Achievements, room invitations and tournament reminders."
         case .quizCreator: "Review results for your quizzes."
-        case .challengeHost: "Registrations and quiz submissions for your events."
+        case .challengeHost: "News about your rooms and events."
         case .admin: "Review queue and reports."
         }
     }

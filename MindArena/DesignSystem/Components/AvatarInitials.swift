@@ -14,7 +14,9 @@ struct AvatarInitials: View {
     var tint: Color = Color.ma.primary
 
     private var initials: String {
-        let parts = name.split(separator: " ").prefix(2)
+        // Some keyboards put invisible marks in front of a name.
+        let visible = String(String.UnicodeScalarView(name.unicodeScalars.filter { $0.properties.generalCategory != .format }))
+        let parts = visible.split(separator: " ").prefix(2)
         let letters = parts.compactMap { $0.first }.map(String.init)
         return letters.joined().uppercased()
     }

@@ -270,8 +270,24 @@ struct LiveHostManagementView: View {
     }
 
     var body: some View {
+        Group {
+            if model.room.hostPlays {
+                HostPlayView(model: model)
+            } else {
+                monitor
+            }
+        }
+        .navigationBarBackButtonHidden()
+        .toolbar(.hidden, for: .tabBar)
+        .task { await model.start() }
+        .onChange(of: model.isFinished) { _, finished in
+            if finished { router.replaceTop(with: .results(model.room)) }
+        }
+    }
+
+    private var monitor: some View {
         @Bindable var model = model
-        RoomScreen(navigationTitle: model.room.name, isWide: true) {
+        return RoomScreen(navigationTitle: model.room.name, isWide: true) {
             ScreenHeader(contextLabel: "Challenge Host · \(model.isPaused ? "Paused" : "Live")",
                          title: model.room.name)
 
@@ -335,11 +351,6 @@ struct LiveHostManagementView: View {
                 }
                 .buttonStyle(.plain)
             }
-        }
-        .navigationBarBackButtonHidden()
-        .task { await model.start() }
-        .onChange(of: model.isFinished) { _, finished in
-            if finished { router.replaceTop(with: .results(model.room)) }
         }
         .sheet(isPresented: $showShare) {
             ShareRoomCodeView(room: model.room)
@@ -501,13 +512,22 @@ struct EndGameSheet: View {
 struct HostMatchResultsView: View {
     let room: GameRoom
     @Environment(HostRouter.self) private var router
+    @Environment(SessionStore.self) private var session: SessionStore?
+    // The host's own result, when they played.
+    @State private var mine: MatchResultsViewModel
+    @State private var showReview = false
+
+    init(room: GameRoom) {
+        self.room = room
+        _mine = State(initialValue: MatchResultsViewModel(room: room))
+    }
 
     // Highest score first. Removed players keep their points.
     private var standings: [MatchStanding] {
         (room.players + room.removedPlayers)
             .sorted { $0.score > $1.score }
             .enumerated()
-            .map { MatchStanding(id: $1.id, place: $0 + 1, name: $1.nickname, points: $1.score) }
+            .map { MatchStanding(id: $1.id, place: $0 + 1, name: $1.nickname, points: $1.score, isCurrentUser: room.hostPlays && $1.id == room.hostId) }
     }
 
     var body: some View {
@@ -515,6 +535,14 @@ struct HostMatchResultsView: View {
             ScreenHeader(contextLabel: "Challenge Host · \(room.name)",
                          title: "Match complete",
                          subtitle: "\(room.quizTitle) · \(room.players.count) players")
+
+            if let result = mine.result {
+                AdaptiveStack {
+                    MetricTile(value: result.points.formatted(), label: "Your points", icon: "star")
+                    MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct", icon: "checkmark")
+                    MetricTile(value: "+\(result.xpEarned)", label: "XP earned", icon: "bolt")
+                }
+            }
 
             SideBySide {
                 VStack(alignment: .leading, spacing: MASpacing.md) {
@@ -532,9 +560,12 @@ struct HostMatchResultsView: View {
                          icon: "checkmark.seal")
 
                 VStack(spacing: MASpacing.sm) {
-                    PrimaryButton("Create another room", icon: "plus") {
+                    PrimaryButton("New game", icon: "plus") {
                         router.popToRoot()
                         router.push(.createRoom)
+                    }
+                    if room.hostPlays {
+                        SecondaryButton("Review answers", icon: "list.bullet.clipboard") { showReview = true }
                     }
                     SecondaryButton("Back to hosting hub", icon: "chevron.left") {
                         router.popToRoot()
@@ -543,6 +574,12 @@ struct HostMatchResultsView: View {
             }
         }
         .navigationBarBackButtonHidden()
+        .navigationDestination(isPresented: $showReview) { AnswerReviewView(model: mine) }
+        .task {
+            guard room.hostPlays, mine.result == nil else { return }
+            session?.addXP(await mine.load())
+            SoundPlayer.shared.play(.finished)
+        }
     }
 }
 

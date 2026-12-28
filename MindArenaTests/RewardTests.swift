@@ -176,7 +176,7 @@ struct RewardTests {
         var copy = SeedData.liveQuestions[0]
         copy = LiveQuestion(id: "other", text: copy.text.uppercased(), options: copy.options,
                             correctIndex: copy.correctIndex, explanation: "")
-        let questions = BotQuestions.unique(Array(SeedData.liveQuestions.prefix(2)) + [copy])
+        let questions = QuestionPool.unique(Array(SeedData.liveQuestions.prefix(2)) + [copy])
         #expect(questions.map(\.id) == ["ms1", "ms2"])
     }
 

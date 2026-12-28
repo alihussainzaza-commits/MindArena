@@ -50,14 +50,9 @@ struct FirestoreReviewService: ReviewServiceProtocol {
         let pending = await queue().filter { $0.status == .pending }
         let reports = await count(db.collection("reports").whereField("status", isEqualTo: "open"))
         let requests = await count(db.collection("roleRequests").whereField("status", isEqualTo: "pending"))
-        var overview = SeedData.adminOverview
-        overview.toReview = pending.count
-        overview.creatorQuestions = pending.filter { $0.source == .creator }.count
-        overview.aiDrafts = pending.filter { $0.source == .ai }.count
-        overview.reports = reports
-        overview.creatorRequests = requests
-        // "Online now" needs presence, which comes with reconnect in the next phase.
-        return overview
+        return AdminOverview(toReview: pending.count, reports: reports,
+                             creatorQuestions: pending.filter { $0.source == .creator }.count,
+                             aiDrafts: pending.filter { $0.source == .ai }.count, roleRequests: requests)
     }
 
     // MARK: Decisions
@@ -141,6 +136,45 @@ struct FirestoreReviewService: ReviewServiceProtocol {
                               reason: data["reason"] as? String ?? "",
                               date: (data["createdAt"] as? Timestamp)?.dateValue() ?? .now)
         }
+    }
+
+    // MARK: Reports
+
+    func report(_ report: QuestionReport) async throws {
+        guard isFirebaseReady else { return try await MockReviewService.shared.report(report) }
+        try await db.collection("reports").addDocument(data: [
+            "reporterId": Auth.auth().currentUser?.uid ?? "",
+            "reporterName": report.reporterName,
+            "question": report.question,
+            "answer": report.answer,
+            "quizTitle": report.quizTitle,
+            "reason": report.reason,
+            "status": "open",
+            "createdAt": FieldValue.serverTimestamp()
+        ])
+    }
+
+    func openReports() async -> [QuestionReport] {
+        guard isFirebaseReady else { return await MockReviewService.shared.openReports() }
+        let snapshot = try? await db.collection("reports").whereField("status", isEqualTo: "open").getDocuments()
+        return (snapshot?.documents ?? []).compactMap { document in
+            let data = document.data()
+            guard let question = data["question"] as? String else { return nil }
+            return QuestionReport(id: document.documentID, question: question,
+                                  answer: data["answer"] as? String ?? "",
+                                  quizTitle: data["quizTitle"] as? String ?? "Quiz",
+                                  reason: data["reason"] as? String ?? "",
+                                  reporterName: data["reporterName"] as? String ?? "Player",
+                                  date: (data["createdAt"] as? Timestamp)?.dateValue() ?? .now)
+        }
+        .sorted { $0.date > $1.date }
+    }
+
+    func closeReport(_ report: QuestionReport, by admin: String) async throws {
+        guard isFirebaseReady else { return try await MockReviewService.shared.closeReport(report, by: admin) }
+        try await db.collection("reports").document(report.id).updateData(["status": "closed"])
+        try await record(admin: admin, action: "closeReport", summary: "Closed a report about \"\(report.question)\"",
+                         target: "reports/\(report.id)", reason: report.reason)
     }
 
     // MARK: Helpers

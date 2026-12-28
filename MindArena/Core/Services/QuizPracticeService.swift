@@ -27,24 +27,23 @@ struct QuizPracticeResult: Hashable {
 
 protocol QuizPracticeServiceProtocol: Sendable {
     // Empty means the questions couldn't be loaded.
-    func questions(for quiz: QuizSummary) async -> [LiveQuestion]
+    func questions(for quiz: QuizSummary, level: Difficulty) async -> [LiveQuestion]
     func save(_ result: QuizPracticeResult) async
 }
 
 // Previews use the sample questions and don't save anything.
 struct MockQuizPracticeService: QuizPracticeServiceProtocol {
-    func questions(for quiz: QuizSummary) async -> [LiveQuestion] { SeedData.liveQuestions }
+    func questions(for quiz: QuizSummary, level: Difficulty) async -> [LiveQuestion] { SeedData.liveQuestions }
     func save(_ result: QuizPracticeResult) async {}
 }
 
 struct FirestoreQuizPracticeService: QuizPracticeServiceProtocol {
-    // The room service already reads a quiz's questions, so describe the quiz as a room.
-    func questions(for quiz: QuizSummary) async -> [LiveQuestion] {
-        var room = GameRoom(id: "practice-\(quiz.id)", code: "", name: quiz.title,
-                            hostName: quiz.creatorName, quizTitle: quiz.title, category: quiz.category,
-                            questionCount: quiz.questionCount, timerSeconds: quiz.timePerQuestion, maxPlayers: 1)
-        room.quizId = quiz.id
-        return await FirestoreRoomService().questions(for: room)
+    func questions(for quiz: QuizSummary, level: Difficulty) async -> [LiveQuestion] {
+        let questions = quiz.isRandomMix
+            ? await QuestionPoolService.draw(quiz.questionCount, in: quiz.category, level: level)
+            : await FirestoreRoomService().quizQuestions(quiz.id, category: quiz.category)
+        QuestionPoolService.markSeen(questions)
+        return questions
     }
 
     // Practice xp only goes to totalXP, so the weekly rank doesn't change.

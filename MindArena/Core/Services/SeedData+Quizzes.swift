@@ -54,7 +54,7 @@ extension SeedData {
         QuizQuestion(id: "ai6", text: "What comes next? 100, 90, 81, 73, ?", options: ["64", "65", "66", "67"], correctIndex: 2, explanation: "Subtract 10, 9, 8, 7."),
         QuizQuestion(id: "ai7", text: "What comes next? 2, 6, 18, 54, ?", options: ["108", "144", "162", "216"], correctIndex: 2, explanation: "Multiply by 3."),
         QuizQuestion(id: "ai8", text: "Which number is missing? 4, 9, 16, ?, 36", options: ["20", "25", "30", "32"], correctIndex: 1, explanation: "Square numbers: 2², 3², 4², 5², 6²."),
-        QuizQuestion(id: "ai9", text: "What comes next? 10, 7, 4, 1, ?", options: ["-1", "-2", "-3", "0"], correctIndex: 2, explanation: "Subtract 3 each time."),
+        QuizQuestion(id: "ai9", text: "What comes next? 10, 7, 4, 1, ?", options: ["-1", "-2", "-3", "0"], correctIndex: 1, explanation: "Subtract 3 each time."),
         QuizQuestion(id: "ai10", text: "What comes next? 1, 2, 4, 7, 11, ?", options: ["14", "15", "16", "17"], correctIndex: 2, explanation: "Add 1, then 2, 3, 4, 5.")
     ]
 
@@ -70,14 +70,13 @@ extension SeedData {
         switch scope {
         case .weekly: break
         case .allTime: players = players.map { ($0.0, $0.1 * 4 + 1200) }
-        case .friends: players = [("Mia Torres", 5400), ("Jo Chen", 3100)]
         }
         if let category {
             let factor = Double(category.rawValue.count % 4 + 3) / 10
             players = players.map { ($0.0, Int(Double($0.1) * factor)) }
         }
         // Alex is part of the list so he can be highlighted.
-        let alexXP = scope == .friends ? 2460 : (scope == .weekly ? 2460 : 9800)
+        let alexXP = scope == .weekly ? 2460 : 9800
         players.append(("Alex Morgan", category == nil ? alexXP : alexXP / 3))
         let sorted = players.sorted { $0.1 > $1.1 }
         return sorted.enumerated().map {
@@ -89,7 +88,6 @@ extension SeedData {
         switch scope {
         case .weekly: MyRanking(rank: 12, xp: 2460, placesGained: 3, xpToNext: 180)
         case .allTime: MyRanking(rank: 34, xp: 9800, placesGained: 1, xpToNext: 240)
-        case .friends: MyRanking(rank: 2, xp: 2460, placesGained: 0, xpToNext: 2940)
         }
     }
 }

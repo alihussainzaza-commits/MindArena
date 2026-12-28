@@ -31,7 +31,12 @@ enum RoomFilter: Hashable {
 final class RoomBrowserViewModel {
     private(set) var rooms: [GameRoom] = []
     private(set) var isLoading = false
-    var searchText = ""
+    var searchText = "" {
+        didSet { joinError = nil }
+    }
+    private(set) var isJoining = false
+    private(set) var joinError: String?
+    var joinedRoom: GameRoom?
     var filter: RoomFilter = .all
 
     private let service: RoomServiceProtocol
@@ -56,6 +61,25 @@ final class RoomBrowserViewModel {
         }
     }
 
+    // Six letters or numbers can be a room code, also of a private room.
+    var typedCode: String? {
+        let code = searchText.uppercased().filter { !$0.isWhitespace }
+        return code.count == 6 && code.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } ? code : nil
+    }
+
+    func join() async {
+        guard let code = typedCode, !isJoining else { return }
+        isJoining = true
+        defer { isJoining = false }
+        do {
+            joinedRoom = try await service.room(withCode: code)
+        } catch let error as RoomJoinError {
+            joinError = "\(error.errorDescription ?? ""). \(error.advice)"
+        } catch {
+            joinError = "We couldn't look for that room. Check your connection and try again."
+        }
+    }
+
     func load() async {
         isLoading = true
         rooms = await service.openRooms()
@@ -72,8 +96,23 @@ struct RoomBrowserView: View {
             ScreenHeader(contextLabel: "Player · Multiplayer",
                          title: "Find your next match")
 
-            MATextField(title: "Search rooms", text: $model.searchText,
-                        placeholder: "Search by room name or code", icon: "magnifyingglass")
+            VStack(alignment: .leading, spacing: MASpacing.sm) {
+                MATextField(title: "Room code or name", text: $model.searchText,
+                            placeholder: "e.g. K7PQ2M", icon: "magnifyingglass")
+                    .submitLabel(.join)
+                    .onSubmit { Task { await model.join() } }
+                if let code = model.typedCode {
+                    PrimaryButton(model.isJoining ? "Joining…" : "Join room \(code)", icon: "arrow.right.circle",
+                                  isEnabled: !model.isJoining) {
+                        Task { await model.join() }
+                    }
+                }
+                if let error = model.joinError {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textError)
+                }
+            }
 
             FilterChipBar(options: RoomFilter.allOptions, titleFor: \.title, selection: $model.filter)
 
@@ -84,8 +123,8 @@ struct RoomBrowserView: View {
                 roomList
             }
 
-            privateRoomSection
         }
+        .navigationDestination(item: $model.joinedRoom) { RoomLobbyView(room: $0) }
         .task { await model.load() }
         .refreshable { await model.load() }
     }
@@ -99,7 +138,7 @@ struct RoomBrowserView: View {
         } else if model.visibleRooms.isEmpty {
             EmptyStateView(icon: "magnifyingglass",
                            title: "No open rooms",
-                           message: "Try another category or search, or enter a room code.")
+                           message: "Ask your host for the 6-character code, or pull down to refresh.")
         } else {
             CardGrid {
                 ForEach(model.visibleRooms) { room in
@@ -114,23 +153,9 @@ struct RoomBrowserView: View {
         }
     }
 
-    private var privateRoomSection: some View {
-        VStack(alignment: .leading, spacing: MASpacing.md) {
-            RoomSectionHeader(title: "Private room entry")
-            NavigationLink(value: RoomRoute.joinCode) {
-                ButtonLabel(title: "Enter room code", icon: "number", style: .secondary)
-            }
-            .buttonStyle(.plain)
-            ShareLink(item: "Join me for a quiz on MindArena! Open the app and tap Multiplayer to find my room.") {
-                ButtonLabel(title: "Invite friends", icon: "person.badge.plus", style: .secondary)
-            }
-            .buttonStyle(.plain)
-            InfoNote(text: "Private room? Ask your host for an invite code.", icon: "lock")
-        }
-    }
 }
 
-// Looks like PrimaryButton / SecondaryButton, for use inside NavigationLink and ShareLink.
+// Looks like our buttons, for links that can't use PrimaryButton.
 struct ButtonLabel: View {
     enum Style { case primary, secondary }
 
