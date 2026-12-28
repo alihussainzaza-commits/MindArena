@@ -100,6 +100,16 @@ service cloud.firestore {
            in ['challengeHost', 'admin'];
     }
 
+    // Players open private rooms for friends from level 3 (300 XP), for 4 people.
+    // From level 6 (1500 XP) there's space for 8.
+    function canOpenFriendRoom() {
+      let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return me.role in ['player', 'quizCreator']
+        && me.totalXP >= 300
+        && request.resource.data.visibility == 'private'
+        && request.resource.data.maxPlayers <= (me.totalXP >= 1500 ? 8 : 4);
+    }
+
     function isRoomHost(roomId) {
       return signedIn()
         && get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid;
@@ -119,11 +129,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/tournaments/$(eventId)).data.hostId == request.auth.uid;
     }
 
-    // Game rooms. Hosts create their own rooms, the admin can seed demo rooms.
+    // Game rooms. Hosts create their own rooms, players can open friend rooms,
+    // and the admin can seed demo rooms.
     match /rooms/{roomId} {
       allow read: if signedIn();
       allow create: if isAdmin()
-        || (canHost() && request.resource.data.hostId == request.auth.uid);
+        || (signedIn() && request.resource.data.hostId == request.auth.uid
+            && (canHost() || canOpenFriendRoom()));
       allow update, delete: if isAdmin() || resource.data.hostId == request.auth.uid;
 
       // Players add themselves and change their own ready state. A removed

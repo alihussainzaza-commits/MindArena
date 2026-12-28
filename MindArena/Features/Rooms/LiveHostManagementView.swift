@@ -532,9 +532,11 @@ struct HostMatchResultsView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Results", isWide: true) {
-            ScreenHeader(contextLabel: "Challenge Host · \(room.name)",
+            ScreenHeader(contextLabel: "\(router.isFriendRoom ? "Friend room" : "Challenge Host") · \(room.name)",
                          title: "Match complete",
                          subtitle: "\(room.quizTitle) · \(room.players.count) players")
+
+            LevelUpCard()
 
             if let result = mine.result {
                 AdaptiveStack {
@@ -560,15 +562,21 @@ struct HostMatchResultsView: View {
                          icon: "checkmark.seal")
 
                 VStack(spacing: MASpacing.sm) {
-                    PrimaryButton("New game", icon: "plus") {
-                        router.popToRoot()
-                        router.push(.createRoom)
+                    if router.isFriendRoom {
+                        PrimaryButton("Done", icon: "checkmark") { router.popToRoot() }
+                    } else {
+                        PrimaryButton("New game", icon: "plus") {
+                            router.popToRoot()
+                            router.push(.createRoom)
+                        }
                     }
                     if room.hostPlays {
                         SecondaryButton("Review answers", icon: "list.bullet.clipboard") { showReview = true }
                     }
-                    SecondaryButton("Back to hosting hub", icon: "chevron.left") {
-                        router.popToRoot()
+                    if !router.isFriendRoom {
+                        SecondaryButton("Back to hosting hub", icon: "chevron.left") {
+                            router.popToRoot()
+                        }
                     }
                 }
             }

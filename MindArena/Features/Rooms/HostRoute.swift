@@ -28,6 +28,12 @@ enum HostRoute: Hashable {
 @Observable
 final class HostRouter {
     var path: [HostRoute] = []
+    // A player's own room, without the hosting hub.
+    let isFriendRoom: Bool
+
+    init(isFriendRoom: Bool = false) {
+        self.isFriendRoom = isFriendRoom
+    }
 
     func push(_ route: HostRoute) {
         path.append(route)
