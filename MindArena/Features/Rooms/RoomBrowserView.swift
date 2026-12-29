@@ -80,6 +80,11 @@ final class RoomBrowserViewModel {
         }
     }
 
+    // The box is empty again for the next room.
+    func clearSearch() {
+        searchText = ""
+    }
+
     // Play home calls this when its card is tapped, so the page doesn't wait for the animation.
     private var early: Task<Void, Never>?
 
@@ -133,13 +138,15 @@ struct RoomBrowserView: View {
         .navigationDestination(item: $model.joinedRoom) { RoomLobbyView(room: $0) }
         .task { await model.appear() }
         .refreshable { await model.load() }
+        // This page stays open behind the lobby, so it would still show the old code.
+        .onDisappear { model.clearSearch() }
     }
 
     private var search: some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: MASpacing.sm) {
             MATextField(title: "Code or name", text: $model.searchText,
-                        placeholder: "e.g. K7PQ2M", icon: "magnifyingglass", isInHeader: true)
+                        placeholder: "e.g. K7PQ2M", icon: "magnifyingglass", isInHeader: true, isCode: true)
                 .submitLabel(.join)
                 .onSubmit { Task { await model.join() } }
             if let code = model.typedCode {

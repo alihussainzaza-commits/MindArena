@@ -28,7 +28,7 @@ struct GuestJoinView: View {
                 VStack(spacing: MASpacing.md) {
                     MATextField(title: "Room code", text: $roomCode,
                                 placeholder: "e.g. MIND42", icon: "number",
-                                keyboard: .asciiCapable)
+                                keyboard: .asciiCapable, isCode: true)
                         .textCase(.uppercase)
                         .onChange(of: roomCode) { _, newValue in
                             // Codes mix letters and numbers, so keep only those,
