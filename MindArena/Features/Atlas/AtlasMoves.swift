@@ -14,9 +14,9 @@ extension AtlasAct {
     // His face when motion is reduced. Then nothing else moves.
     var face: AtlasFace {
         switch self {
-        case .hello, .arrival, .happyLook, .juggle, .dance, .win, .online, .celebrate, .littleDance, .bow, .landing, .balance: .happy
-        case .winJump, .winFlip, .yoyo, .clap, .highFive, .fistBump: .laughing
-        case .cheerUp, .hug, .humble, .shrug: .kind
+        case .hello, .arrival, .happyLook, .juggle, .dance, .win, .online, .celebrate, .littleDance, .bow, .landing, .balance, .thrown: .happy
+        case .winJump, .winFlip, .yoyo, .clap, .highFive, .fistBump, .tickled, .welcomeBack: .laughing
+        case .cheerUp, .hug, .humble, .shrug, .putMeBack: .kind
         case .faint, .whirl: .dizzy
         case .asleep, .nap: .asleep
         case .wakeUp, .knock, .antennaPop, .backflip: .surprised
@@ -194,6 +194,33 @@ extension AtlasAct {
                     Step(AtlasPose(face: .dizzy, headTilt: 14, x: 10, turn: 720, prop: .stars), 0.4), Step(AtlasPose(face: .dizzy, headTilt: -14, x: -10, turn: 720, prop: .stars), 0.4),
                     Step(AtlasPose(face: .dizzy, headTilt: 8, turn: 720, prop: .stars), 0.4), Step(AtlasPose(face: .kind, turn: 720), 0.4),
                     Step(AtlasPose(face: .happy), 0.02, .linear(duration: 0))]
+        case .tickled:
+            // Still laughing after the finger is gone, then catches his breath.
+            func wriggle(_ x: Double) -> Step {
+                Step(AtlasPose(face: .laughing, leftArm: -30, rightArm: -30, antenna: x * 3, headTilt: x, x: x, turn: -x * 0.8), 0.12)
+            }
+            return [wriggle(-9), wriggle(9), wriggle(-9), wriggle(9), wriggle(-6), wriggle(6),
+                    Step(AtlasPose(face: .laughing, headDrop: 6, squash: 0.94), 0.35), Step(AtlasPose(face: .happy, y: -5, squash: 1.03), 0.3), rest]
+        case .thrown:
+            // Up with waving arms, and down on his feet.
+            func fly(_ left: Double, _ right: Double, _ y: Double) -> AtlasPose {
+                AtlasPose(face: .surprised, look: y < -90 ? .zero : up, leftArm: left, rightArm: right, y: y, squash: 1.05)
+            }
+            return [Step(fly(165, 70, -62), 0.16, .easeOut(duration: 0.16)), Step(fly(70, 165, -92), 0.16, .easeOut(duration: 0.16)),
+                    Step(fly(165, 70, -98), 0.14, .easeInOut(duration: 0.14)), Step(fly(70, 165, -70), 0.14, .easeIn(duration: 0.14)),
+                    Step(fly(130, 130, 0), 0.16, .linear(duration: 0.16)),
+                    Step(AtlasPose(face: .surprised, leftArm: 80, rightArm: 80, squash: 0.76), 0.16, .easeOut(duration: 0.12)),
+                    Step(AtlasPose(face: .laughing, leftArm: 150, rightArm: 150, y: -6, squash: 1.04), 0.5), rest]
+        case .putMeBack:
+            // Opens his eyes slowly and asks nicely to be held again.
+            return [Step(AtlasPose(face: .asleep, antenna: 16, headTilt: 9, headDrop: 8), 0.4), Step(AtlasPose(face: .surprised, look: left, headDrop: 2), 0.45),
+                    Step(AtlasPose(face: .kind, look: up, leftArm: 125, rightArm: 125, headTilt: -7), 1.1), rest]
+        case .welcomeBack:
+            return [Step(AtlasPose(face: .surprised, squash: 0.86), 0.18),
+                    Step(AtlasPose(face: .laughing, leftArm: 165, rightArm: 165, y: -44, squash: 1.05), 0.28, .easeOut(duration: 0.28)),
+                    Step(AtlasPose(face: .laughing, leftArm: 110, rightArm: 110, squash: 0.84), 0.2, .easeIn(duration: 0.2)),
+                    Step(AtlasPose(face: .laughing, leftArm: 165, rightArm: 165, y: -20), 0.24), Step(AtlasPose(face: .laughing, squash: 0.92), 0.18),
+                    wave(165), wave(125), wave(165), rest]
         case .loss:
             return [Step(AtlasPose(face: .kind, headTilt: -8), 0.6), Step(AtlasPose(face: .kind, rightArm: 70, headTilt: -8), 0.8),
                     Step(AtlasPose(face: .kind), 0.4)]

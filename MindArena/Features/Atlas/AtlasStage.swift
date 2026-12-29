@@ -123,7 +123,8 @@ struct AtlasStage: View {
     @GestureState private var isHolding = false
 
     private var isAsleep: Bool { director?.isAsleep ?? false }
-    private var isWaiting: Bool { scenePhase == .active && !isAsleep && !reduceMotion }
+    // While he is held the seconds count too, because he can get comfy.
+    private var isWaiting: Bool { scenePhase == .active && (tracker != nil || !isAsleep && !reduceMotion) }
 
     var body: some View {
         AtlasActor(act: director?.act, actID: director?.actID ?? 0, size: size, isAlive: !isAsleep,
@@ -141,6 +142,8 @@ struct AtlasStage: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { drop() }
+            if phase == .background { director?.leftApp() }
+            if phase == .active { director?.cameBack() }
         }
         // The loading screen brings its own Atlas, so there's never two.
         .opacity(director?.isBehindSplash == true ? 0 : 1)
@@ -156,6 +159,7 @@ struct AtlasStage: View {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 director?.tick()
+                withAnimation(.spring(duration: 0.6)) { tracker?.rest() }
             }
         }
         .accessibilityLabel("Atlas")
@@ -182,7 +186,7 @@ struct AtlasStage: View {
     }
 
     private func letGo() {
-        guard let move = tracker?.kind else { return }
+        guard let move = tracker?.kindWhenReleased() else { return }
         withAnimation(.spring(duration: 0.3)) { tracker = nil }
         director?.released(after: move)
     }
@@ -231,7 +235,7 @@ struct SpeechBubble: View {
 
 #Preview("All acts · dark") {
     @Previewable @State var id = 0
-    let acts = AtlasAct.idleMoves + AtlasAct.tapReactions + [.okayOkay, .landing, .yoyo, .whirl, .hello("Alex"), .arrival, .celebrate, .nothingFound, .offline, .online, .listen]
+    let acts = AtlasAct.idleMoves + AtlasAct.tapReactions + [.okayOkay, .landing, .yoyo, .whirl, .tickled, .thrown, .putMeBack, .welcomeBack, .hello("Alex"), .arrival, .celebrate, .nothingFound, .offline, .online, .listen]
         + AtlasAct.winReactions + AtlasAct.lossReactions + AtlasAct.beatenReactions + AtlasAct.botWinReactions
     ScrollView {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 110))], spacing: 50) {

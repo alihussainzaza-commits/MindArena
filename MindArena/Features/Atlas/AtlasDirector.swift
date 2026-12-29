@@ -19,6 +19,10 @@ enum AtlasAct: Hashable {
     case giggle, spin, hide, antennaPop, funnyFace, backflip, okayOkay
     // When he was held and let go: put down, shaken up and down, or moved in a circle
     case landing, yoyo, whirl
+    // Rubbed left and right, thrown up, or held still until he closed his eyes
+    case tickled, thrown, putMeBack
+    // The user was away from the app for a while
+    case welcomeBack
     // Moments in the rest of the app
     case celebrate, nothingFound, offline, online, listen
     // The player won or lost against other people
@@ -52,6 +56,9 @@ enum AtlasAct: Hashable {
         case .shrug: "Nobody won!"
         case .yoyo: "Wheee!"
         case .whirl: "So dizzy!"
+        case .tickled: "That tickles!"
+        case .putMeBack: "Put me back?"
+        case .welcomeBack: "You're back!"
         case .online: "We're back!"
         default: nil
         }
@@ -98,6 +105,8 @@ final class AtlasDirector {
     static let idleLimit = 3
     // Taps closer together than this are fast taps.
     static let fastTap: TimeInterval = 0.6
+    // Away from the app for this long, and he is happy to see the user again.
+    static let awayLimit: TimeInterval = 30
     let idleSeconds: TimeInterval
 
     // Not needed by the view, so changes here never redraw it.
@@ -109,6 +118,7 @@ final class AtlasDirector {
     @ObservationIgnored private var lastReaction: AtlasAct?
     @ObservationIgnored private var lastResults: [GameOutcome: AtlasAct] = [:]
     @ObservationIgnored private var isHeld = false
+    @ObservationIgnored private var awaySince: Date?
     @ObservationIgnored private var fastTaps = 0
     @ObservationIgnored private var lastTap = Date.distantPast
     @ObservationIgnored private let random: (Int) -> Int
@@ -164,6 +174,7 @@ final class AtlasDirector {
         act = nil
         isHeld = false
         isOnPage = false
+        awaySince = nil
         place = nil
     }
 
@@ -184,6 +195,9 @@ final class AtlasDirector {
         case .still: play(.landing)
         case .upAndDown: play(.yoyo)
         case .circle: play(.whirl)
+        case .sideways: play(.tickled)
+        case .thrown: play(.thrown)
+        case .comfy: play(.putMeBack)
         }
     }
 
@@ -194,6 +208,22 @@ final class AtlasDirector {
         restart(at: now)
         isHeld = false
         play(nil)
+    }
+
+    // The app went to the background while Play home was open.
+    func leftApp(at now: Date = .now) {
+        awaySince = now
+    }
+
+    // The app is open again. A hello or a reaction that is still busy goes first.
+    func cameBack(at now: Date = .now) {
+        guard let since = awaySince else { return }
+        awaySince = nil
+        guard isOnPage, !isBehindSplash, now.timeIntervalSince(since) >= Self.awayLimit else { return }
+        restart(at: now)
+        guard act == nil || isAsleep || isIdling else { return }
+        isAsleep = false
+        play(.welcomeBack)
     }
 
     // A different reaction than after the last game that ended like this.
@@ -210,7 +240,7 @@ final class AtlasDirector {
         if isAsleep {
             isAsleep = false
             play(.wakeUp)
-        } else if let act, AtlasAct.idleMoves.contains(act) {
+        } else if isIdling {
             play(nil)
         }
     }
@@ -251,9 +281,11 @@ final class AtlasDirector {
 
     // MARK: Helpers
 
+    private var isIdling: Bool { act.map(AtlasAct.idleMoves.contains) ?? false }
+
     private var isReacting: Bool {
         guard let act else { return false }
-        return [.wakeUp, .okayOkay, .landing, .yoyo, .whirl].contains(act) || AtlasAct.tapReactions.contains(act)
+        return [.wakeUp, .okayOkay, .landing, .yoyo, .whirl, .tickled, .thrown, .putMeBack].contains(act) || AtlasAct.tapReactions.contains(act)
     }
 
     private func restart(at now: Date) {

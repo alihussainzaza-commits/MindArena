@@ -129,7 +129,7 @@ struct AtlasDirectorTests {
         #expect(AtlasAct.tapReactions.count >= 6)
         let all = AtlasAct.idleMoves + AtlasAct.tapReactions
             + AtlasAct.winReactions + AtlasAct.lossReactions + AtlasAct.beatenReactions + AtlasAct.botWinReactions
-            + AtlasAct.drawReactions + [.hello("Alex"), .arrival, .happyLook, .asleep, .wakeUp, .okayOkay, .landing, .yoyo, .whirl, .celebrate, .nothingFound, .offline, .online, .listen]
+            + AtlasAct.drawReactions + [.hello("Alex"), .arrival, .happyLook, .asleep, .wakeUp, .okayOkay, .landing, .yoyo, .whirl, .tickled, .thrown, .putMeBack, .welcomeBack, .celebrate, .nothingFound, .offline, .online, .listen]
         for act in all {
             #expect(!act.steps.isEmpty)
             #expect((act.bubble?.split(separator: " ").count ?? 0) <= 5)
@@ -255,16 +255,57 @@ struct AtlasDirectorTests {
         #expect(drag.kind == .circle)
     }
 
-    @Test func movingSidewaysOrOnlyHoldingIsNothing() {
+    @Test func rubbingLeftAndRight() {
         var drag = DragTracker()
         #expect(drag.kind == .still)
         for x in [0, 20, 45, 20, -10, 20, 45] { drag.move(to: CGSize(width: x, height: 1)) }
+        #expect(drag.kind == .sideways)
+    }
+
+    @Test func oneMoveToTheSideIsNothing() {
+        var drag = DragTracker()
+        for x in [0, 20, 45, 20, 0] { drag.move(to: CGSize(width: x, height: 1)) }
+        #expect(drag.kind == .still)
+    }
+
+    // Moves the finger through these points, 0.04 seconds apart, and lets go after the last one.
+    private func release(_ points: [(Double, Double)], every step: Double = 0.04, wait: Double = 0.02) -> DragTracker.Move {
+        var drag = DragTracker(heldSince: start)
+        for (index, point) in points.enumerated() {
+            drag.move(to: CGSize(width: point.0, height: point.1), at: at(Double(index) * step))
+        }
+        return drag.kindWhenReleased(at: at(Double(points.count - 1) * step + wait))
+    }
+
+    @Test func aQuickPushUpThrowsHim() {
+        let up = [(0.0, 0.0), (2.0, -30.0), (4.0, -65.0)]
+        #expect(release(up) == .thrown)
+        // Slowly, waiting before letting go, down or to the side is not a throw.
+        #expect(release(up, every: 0.3) == .still)
+        #expect(release(up, wait: 1) == .still)
+        #expect(release([(0, 0), (2, 30), (4, 65)]) == .still)
+        #expect(release([(0, 0), (60, -30), (120, -60)]) == .still)
+        // Shaking him and letting go quickly is still shaking.
+        #expect(release([(0, 0), (0, -40), (0, 0), (0, -40), (0, 0), (0, -65)]) == .upAndDown)
+    }
+
+    @Test func heldStillForFiveSecondsIsComfy() {
+        var drag = DragTracker(heldSince: start)
+        drag.move(to: CGSize(width: 30, height: 0), at: at(3))
+        // A finger is never completely still.
+        drag.move(to: CGSize(width: 32, height: 2), at: at(6))
+        drag.rest(at: at(7))
+        #expect(drag.kind == .still)
+        drag.rest(at: at(8))
+        #expect(drag.kind == .comfy)
+        // Moving him opens his eyes again.
+        drag.move(to: CGSize(width: 0, height: 0), at: at(9))
         #expect(drag.kind == .still)
     }
 
     @Test func eachMoveHasItsOwnReaction() {
         let director = ready()
-        for (move, act) in [(DragTracker.Move.still, AtlasAct.landing), (.upAndDown, .yoyo), (.circle, .whirl)] {
+        for (move, act) in [(DragTracker.Move.still, AtlasAct.landing), (.upAndDown, .yoyo), (.circle, .whirl), (.sideways, .tickled), (.thrown, .thrown), (.comfy, .putMeBack)] {
             director.grabbed(at: at(1))
             // Nothing else starts while he is held.
             #expect(director.act == nil)
@@ -274,6 +315,64 @@ struct AtlasDirectorTests {
             #expect(director.act == act)
             director.finished(director.actID, at: at(503))
         }
+    }
+
+    // MARK: Leaving the app
+
+    @Test func happyWhenTheUserIsBackAfterThirtySeconds() {
+        let director = ready()
+        director.leftApp(at: at(5))
+        director.cameBack(at: at(34))
+        #expect(director.act == nil)
+        director.leftApp(at: at(40))
+        director.cameBack(at: at(70))
+        #expect(director.act == .welcomeBack)
+        // Only once, and the 30 seconds start again.
+        director.finished(director.actID, at: at(72))
+        director.cameBack(at: at(200))
+        #expect(director.act == nil)
+        director.tick(at: at(101))
+        #expect(director.act == nil)
+    }
+
+    @Test func welcomeBackIsNeverTogetherWithAHello() {
+        let director = AtlasDirector(idleSeconds: 30)
+        director.appeared(name: "Alex", at: start)
+        director.leftApp(at: at(1))
+        director.cameBack(at: at(60))
+        #expect(director.act == .hello("Alex"))
+    }
+
+    @Test func welcomeBackTakesThePlaceOfAnIdleMove() {
+        let director = ready()
+        director.tick(at: at(30))
+        director.leftApp(at: at(31))
+        director.cameBack(at: at(90))
+        #expect(director.act == .welcomeBack)
+    }
+
+    @Test func welcomeBackWakesHimUp() {
+        let director = ready()
+        for round in 1...3 {
+            director.tick(at: at(Double(round) * 40))
+            director.finished(director.actID, at: at(Double(round) * 40 + 3))
+        }
+        #expect(director.isAsleep)
+        director.leftApp(at: at(200))
+        director.cameBack(at: at(300))
+        #expect(!director.isAsleep && director.act == .welcomeBack)
+    }
+
+    @Test func noWelcomeBackOnOtherPagesOrBehindTheSplash() {
+        let director = ready()
+        director.disappeared()
+        director.leftApp(at: at(5))
+        director.cameBack(at: at(100))
+        #expect(director.act == nil)
+        let waiting = behindSplash()
+        waiting.leftApp(at: at(1))
+        waiting.cameBack(at: at(100))
+        #expect(waiting.act == nil)
     }
 
     // MARK: After a game
