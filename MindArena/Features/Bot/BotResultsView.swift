@@ -18,8 +18,8 @@ struct BotResultsView: View {
 
     var body: some View {
         RoomScreen(navigationTitle: "Results") {
-            ScreenHeader(title: result.isDraw ? "It's a tie!" : result.playerWon ? "You won!" : "So close!") {
-                AtlasReaction(outcome: result.isDraw ? .won : result.playerWon ? .beatAtlas : .lostToAtlas)
+            ScreenHeader(title: result.isDraw ? "It's a draw!" : result.playerWon ? "You won!" : "So close!") {
+                AtlasReaction(outcome: result.isDraw ? .draw : result.playerWon ? .beatAtlas : .lostToAtlas)
                     .frame(maxWidth: .infinity)
             }
 
@@ -71,7 +71,7 @@ struct BotResultsView: View {
             ToolbarItem(placement: .cancellationAction) { Button("Done", action: onDone) }
         }
         .overlay {
-            if !result.isDraw { ResultEffect(isWin: result.playerWon) }
+            ResultEffect(outcome: result.isDraw ? .draw : result.playerWon ? .won : .lost)
         }
     }
 

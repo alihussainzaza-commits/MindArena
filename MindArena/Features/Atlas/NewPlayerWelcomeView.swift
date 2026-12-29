@@ -39,7 +39,7 @@ struct NewPlayerWelcomeView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .maScreenBackground()
-        .overlay { ResultEffect(isWin: true) }
+        .overlay { ResultEffect(outcome: .won) }
     }
 }
 

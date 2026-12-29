@@ -23,6 +23,8 @@ enum AtlasAct: Hashable {
     case win, winJump, winFlip, loss, cheerUp, hug
     // The player won or lost against Atlas himself
     case bow, faint, clap, littleDance, highFive, humble
+    // Nobody won
+    case shrug, fistBump, balance
 
     static let idleMoves: [AtlasAct] = [.knock, .nap, .juggle, .search, .dance]
     static let tapReactions: [AtlasAct] = [.giggle, .spin, .hide, .antennaPop, .funnyFace, .backflip]
@@ -30,6 +32,7 @@ enum AtlasAct: Hashable {
     static let lossReactions: [AtlasAct] = [.loss, .cheerUp, .hug]
     static let beatenReactions: [AtlasAct] = [.bow, .faint, .clap]
     static let botWinReactions: [AtlasAct] = [.littleDance, .highFive, .humble]
+    static let drawReactions: [AtlasAct] = [.shrug, .fistBump, .balance]
 
     // Short words in his speech bubble, 5 at most.
     var bubble: String? {
@@ -44,6 +47,7 @@ enum AtlasAct: Hashable {
         case .okayOkay: "Okay, okay!"
         case .win: "You won!"
         case .loss: "So close!"
+        case .shrug: "Nobody won!"
         case .yoyo: "Wheee!"
         case .whirl: "So dizzy!"
         case .online: "We're back!"
@@ -57,6 +61,8 @@ enum GameOutcome {
     case won, lost
     // Against Atlas.
     case beatAtlas, lostToAtlas
+    // The same points, against anyone.
+    case draw
 
     var isWin: Bool { self == .won || self == .beatAtlas }
 
@@ -66,6 +72,7 @@ enum GameOutcome {
         case .lost: AtlasAct.lossReactions
         case .beatAtlas: AtlasAct.beatenReactions
         case .lostToAtlas: AtlasAct.botWinReactions
+        case .draw: AtlasAct.drawReactions
         }
     }
 }

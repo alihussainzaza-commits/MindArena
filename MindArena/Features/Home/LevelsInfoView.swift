@@ -60,11 +60,11 @@ struct LevelsInfoView: View {
         .screenTitle("Levels & XP")
     }
 
-    // e.g. "1st 80 · 2nd 60 · 3rd 40 · 4th+ 20"
+    // e.g. "1st 80 · 2nd 60 · 3rd 40 · 4th+ 20 · Draw 70"
     private var placementText: String {
         let places = ["1st", "2nd", "3rd"]
         let top = zip(places, XPEngine.placementBonuses).map { "\($0) \($1)" }
-        return (top + ["4th+ \(XPEngine.otherPlacementBonus)"]).joined(separator: " · ")
+        return (top + ["4th+ \(XPEngine.otherPlacementBonus)", "Draw \(XPEngine.drawBonus)"]).joined(separator: " · ")
     }
 
     // A titled card with a list of points inside.

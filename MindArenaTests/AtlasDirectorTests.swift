@@ -129,7 +129,7 @@ struct AtlasDirectorTests {
         #expect(AtlasAct.tapReactions.count >= 6)
         let all = AtlasAct.idleMoves + AtlasAct.tapReactions
             + AtlasAct.winReactions + AtlasAct.lossReactions + AtlasAct.beatenReactions + AtlasAct.botWinReactions
-            + [.hello("Alex"), .happyLook, .asleep, .wakeUp, .okayOkay, .landing, .yoyo, .whirl, .celebrate, .nothingFound, .offline, .online, .listen]
+            + AtlasAct.drawReactions + [.hello("Alex"), .happyLook, .asleep, .wakeUp, .okayOkay, .landing, .yoyo, .whirl, .celebrate, .nothingFound, .offline, .online, .listen]
         for act in all {
             #expect(!act.steps.isEmpty)
             #expect((act.bubble?.split(separator: " ").count ?? 0) <= 5)
@@ -177,7 +177,7 @@ struct AtlasDirectorTests {
 
     // MARK: After a game
 
-    @Test(arguments: [GameOutcome.won, .lost, .beatAtlas, .lostToAtlas])
+    @Test(arguments: [GameOutcome.won, .lost, .beatAtlas, .lostToAtlas, .draw])
     func reactionChangesEveryGame(outcome: GameOutcome) {
         let director = AtlasDirector(random: { _ in 0 })
         var last: AtlasAct?

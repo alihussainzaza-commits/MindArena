@@ -49,7 +49,7 @@ struct MiniGameResultView: View {
         .onAppear { SoundPlayer.shared.play(.finished) }
         // Practice can't be lost, so there's only confetti for a perfect game.
         .overlay(alignment: .top) {
-            if result.isPerfect { ResultEffect(isWin: true).frame(height: 700) }
+            if result.isPerfect { ResultEffect(outcome: .won).frame(height: 700) }
         }
     }
 }

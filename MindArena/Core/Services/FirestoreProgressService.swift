@@ -72,14 +72,26 @@ struct FirestoreProgressService: ProgressServiceProtocol {
     func saveRoomMatch(_ result: MatchResult, room: GameRoom) async -> [BadgeUnlock]? {
         guard isFirebaseReady, let userRef, let me = result.standings.first(where: \.isCurrentUser) else { return nil }
         let isTournament = !room.tournamentId.isEmpty
+        let outcome = MatchOutcome(result.standings)
+        let placement = switch outcome {
+        case .won: "1st of \(result.standings.count)"
+        case .draw: "Draw · \(result.standings.count) players"
+        case .lost: me.place == 1 ? "No points" : "\(Self.ordinal(me.place)) of \(result.standings.count)"
+        }
         let entry = HistoryEntry(id: room.id, title: room.quizTitle,
                                  mode: isTournament ? .tournament : .multiplayer, category: room.category,
-                                 placement: "\(Self.ordinal(me.place)) of \(result.standings.count)",
+                                 placement: placement,
                                  points: result.points, correct: result.correct, total: result.total,
                                  xp: result.xpEarned, date: .now, standings: result.standings)
         let answers = await roomAnswers(room)
         var event = GameEvent(mode: entry.mode, category: room.category, correct: result.correct,
-                              total: result.total, placement: me.place)
+                              total: result.total)
+        // A draw isn't a win or a loss, so it doesn't stop a winning streak.
+        event.placement = switch outcome {
+        case .won: 1
+        case .draw: nil
+        case .lost: max(me.place, 2)
+        }
         event.quickCorrect = answers.filter { $0.uid == userRef.documentID && $0.isCorrect && $0.ms < 10_000 }.count
         event.wasBehindAtHalf = Self.wasBehind(userRef.documentID, at: room.questionCount / 2, in: answers)
         return await GameRecorder(userRef: userRef).record(entry, event: event, countsForWeek: true)

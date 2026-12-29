@@ -131,7 +131,7 @@ struct MatchResultsView: View {
     var body: some View {
         RoomScreen(navigationTitle: "Results", isWide: true) {
             if let result = model.result {
-                ResultsHeader(title: "Results", subtitle: result.quizTitle, standings: result.standings, myColor: myColor)
+                ResultsHeader(title: MatchOutcome(result.standings) == .draw ? "It's a draw!" : "Results", subtitle: result.quizTitle, standings: result.standings, myColor: myColor)
 
                 LevelUpCard()
 
@@ -167,18 +167,19 @@ struct MatchResultsView: View {
             ToolbarItem(placement: .cancellationAction) { Button("Done", action: onPlayAgain) }
         }
         .overlay {
-            if let result = model.result { ResultEffect(isWin: hasWon(result)) }
+            if let result = model.result { ResultEffect(outcome: MatchOutcome(result.standings)) }
         }
     }
 
-    private func hasWon(_ result: MatchResult) -> Bool { result.standings.first?.isCurrentUser ?? false }
-
     // Only one Atlas moves, so he stands still here when a new level or badge is celebrated above.
     private func note(_ result: MatchResult) -> some View {
-        let hasWon = hasWon(result)
         let isCelebrating = session?.newLevel != nil || result.newBadge != nil
-        return AtlasNote(outcome: hasWon ? .won : .lost, isActive: !isCelebrating,
-                         title: hasWon ? "You won!" : "So close!", text: result.strengthTip)
+        let (reaction, title): (GameOutcome, String) = switch MatchOutcome(result.standings) {
+        case .won: (.won, "You won!")
+        case .draw: (.draw, "Well matched!")
+        case .lost: (.lost, "So close!")
+        }
+        return AtlasNote(outcome: reaction, isActive: !isCelebrating, title: title, text: result.strengthTip)
     }
 }
 

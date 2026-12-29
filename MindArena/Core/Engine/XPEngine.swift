@@ -14,6 +14,8 @@ enum XPEngine {
     static let perCorrectMultiplayer = 15
     static let placementBonuses = [80, 60, 40]
     static let otherPlacementBonus = 20
+    // Halfway between the 1st and the 2nd place.
+    static let drawBonus = 70
 
     // Bot practice
     static let perCorrectPractice = 5
@@ -27,8 +29,10 @@ enum XPEngine {
     static let championBonus = 500
 
     // 15 per correct answer plus a bonus for the place (1st 80, 2nd 60, 3rd 40, 4th+ 20).
-    static func multiplayer(correct: Int, placement: Int) -> Int {
-        max(0, correct) * perCorrectMultiplayer + placementBonus(for: placement)
+    // Without a right answer there's no XP, so an empty game can't be used to collect it.
+    static func multiplayer(correct: Int, placement: Int, isDraw: Bool = false) -> Int {
+        guard correct > 0 else { return 0 }
+        return correct * perCorrectMultiplayer + (isDraw ? drawBonus : placementBonus(for: placement))
     }
 
     static func placementBonus(for placement: Int) -> Int {
