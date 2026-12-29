@@ -43,7 +43,11 @@ private final class FakeRoomService: RoomServiceProtocol {
     func createRoom(_ settings: RoomSettings, hostName: String) async throws -> GameRoom { throw RoomJoinError.notFound }
     func join(_ room: GameRoom, as player: RoomPlayer) async throws -> GameRoom { room }
     func setReady(_ isReady: Bool, playerID: String, in room: GameRoom) async {}
-    func leave(_ room: GameRoom, playerID: String) async {}
+    // Like Firestore without a connection: it doesn't come back by itself.
+    var isOffline = false
+    func leave(_ room: GameRoom, playerID: String) async {
+        while isOffline { try? await Task.sleep(for: .milliseconds(50)) }
+    }
     func remove(playerID: String, from room: GameRoom) async {}
     func start(_ room: GameRoom) async {}
     func close(_ room: GameRoom) async {}
@@ -56,6 +60,16 @@ private final class FakeRoomService: RoomServiceProtocol {
 @MainActor
 struct TimedQuestionTests {
     private let service = FakeRoomService()
+
+    @Test func leavingTheLobbyWorksWithoutAConnection() async {
+        service.isOffline = true
+        let lobby = RoomLobbyViewModel(room: liveRoom(), service: service)
+        let start = Date.now
+        await lobby.leave()
+        #expect(lobby.isLeaving)
+        #expect(Date.now.timeIntervalSince(start) < 5)
+        service.isOffline = false
+    }
 
     private func liveRoom(timer: Int = 20) -> GameRoom {
         GameRoom(id: "unit-test", code: "TEST42", name: "Test", hostName: "Host", quizTitle: "Quiz",

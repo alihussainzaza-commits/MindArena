@@ -232,12 +232,31 @@ struct MatchStanding: Identifiable, Hashable {
     var points: Int
     var isCurrentUser: Bool = false
 
-    // Highest score first. With the same score, more right answers goes first and then the id,
-    // so every phone shows the same places.
+    // Highest score first. Players with the same score share the place (1, 1, 3).
+    // The order inside a shared place is the same on every phone.
     static func ranked(_ players: [RoomPlayer], myID: String?) -> [MatchStanding] {
-        players.sorted { ($0.score, $0.correctCount, $1.id) > ($1.score, $1.correctCount, $0.id) }
-            .enumerated()
-            .map { MatchStanding(id: $1.id, place: $0 + 1, name: $1.nickname, points: $1.score, isCurrentUser: $1.id == myID) }
+        let sorted = players.sorted { ($0.score, $0.correctCount, $1.id) > ($1.score, $1.correctCount, $0.id) }
+        return sorted.map { player in
+            MatchStanding(id: player.id, place: (sorted.firstIndex { $0.score == player.score } ?? 0) + 1,
+                          name: player.nickname, points: player.score, isCurrentUser: player.id == myID)
+        }
+    }
+}
+
+// How a match ended for the player.
+enum MatchOutcome: Hashable {
+    case won, draw, lost
+
+    // A shared first place is a draw. Nobody wins a game without points.
+    init(_ standings: [MatchStanding]) {
+        let first = standings.filter { $0.place == 1 }
+        if !first.contains(where: \.isCurrentUser) {
+            self = .lost
+        } else if first.count > 1 {
+            self = .draw
+        } else {
+            self = first[0].points > 0 ? .won : .lost
+        }
     }
 }
 

@@ -84,7 +84,7 @@ struct SignUpView: View {
                     Text("Have an account?")
                         .font(MAFont.body)
                         .foregroundStyle(Color.ma.textMuted)
-                    TextLink("Login") { path.append(.login) }
+                    TextLink("Login") { path = [.login] }
                 }
                 .frame(maxWidth: .infinity)
             }

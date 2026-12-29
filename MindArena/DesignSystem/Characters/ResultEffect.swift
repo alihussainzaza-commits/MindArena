@@ -8,24 +8,25 @@
 import SwiftUI
 
 // The animation over the results. A win shoots confetti from both corners, a loss lets
-// a few soft bubbles float up. It's drawn on one canvas, plays once and then it's gone.
+// a few soft bubbles float up. In a draw two teams fly in, meet in the middle and mix.
+// It's drawn on one canvas, plays once and then it's gone.
 struct ResultEffect: View {
-    let isWin: Bool
+    let outcome: MatchOutcome
     @ReducedMotion private var reduceMotion
     @State private var start = Date.now
     @State private var isOver = false
 
-    private var length: Double { isWin ? 4 : 5 }
+    private var length: Double { outcome == .lost ? 5 : 4 }
 
     var body: some View {
         if !reduceMotion && !isOver {
             TimelineView(.animation) { time in
                 Canvas { context, size in
                     let seconds = time.date.timeIntervalSince(start)
-                    if isWin {
-                        drawConfetti(context, size, seconds)
-                    } else {
-                        drawBubbles(context, size, seconds)
+                    switch outcome {
+                    case .won: drawConfetti(context, size, seconds)
+                    case .draw: drawMeeting(context, size, seconds)
+                    case .lost: drawBubbles(context, size, seconds)
                     }
                 }
             }
@@ -74,6 +75,52 @@ struct ResultEffect: View {
         }
     }
 
+    // Purple circles from the left and teal squares from the right, as many of each.
+    private func drawMeeting(_ context: GraphicsContext, _ size: CGSize, _ seconds: Double) {
+        let meetTime = 0.9
+        let middle = CGPoint(x: size.width / 2, y: size.height * 0.36)
+        let fade = min(1, max(0, (length - seconds) / 1))
+
+        // A ring where they meet.
+        let ringTime = seconds - meetTime
+        if ringTime > 0 && ringTime < 0.9 {
+            let radius = 20 + ringTime * size.width * 0.6
+            let ring = Path(ellipseIn: CGRect(x: middle.x - radius, y: middle.y - radius, width: radius * 2, height: radius * 2))
+            context.stroke(ring, with: .color(Color.ma.general.opacity(1 - ringTime / 0.9)), lineWidth: 6)
+        }
+
+        for piece in 0..<70 {
+            let isLeft = piece.isMultiple(of: 2)
+            let time = seconds - number(piece, 1) * 0.25
+            guard time > 0 else { continue }
+            var x: Double
+            var y: Double
+            if time < meetTime {
+                // Slow at first, then faster to the middle.
+                let part = pow(time / meetTime, 2)
+                let startX = isLeft ? -20 : size.width + 20
+                let startY = middle.y + (number(piece, 2) - 0.5) * size.height * 0.5
+                x = startX + (middle.x - startX) * part
+                y = startY + (middle.y - startY) * part - sin(part * .pi) * 40
+            } else {
+                // Out again in every direction, both colours together, and slowly down.
+                let after = time - meetTime
+                let angle = number(piece, 3) * 2 * .pi
+                let distance = (0.15 + number(piece, 4) * 0.5) * size.width * (1 - exp(-after * 2.4))
+                x = middle.x + cos(angle) * distance
+                y = middle.y + sin(angle) * distance + 42 * after * after
+            }
+            var pieceContext = context
+            pieceContext.translateBy(x: x, y: y)
+            pieceContext.rotate(by: .radians(time * (2 + number(piece, 5) * 3)))
+            pieceContext.opacity = fade
+            let radius = 5 + number(piece, 6) * 4
+            let area = CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)
+            let shape = isLeft ? Path(ellipseIn: area) : Path(roundedRect: area, cornerRadius: 3)
+            pieceContext.fill(shape, with: .color(isLeft ? Color.ma.cardBack : Color.ma.language))
+        }
+    }
+
     private func drawBubbles(_ context: GraphicsContext, _ size: CGSize, _ seconds: Double) {
         for piece in 0..<16 {
             let time = seconds - number(piece, 1) * 1.4
@@ -89,10 +136,14 @@ struct ResultEffect: View {
     }
 }
 
-#Preview("Win, then loss") {
-    @Previewable @State var isWin = true
-    Button(isWin ? "Show a loss" : "Show a win") { isWin.toggle() }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay { ResultEffect(isWin: isWin).id(isWin) }
-        .maScreenBackground()
+#Preview("Draw, win and loss") {
+    @Previewable @State var outcome = MatchOutcome.draw
+    VStack(spacing: MASpacing.lg) {
+        Button("Draw") { outcome = .draw }
+        Button("Win") { outcome = .won }
+        Button("Loss") { outcome = .lost }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .overlay { ResultEffect(outcome: outcome).id(outcome) }
+    .maScreenBackground()
 }

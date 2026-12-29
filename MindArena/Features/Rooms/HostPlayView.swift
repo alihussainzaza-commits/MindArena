@@ -30,15 +30,14 @@ struct HostPlayView: View {
                     .padding(.horizontal, MASpacing.page)
             }
         }
+        // Both are visible, so the host always sees how to get out.
         .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("End game") { isEnding = true }
+            }
             ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button(model.isPaused ? "Resume" : "Pause", systemImage: model.isPaused ? "play.fill" : "pause.fill") {
-                        model.togglePause()
-                    }
-                    Button("End game", systemImage: "stop.fill", role: .destructive) { isEnding = true }
-                } label: {
-                    Label("Host controls", systemImage: "slider.horizontal.3")
+                Button(model.isPaused ? "Resume" : "Pause", systemImage: model.isPaused ? "play.fill" : "pause.fill") {
+                    model.togglePause()
                 }
             }
         }

@@ -30,8 +30,8 @@ struct PodiumView: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: MASpacing.sm) {
             ForEach(order) { standing in
-                // The place in the list, because two players can share a place number.
-                place(standing, rank: standings.firstIndex { $0.id == standing.id } ?? 0)
+                // Players who share a place stand on blocks of the same height.
+                place(standing, rank: standing.place - 1)
             }
         }
         .frame(maxWidth: 460)
@@ -63,7 +63,8 @@ struct PodiumView: View {
             PlayerBlob(color: standing.isCurrentUser ? myColor : PlayerBlob.color(for: standing.id),
                        size: rank == 0 ? 66 : 52, height: rank == 0 ? 60 : 46, isOpen: rank == 0)
                 .overlay(alignment: .top) {
-                    if rank == 0 {
+                    // No crown for a game without points.
+                    if rank == 0 && standing.points > 0 {
                         CrownShape().fill(Color.ma.accent)
                             .frame(width: 46, height: 26)
                             .offset(y: hasCrown ? -20 : -90)
@@ -167,4 +168,21 @@ struct AtlasNote: View {
     }
     .maScreenBackground()
     .preferredColorScheme(.dark)
+}
+
+#Preview("Draw · light") {
+    ScrollView {
+        VStack(spacing: MASpacing.xl) {
+            ResultsHeader(title: "It's a draw!", subtitle: "Mind Sprint", standings: [
+                MatchStanding(id: "a", place: 1, name: "Alex", points: 740, isCurrentUser: true),
+                MatchStanding(id: "b", place: 1, name: "Sam", points: 740),
+                MatchStanding(id: "c", place: 3, name: "Jo", points: 300)
+            ])
+            AtlasNote(outcome: .draw, title: "Well matched!", text: "Try a harder quiz next time.")
+        }
+        .padding(.horizontal, MASpacing.page)
+    }
+    .maScreenBackground()
+    .overlay { ResultEffect(outcome: .draw) }
+    .preferredColorScheme(.light)
 }

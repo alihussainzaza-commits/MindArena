@@ -14,9 +14,9 @@ extension AtlasAct {
     // His face when motion is reduced. Then nothing else moves.
     var face: AtlasFace {
         switch self {
-        case .hello, .happyLook, .juggle, .dance, .win, .online, .celebrate, .littleDance, .bow, .landing: .happy
-        case .winJump, .winFlip, .yoyo, .clap, .highFive: .laughing
-        case .cheerUp, .hug, .humble: .kind
+        case .hello, .happyLook, .juggle, .dance, .win, .online, .celebrate, .littleDance, .bow, .landing, .balance: .happy
+        case .winJump, .winFlip, .yoyo, .clap, .highFive, .fistBump: .laughing
+        case .cheerUp, .hug, .humble, .shrug: .kind
         case .faint, .whirl: .dizzy
         case .asleep, .nap: .asleep
         case .wakeUp, .knock, .antennaPop, .backflip: .surprised
@@ -165,6 +165,19 @@ extension AtlasAct {
             // Happy for a moment, then kind to the player.
             return [Step(AtlasPose(face: .happy, leftArm: 130, rightArm: 130, y: -14), 0.3), Step(AtlasPose(face: .kind, look: left, headTilt: -8), 0.6),
                     Step(AtlasPose(face: .kind, leftArm: 60, rightArm: 60, headTilt: 5), 0.6), Step(AtlasPose(face: .kind), 0.3)]
+
+        case .shrug:
+            // Looks at one player, then at the other, and can't choose.
+            return [Step(AtlasPose(face: .thinking, look: left, headTilt: -8), 0.55), Step(AtlasPose(face: .thinking, look: right, headTilt: 8), 0.55),
+                    Step(AtlasPose(face: .kind, leftArm: 85, rightArm: 85, y: -8), 0.3), Step(AtlasPose(face: .kind, leftArm: 85, rightArm: 85, headTilt: 7, y: -4), 0.7), rest]
+        case .fistBump:
+            // One bump for each player.
+            return [Step(AtlasPose(face: .happy, leftArm: 40), 0.25), Step(AtlasPose(face: .laughing, leftArm: 100, headTilt: -6, x: -14, scale: 1.08), 0.16), Step(AtlasPose(face: .happy), 0.25),
+                    Step(AtlasPose(face: .happy, rightArm: 40), 0.25), Step(AtlasPose(face: .laughing, rightArm: 100, headTilt: 6, x: 14, scale: 1.08), 0.16), rest]
+        case .balance:
+            // His arms are a scale that swings less and less until both sides are level.
+            func scale(_ side: Double) -> AtlasPose { AtlasPose(face: .happy, leftArm: 90 + side, rightArm: 90 - side, antenna: side / 2, headTilt: side / 5) }
+            return [Step(scale(45), 0.35), Step(scale(-45), 0.4), Step(scale(28), 0.35), Step(scale(-14), 0.3), Step(scale(0), 0.7), rest]
 
         case .landing:
             return [Step(AtlasPose(face: .surprised, squash: 0.86), 0.15), Step(AtlasPose(face: .happy, y: -8, squash: 1.05), 0.18), rest]

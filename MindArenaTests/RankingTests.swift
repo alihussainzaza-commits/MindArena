@@ -22,9 +22,36 @@ struct RankingTests {
         let players = [player("c", 500), player("a", 500), player("b", 500, correct: 4), player("d", 900)]
         let places = MatchStanding.ranked(players, myID: "a")
         #expect(places.map(\.id) == ["d", "b", "a", "c"])
-        #expect(places.map(\.place) == [1, 2, 3, 4])
+        #expect(places.map(\.place) == [1, 2, 2, 2])
         #expect(places.first(where: \.isCurrentUser)?.id == "a")
         #expect(MatchStanding.ranked(players.reversed(), myID: "a") == places)
+    }
+
+    private func outcome(_ mine: Int, _ others: Int...) -> MatchOutcome {
+        let players = [player("me", mine)] + others.enumerated().map { player("p\($0)", $1) }
+        return MatchOutcome(MatchStanding.ranked(players, myID: "me"))
+    }
+
+    @Test func samePointsIsADraw() {
+        #expect(outcome(500, 500) == .draw)
+        #expect(outcome(500, 500, 200) == .draw)
+        #expect(outcome(500, 200) == .won)
+        #expect(outcome(200, 500) == .lost)
+        // Two others share the first place.
+        #expect(outcome(200, 500, 500) == .lost)
+    }
+
+    @Test func nobodyWinsWithoutPoints() {
+        #expect(outcome(0, 0) == .draw)
+        #expect(outcome(0) == .lost)
+        for place in 1...4 { #expect(XPEngine.multiplayer(correct: 0, placement: place) == 0) }
+        #expect(XPEngine.multiplayer(correct: 0, placement: 1, isDraw: true) == 0)
+    }
+
+    @Test func drawGivesXPBetweenFirstAndSecond() {
+        let draw = XPEngine.multiplayer(correct: 4, placement: 1, isDraw: true)
+        #expect(draw < XPEngine.multiplayer(correct: 4, placement: 1))
+        #expect(draw > XPEngine.multiplayer(correct: 4, placement: 2))
     }
 
     @Test func searchFindsCodesAndNames() async throws {

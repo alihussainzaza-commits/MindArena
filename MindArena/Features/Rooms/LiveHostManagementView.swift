@@ -506,9 +506,15 @@ struct HostMatchResultsView: View {
         MatchStanding.ranked(room.players + room.removedPlayers, myID: room.hostPlays ? room.hostId : nil)
     }
 
+    private var isDraw: Bool { standings.filter { $0.place == 1 }.count > 1 }
+    private var outcome: MatchOutcome {
+        if room.hostPlays { return MatchOutcome(standings) }
+        return isDraw ? .draw : .won
+    }
+
     var body: some View {
         RoomScreen(navigationTitle: "Results", isWide: true) {
-            ResultsHeader(title: "Game over", subtitle: "\(room.quizTitle) · \(room.players.count) players", standings: standings,
+            ResultsHeader(title: isDraw ? "It's a draw!" : "Game over", subtitle: "\(room.quizTitle) · \(room.players.count) players", standings: standings,
                           myColor: session?.currentUser?.avatarTint ?? Color.ma.primary)
 
             LevelUpCard()
@@ -553,7 +559,7 @@ struct HostMatchResultsView: View {
         .navigationBarBackButtonHidden()
         // A host who only watched celebrates the winner.
         .overlay {
-            if !standings.isEmpty { ResultEffect(isWin: !room.hostPlays || standings[0].isCurrentUser) }
+            if !standings.isEmpty { ResultEffect(outcome: outcome) }
         }
         .navigationDestination(isPresented: $showReview) { AnswerReviewView(model: mine) }
         .task {

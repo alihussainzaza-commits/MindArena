@@ -62,7 +62,7 @@ Every level has its own title, badge and unlock. Anything locked can't be used b
 
 | Game | XP |
 |---|---|
-| Multiplayer and tournament matches | 15 per correct answer, plus 80, 60, 40 or 20 for the place |
+| Multiplayer and tournament matches | 15 per correct answer, plus 80, 60, 40 or 20 for the place. A draw gives 70. No XP without a right answer |
 | Tournament champion | 500 extra |
 | Atlas and practice quizzes | 5 per correct answer, plus 20 |
 | Mini-games | 40, or 60 without a mistake |
@@ -144,7 +144,7 @@ The Realtime Database only has `presence/{roomId}/{uid}`.
 
 ## Testing
 
-There are 269 unit test cases. They cover XP and levels, every unlock, badges and their colours, rankings, Atlas, the brackets, whole tournaments with 2 to 16 players, the question pool, quiz checks, accounts, the admin review, AI answers, readable colours and how Atlas chooses his moves.
+There are 274 unit test cases. They cover XP and levels, every unlock, badges and their colours, rankings, Atlas, the brackets, whole tournaments with 2 to 16 players, the question pool, quiz checks, accounts, the admin review, AI answers, readable colours and how Atlas chooses his moves.
 
 To run them, open Product > Test Plan > Edit Test Plan, add `MindArenaTests`, then press Cmd + U. Live games were also tried by hand on several simulators.
 

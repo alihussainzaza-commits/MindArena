@@ -30,6 +30,7 @@ final class RoomLobbyViewModel {
     private var listener: RoomListener?
     // True after a live match, the lobby closes by itself.
     private(set) var isDone = false
+    private(set) var isLeaving = false
     // Tells the host this player is still here, so an abandoned seat can be freed.
     private var presence: PresenceService?
     // Stops the same match opening again after the player closes it.
@@ -100,7 +101,17 @@ final class RoomLobbyViewModel {
         listener?.stop()
         listener = nil
         GameStartNotifier.shared.stopListening()
-        await service.leave(room, playerID: currentUserID)
+        isLeaving = true
+        var isSeatFree = false
+        Task {
+            await service.leave(room, playerID: currentUserID)
+            isSeatFree = true
+        }
+        // Without a connection Firestore only finishes once it's back, so the player
+        // isn't kept here longer than 2 seconds. The seat is still freed later.
+        for _ in 0..<20 where !isSeatFree {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
     }
 
     // Keeps listening for a little while when a ready player switches apps.
@@ -227,12 +238,7 @@ struct RoomLobbyView: View {
                                   icon: isReady ? "xmark.circle" : "checkmark.circle") {
                         model.toggleReady()
                     }
-                    SecondaryButton("Leave", icon: "rectangle.portrait.and.arrow.forward") {
-                        Task {
-                            await model.leave()
-                            exit()
-                        }
-                    }
+                    SecondaryButton(model.isLeaving ? "Leaving…" : "Leave", icon: "rectangle.portrait.and.arrow.forward", action: leave)
                 }
             }
         }
@@ -240,6 +246,9 @@ struct RoomLobbyView: View {
         .navigationBarBackButtonHidden(true)
         // That includes the tabs, because a tab starts again when you leave it.
         .hidesTabBar()
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Leave", action: leave) }
+        }
         .task { await model.enter(as: session.currentUser) }
         // Restarts whenever the ready state changes, so un-readying cancels the countdown.
         .task(id: model.everyoneReady) { await model.runCountdown() }
@@ -258,6 +267,14 @@ struct RoomLobbyView: View {
             Button("OK") { exit() }
         } message: {
             Text(model.exitMessage ?? "")
+        }
+    }
+
+    private func leave() {
+        guard !model.isLeaving else { return }
+        Task {
+            await model.leave()
+            exit()
         }
     }
 

@@ -162,9 +162,11 @@ struct DeleteAccountView: View {
                 .foregroundStyle(Color.ma.textPrimary)
         }
 
+        // The account is gone, so "Done" is the only way on.
         PrimaryButton("Done", icon: "house") {
             session.finishDeletion()
         }
+        .hidesTabBar()
     }
 }
 

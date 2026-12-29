@@ -364,7 +364,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
             : accuracy >= 0.5 ? "Good effort. Review the answers you missed to lift your score."
             : "Practise \(room.categoryName) against Atlas to build up speed and accuracy."
         return MatchResult(quizTitle: room.quizTitle, points: me?.score ?? 0, correct: correct, total: total,
-                           xpEarned: XPEngine.multiplayer(correct: correct, placement: place),
+                           xpEarned: XPEngine.multiplayer(correct: correct, placement: place, isDraw: MatchOutcome(standings) == .draw),
                            standings: standings, strengthTip: tip)
     }
 
