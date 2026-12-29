@@ -99,13 +99,13 @@ struct HostRoomSettingsView: View {
                 Picker("Player limit", selection: $model.settings.playerLimit) {
                     ForEach(playerLimits, id: \.self) { Text("\($0) players").tag($0) }
                 }
-                if friendLevel == nil {
-                    Picker("Visibility", selection: $model.settings.visibility) {
-                        ForEach(RoomVisibility.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                } else {
-                    note("Friends join with the code.")
+                Picker("Visibility", selection: $model.settings.visibility) {
+                    ForEach(RoomVisibility.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if friendLevel != nil {
+                    note(model.settings.visibility.explanation)
+                    note(GameRoom.friendlyNote)
                     if playerLimits.last != 8 { lockedNote(.puzzleBreaker) }
                 }
             }
@@ -153,6 +153,10 @@ struct HostRoomSettingsView: View {
         .onAppear {
             // A ready name saves typing, it can still be changed.
             if model.settings.name.isEmpty { model.settings.name = String("\(hostName)'s game".prefix(30)) }
+        }
+        .task {
+            // Friends only, until the player opens the room to everyone.
+            if router.isFriendRoom { model.settings.visibility = .private }
         }
         .task { await model.load() }
         .alert("Something went wrong", isPresented: Binding(

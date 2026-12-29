@@ -81,14 +81,13 @@ struct LevelTests {
         var settings = RoomSettings()
         settings.playerLimit = 16
         settings.timerSeconds = 60
-        settings.visibility = .public
         settings.hostPlays = false
         settings.quiz = SeedData.quizzes[0]
 
         let early = try #require(FriendRoom.allowed(settings, atLevel: 3))
         #expect(early.playerLimit == 4)
         #expect(early.timerSeconds == 20)
-        #expect(early.visibility == .private)
+        #expect(early.isFriendly)
         #expect(early.hostPlays)
         #expect(early.quiz?.isRandomMix == true)
 
@@ -96,7 +95,34 @@ struct LevelTests {
         #expect(later.playerLimit == 8)
         #expect(later.timerSeconds == 60)
         #expect(later.quiz == SeedData.quizzes[0])
-        #expect(later.visibility == .private)
+        #expect(later.isFriendly)
+    }
+
+    @Test(arguments: RoomVisibility.allCases)
+    func friendRoomCanBePublicOrPrivate(visibility: RoomVisibility) async throws {
+        let model = HostRoomSettingsViewModel(service: MockRoomService())
+        model.settings.name = "Friends"
+        model.settings.visibility = visibility
+        let room = try #require(await model.create(hostName: "Test", friendLevel: 3))
+        #expect(room.visibility == visibility)
+        // Never XP, also when everyone can join.
+        #expect(room.isFriendly)
+    }
+
+    @Test func hostRoomIsNotFriendly() async throws {
+        let model = HostRoomSettingsViewModel(service: MockRoomService())
+        model.settings.name = "Class quiz"
+        #expect(try #require(await model.create(hostName: "Maya")).isFriendly == false)
+    }
+
+    // Rooms saved before this was added don't have the field.
+    @Test func friendlyIsSavedWithTheRoom() throws {
+        var room = SeedData.rooms[0]
+        room.isFriendly = true
+        var data = FirestoreRoomService.encode(room)
+        #expect(FirestoreRoomService.decodeRoom(data, id: room.id)?.isFriendly == true)
+        data["isFriendly"] = nil
+        #expect(FirestoreRoomService.decodeRoom(data, id: room.id)?.isFriendly == false)
     }
 
     // The model checks the level too, not only the button.
@@ -105,7 +131,7 @@ struct LevelTests {
         model.settings.name = "Friends"
         #expect(await model.create(hostName: "Test", friendLevel: 2) == nil)
         #expect(model.errorMessage != nil)
-        #expect(await model.create(hostName: "Test", friendLevel: 3)?.visibility == .private)
+        #expect(await model.create(hostName: "Test", friendLevel: 3) != nil)
     }
 
     // MARK: Level up

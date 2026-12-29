@@ -35,9 +35,9 @@ struct FirestoreRoomService: RoomServiceProtocol {
                 .getDocuments()
             var found: [GameRoom] = []
             for document in snapshot.documents {
-                // Rooms a host opened long ago and forgot aren't shown.
+                // Your own room isn't shown, and also not one a host opened long ago and forgot.
                 guard var room = Self.decodeRoom(document.data(), id: document.documentID),
-                      !Self.isAbandoned(document.data()) else { continue }
+                      !Self.isAbandoned(document.data()), room.hostId != uid else { continue }
                 try await loadPlayers(into: &room)
                 found.append(room)
             }
@@ -150,6 +150,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
                             hostId: uid, startMode: settings.startMode)
         room.quizId = quiz.id
         room.hostPlays = settings.hostPlays
+        room.isFriendly = settings.isFriendly
         // Picked now and saved with the room, so every player gets the same ones.
         var mix: [LiveQuestion] = []
         if quiz.isRandomMix {
@@ -364,7 +365,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
             : accuracy >= 0.5 ? "Good effort. Review the answers you missed to lift your score."
             : "Practise \(room.categoryName) against Atlas to build up speed and accuracy."
         return MatchResult(quizTitle: room.quizTitle, points: me?.score ?? 0, correct: correct, total: total,
-                           xpEarned: XPEngine.multiplayer(correct: correct, placement: place, isDraw: MatchOutcome(standings) == .draw),
+                           xpEarned: XPEngine.multiplayer(correct: correct, placement: place, isDraw: MatchOutcome(standings) == .draw,
+                                                            isFriendly: room.isFriendly),
                            standings: standings, strengthTip: tip)
     }
 
@@ -526,7 +528,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
             questionStartedAt: (data["questionStartedAt"] as? Timestamp)?.dateValue(),
             pausedAt: (data["pausedAt"] as? Timestamp)?.dateValue(),
             tournamentId: data["tournamentId"] as? String ?? "",
-            hostPlays: data["hostPlays"] as? Bool ?? false
+            hostPlays: data["hostPlays"] as? Bool ?? false,
+            isFriendly: data["isFriendly"] as? Bool ?? false
         )
     }
 
@@ -547,7 +550,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
             "shuffleAnswers": room.shuffleAnswers,
             "allowSpectators": room.allowSpectators,
             "currentQuestionIndex": room.currentQuestion - 1,
-            "hostPlays": room.hostPlays
+            "hostPlays": room.hostPlays,
+            "isFriendly": room.isFriendly
         ]
     }
 }

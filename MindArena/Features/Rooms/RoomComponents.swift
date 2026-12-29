@@ -191,7 +191,7 @@ struct RoomSummary: View {
                 Text("\(room.categoryName) · \(room.questionCount) questions · \(room.hasTimer ? "\(room.timerSeconds)s" : "No timer")")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
-                Text("by \(room.hostName)")
+                Text("by \(room.hostName)\(room.isFriendly ? " · Friendly, no XP" : "")")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
             }

@@ -48,6 +48,11 @@ struct RankingTests {
         #expect(XPEngine.multiplayer(correct: 0, placement: 1, isDraw: true) == 0)
     }
 
+    @Test func friendMatchesGiveNoXP() {
+        for place in 1...4 { #expect(XPEngine.multiplayer(correct: 10, placement: place, isFriendly: true) == 0) }
+        #expect(XPEngine.multiplayer(correct: 10, placement: 1, isDraw: true, isFriendly: true) == 0)
+    }
+
     @Test func drawGivesXPBetweenFirstAndSecond() {
         let draw = XPEngine.multiplayer(correct: 4, placement: 1, isDraw: true)
         #expect(draw < XPEngine.multiplayer(correct: 4, placement: 1))

@@ -129,7 +129,7 @@ enum LevelReward: Int, CaseIterable, Identifiable {
         switch self {
         case .newcomer: "Practice, Atlas, rooms and tournaments."
         case .rookie: "Pick it in Preferences."
-        case .quickLearner: "Your own room for 4 players."
+        case .quickLearner: "Your own public or private room for 4 players."
         case .problemSolver: "20 questions in a row."
         case .sharpThinker: "Pick one in Account details."
         case .puzzleBreaker: "Up to 8 players in your friend rooms."
@@ -156,7 +156,7 @@ enum FriendRoom {
     static func allowed(_ settings: RoomSettings, atLevel level: Int) -> RoomSettings? {
         guard let most = playerLimits(atLevel: level).last else { return nil }
         var settings = settings
-        settings.visibility = .private
+        settings.isFriendly = true
         settings.hostPlays = true
         settings.playerLimit = min(settings.playerLimit, most)
         if !LevelReward.arenaStrategist.isUnlocked(atLevel: level) {

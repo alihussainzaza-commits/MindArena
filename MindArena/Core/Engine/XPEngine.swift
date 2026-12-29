@@ -30,8 +30,9 @@ enum XPEngine {
 
     // 15 per correct answer plus a bonus for the place (1st 80, 2nd 60, 3rd 40, 4th+ 20).
     // Without a right answer there's no XP, so an empty game can't be used to collect it.
-    static func multiplayer(correct: Int, placement: Int, isDraw: Bool = false) -> Int {
-        guard correct > 0 else { return 0 }
+    // Friend matches never give XP.
+    static func multiplayer(correct: Int, placement: Int, isDraw: Bool = false, isFriendly: Bool = false) -> Int {
+        guard correct > 0, !isFriendly else { return 0 }
         return correct * perCorrectMultiplayer + (isDraw ? drawBonus : placementBonus(for: placement))
     }
 

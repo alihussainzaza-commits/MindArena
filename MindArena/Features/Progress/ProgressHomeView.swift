@@ -43,8 +43,9 @@ final class ProgressViewModel {
     }
 
     var week: WeekSummary { WeekSummary(history: history) }
-    var ranked: [HistoryEntry] { history.filter { !$0.mode.isPractice } }
-    var practice: [HistoryEntry] { history.filter(\.mode.isPractice) }
+    var ranked: [HistoryEntry] { history.filter(\.mode.isRanked) }
+    // Friend matches are here too, they don't change the rank either.
+    var practice: [HistoryEntry] { history.filter { !$0.mode.isRanked } }
     var earnedCount: Int { badges.filter(\.isEarned).count }
 
     // This week's challenge, worked out from the saved history.
@@ -148,7 +149,7 @@ struct ProgressHomeView: View {
                 } trailing: {
                     recentGames("Ranked games", games: model.ranked, icon: "trophy",
                                 empty: "No ranked games yet", hint: "Play a room or tournament.")
-                    recentGames("Practice", games: model.practice, icon: "figure.mind.and.body",
+                    recentGames("Practice and friends", games: model.practice, icon: "figure.mind.and.body",
                                 empty: "No practice yet", hint: "Play Atlas or a mini-game.")
 
                     NavigationLink(value: BotRoute.progressHistory) {
@@ -329,7 +330,7 @@ struct HistoryRow: View {
                     .font(MAFont.rowTitle)
                     .foregroundStyle(Color.ma.textPrimary)
                 Text(entry.isReward ? "\(entry.placement) · +\(entry.xp) XP"
-                     : "\(entry.placement) · \(entry.correct)/\(entry.total) correct · +\(entry.xp) XP")
+                     : "\(entry.placement) · \(entry.correct)/\(entry.total) correct · \(entry.mode == .friendly ? "Friend match" : "+\(entry.xp) XP")")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
                 Text(entry.date.formatted(.relative(presentation: .named)))

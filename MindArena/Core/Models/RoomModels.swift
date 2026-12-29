@@ -34,6 +34,15 @@ enum RoomVisibility: String, Codable, CaseIterable, Identifiable {
         case .private: "Private"
         }
     }
+
+    var explanation: String {
+        switch self {
+        case .public: "Everyone can see this room and join."
+        case .private: "Only friends with the code can join."
+        }
+    }
+
+    var icon: String { self == .public ? "globe" : "lock" }
 }
 
 // A player's connection state inside a room.
@@ -91,6 +100,8 @@ struct RoomSettings: Hashable {
     var shuffleAnswers = false
     var allowSpectators = false
     var hostPlays = true
+    // A room made by a player instead of a host. These never give XP.
+    var isFriendly = false
 
     static let playerLimits = [2, 4, 6, 8, 10, 16]
     static let timerOptions = [10, 15, 20, 30, 45, 60]
@@ -157,6 +168,10 @@ struct GameRoom: Identifiable, Hashable {
     var tournamentId: String = ""
     // The host answers the questions too, instead of only running the game.
     var hostPlays: Bool = false
+    // Made by a player, public or private. No XP or badges, or friends could give each other wins.
+    var isFriendly: Bool = false
+
+    static let friendlyNote = "Friend matches give no XP or badges."
 
     var isFull: Bool { players.count >= maxPlayers }
     var hasTimer: Bool { timerSeconds > 0 }

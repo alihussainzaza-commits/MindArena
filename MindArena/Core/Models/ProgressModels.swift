@@ -79,11 +79,12 @@ struct BadgeProgress: Identifiable, Hashable {
 }
 
 enum HistoryMode: String, Hashable, CaseIterable {
-    case multiplayer, bot, tournament, memory, language, creativity, quiz
+    case multiplayer, friendly, bot, tournament, memory, language, creativity, quiz
 
     var title: String {
         switch self {
         case .multiplayer: "Multiplayer"
+        case .friendly: "Friend match"
         case .bot: "Atlas bot"
         case .tournament: "Tournament"
         case .memory: "Memory"
@@ -96,6 +97,7 @@ enum HistoryMode: String, Hashable, CaseIterable {
     var icon: String {
         switch self {
         case .multiplayer: "person.2"
+        case .friendly: "person.2.badge.plus"
         case .bot: "cpu"
         case .tournament: "trophy"
         case .memory: "square.stack.3d.up"
@@ -105,7 +107,9 @@ enum HistoryMode: String, Hashable, CaseIterable {
         }
     }
 
-    var isPractice: Bool { self != .multiplayer && self != .tournament }
+    // Only these change the weekly rank and the win rate.
+    var isRanked: Bool { self == .multiplayer || self == .tournament }
+    var isPractice: Bool { !isRanked && self != .friendly }
 }
 
 // One finished game in the history.
@@ -145,7 +149,7 @@ struct WeekSummary: Hashable {
     init(history: [HistoryEntry], now: Date = .now) {
         let weekAgo = now.addingTimeInterval(-7 * 24 * 3600)
         let week = history.filter { $0.date >= weekAgo && !$0.isReward }
-        let ranked = week.filter { !$0.mode.isPractice }
+        let ranked = week.filter(\.mode.isRanked)
         let practice = week.filter(\.mode.isPractice)
         rankedMatches = ranked.count
         wins = ranked.filter(\.isWin).count

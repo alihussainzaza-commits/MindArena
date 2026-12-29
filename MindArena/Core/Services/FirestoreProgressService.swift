@@ -71,7 +71,7 @@ struct FirestoreProgressService: ProgressServiceProtocol {
     // back to the results screen doesn't save it again.
     func saveRoomMatch(_ result: MatchResult, room: GameRoom) async -> [BadgeUnlock]? {
         guard isFirebaseReady, let userRef, let me = result.standings.first(where: \.isCurrentUser) else { return nil }
-        let isTournament = !room.tournamentId.isEmpty
+        let mode: HistoryMode = !room.tournamentId.isEmpty ? .tournament : room.isFriendly ? .friendly : .multiplayer
         let outcome = MatchOutcome(result.standings)
         let placement = switch outcome {
         case .won: "1st of \(result.standings.count)"
@@ -79,7 +79,7 @@ struct FirestoreProgressService: ProgressServiceProtocol {
         case .lost: me.place == 1 ? "No points" : "\(Self.ordinal(me.place)) of \(result.standings.count)"
         }
         let entry = HistoryEntry(id: room.id, title: room.quizTitle,
-                                 mode: isTournament ? .tournament : .multiplayer, category: room.category,
+                                 mode: mode, category: room.category,
                                  placement: placement,
                                  points: result.points, correct: result.correct, total: result.total,
                                  xp: result.xpEarned, date: .now, standings: result.standings)

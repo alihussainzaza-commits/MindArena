@@ -45,6 +45,7 @@ struct LevelsInfoView: View {
 
                 groupCard("How you earn XP") {
                     bullet("Multiplayer", "\(XPEngine.perCorrectMultiplayer) XP per right answer, plus your place: \(placementText).")
+                    bullet("Friend matches", "No XP. They're just for fun.")
                     bullet("Practice and Atlas", "\(XPEngine.perCorrectPractice) XP per right answer, plus \(XPEngine.practiceBase). Doesn't change your rank.")
                     bullet("Mini-games", "\(XPEngine.miniGameComplete) XP, or \(XPEngine.miniGamePerfect) if perfect.")
                     bullet("Tournament champion", "\(XPEngine.championBonus) XP and a badge.")

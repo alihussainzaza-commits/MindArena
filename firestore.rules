@@ -100,13 +100,14 @@ service cloud.firestore {
            in ['challengeHost', 'admin'];
     }
 
-    // Players open private rooms for friends from level 3 (300 XP), for 4 people.
+    // Players open rooms for friends, public or private, from level 3 (300 XP), for 4 people.
     // From level 6 (1500 XP) there's space for 8.
     function canOpenFriendRoom() {
       let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       return me.role in ['player', 'quizCreator']
         && me.totalXP >= 300
-        && request.resource.data.visibility == 'private'
+        && request.resource.data.visibility in ['public', 'private']
+        && request.resource.data.isFriendly == true
         && request.resource.data.maxPlayers <= (me.totalXP >= 1500 ? 8 : 4);
     }
 
@@ -136,7 +137,10 @@ service cloud.firestore {
       allow create: if isAdmin()
         || (signedIn() && request.resource.data.hostId == request.auth.uid
             && (canHost() || canOpenFriendRoom()));
-      allow update, delete: if isAdmin() || resource.data.hostId == request.auth.uid;
+      // A friend room can't be turned into a normal one that gives XP.
+      allow update: if isAdmin() || (resource.data.hostId == request.auth.uid
+        && request.resource.data.get('isFriendly', false) == resource.data.get('isFriendly', false));
+      allow delete: if isAdmin() || resource.data.hostId == request.auth.uid;
 
       // Players add themselves and change their own ready state. A removed
       // player can't change their doc, so they can't rejoin.
