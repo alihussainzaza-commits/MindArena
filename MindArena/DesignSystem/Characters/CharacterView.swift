@@ -108,7 +108,7 @@ struct CharacterView: View {
         case .globe: globe
         case .trophy: trophy
         case .dice: dice
-        case .atlas: AtlasFigure(pose: AtlasPose(face: .happy, rightArm: pose.wave), size: size, shell: Color.ma.cream)
+        case .atlas: AtlasFigure(pose: AtlasPose(face: .happy, rightArm: pose.wave), size: size, style: .cream)
         case .players: players
         }
     }

@@ -1,12 +1,8 @@
 {
   "images" : [
-    {
-      "filename" : "BrandLogo.png",
-      "idiom" : "universal"
-    }
+    { "filename" : "BrandLogo_light.svg", "idiom" : "universal" },
+    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "BrandLogo_dark.svg", "idiom" : "universal" }
   ],
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
-  }
+  "info" : { "author" : "xcode", "version" : 1 },
+  "properties" : { "preserves-vector-representation" : true }
 }
