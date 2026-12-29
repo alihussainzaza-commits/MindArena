@@ -11,12 +11,18 @@ import SwiftUI
 enum AtlasAct: Hashable {
     // On Play home
     case hello(String), happyLook, asleep, wakeUp
+    // Just flown in from the loading screen
+    case arrival
     // When nobody touches the screen
     case knock, nap, juggle, search, dance
     // When he is tapped
     case giggle, spin, hide, antennaPop, funnyFace, backflip, okayOkay
     // When he was held and let go: put down, shaken up and down, or moved in a circle
     case landing, yoyo, whirl
+    // Rubbed left and right, thrown up, or held still until he closed his eyes
+    case tickled, thrown, putMeBack
+    // The user was away from the app for a while
+    case welcomeBack
     // Moments in the rest of the app
     case celebrate, nothingFound, offline, online, listen
     // The player won or lost against other people
@@ -50,6 +56,9 @@ enum AtlasAct: Hashable {
         case .shrug: "Nobody won!"
         case .yoyo: "Wheee!"
         case .whirl: "So dizzy!"
+        case .tickled: "That tickles!"
+        case .putMeBack: "Put me back?"
+        case .welcomeBack: "You're back!"
         case .online: "We're back!"
         default: nil
         }
@@ -87,27 +96,37 @@ final class AtlasDirector {
     // Goes up with every new act, so the view knows when to start.
     private(set) var actID = 0
     private(set) var isAsleep = false
+    // The loading screen is still in front. He's hidden and does nothing until arrived().
+    private(set) var isBehindSplash: Bool
 
+    // Where he stands on Play home, so the loading screen knows where to fly to.
+    // nil while another screen is open.
+    @ObservationIgnored var place: CGRect?
     static let idleLimit = 3
     // Taps closer together than this are fast taps.
     static let fastTap: TimeInterval = 0.6
+    // Away from the app for this long, and he is happy to see the user again.
+    static let awayLimit: TimeInterval = 30
     let idleSeconds: TimeInterval
 
     // Not needed by the view, so changes here never redraw it.
     @ObservationIgnored private var quietSince = Date.now
     @ObservationIgnored private var idleCount = 0
     @ObservationIgnored private var hasSaidHello = false
+    @ObservationIgnored private var isOnPage = false
     @ObservationIgnored private var lastIdle: AtlasAct?
     @ObservationIgnored private var lastReaction: AtlasAct?
     @ObservationIgnored private var lastResults: [GameOutcome: AtlasAct] = [:]
     @ObservationIgnored private var isHeld = false
+    @ObservationIgnored private var awaySince: Date?
     @ObservationIgnored private var fastTaps = 0
     @ObservationIgnored private var lastTap = Date.distantPast
     @ObservationIgnored private let random: (Int) -> Int
 
-    init(idleSeconds: TimeInterval? = nil, random: @escaping (Int) -> Int = { Int.random(in: 0..<$0) }) {
+    init(idleSeconds: TimeInterval? = nil, startsBehindSplash: Bool = false, random: @escaping (Int) -> Int = { Int.random(in: 0..<$0) }) {
         self.idleSeconds = idleSeconds ?? Self.defaultIdleSeconds
         self.random = random
+        isBehindSplash = startsBehindSplash
     }
 
     // 30 seconds. In debug builds it can be shorter with the launch argument: -atlasIdle 5
@@ -123,14 +142,29 @@ final class AtlasDirector {
 
     // Play home is on screen. The full hello is only once per launch.
     func appeared(name: String, at now: Date = .now) {
+        isOnPage = true
+        guard !isBehindSplash else { return }
         restart(at: now)
         isAsleep = false
         play(hasSaidHello ? .happyLook : .hello(name))
         hasSaidHello = true
     }
 
+    // The loading screen is gone. On Play home a short wave is his hello for this launch,
+    // and the 30 seconds start now.
+    func arrived(at now: Date = .now) {
+        guard isBehindSplash else { return }
+        isBehindSplash = false
+        restart(at: now)
+        guard isOnPage else { return }
+        hasSaidHello = true
+        play(.arrival)
+    }
+
     // The big hello after signing up, instead of the normal one.
     func welcomed(name: String, at now: Date = .now) {
+        // Then the wave isn't needed any more.
+        isBehindSplash = false
         restart(at: now)
         hasSaidHello = true
         play(.hello(name))
@@ -139,10 +173,14 @@ final class AtlasDirector {
     func disappeared() {
         act = nil
         isHeld = false
+        isOnPage = false
+        awaySince = nil
+        place = nil
     }
 
     // A finger holds him. Whatever he was doing stops.
     func grabbed(at now: Date = .now) {
+        guard !isBehindSplash else { return }
         restart(at: now)
         isAsleep = false
         isHeld = true
@@ -157,7 +195,35 @@ final class AtlasDirector {
         case .still: play(.landing)
         case .upAndDown: play(.yoyo)
         case .circle: play(.whirl)
+        case .sideways: play(.tickled)
+        case .thrown: play(.thrown)
+        case .comfy: play(.putMeBack)
         }
+    }
+
+    // The drag was stopped by something else, like a call or the Home button.
+    // He just goes back to his place.
+    func dropped(at now: Date = .now) {
+        guard isHeld else { return }
+        restart(at: now)
+        isHeld = false
+        play(nil)
+    }
+
+    // The app went to the background while Play home was open.
+    func leftApp(at now: Date = .now) {
+        awaySince = now
+    }
+
+    // The app is open again. A hello or a reaction that is still busy goes first.
+    func cameBack(at now: Date = .now) {
+        guard let since = awaySince else { return }
+        awaySince = nil
+        guard isOnPage, !isBehindSplash, now.timeIntervalSince(since) >= Self.awayLimit else { return }
+        restart(at: now)
+        guard act == nil || isAsleep || isIdling else { return }
+        isAsleep = false
+        play(.welcomeBack)
     }
 
     // A different reaction than after the last game that ended like this.
@@ -167,15 +233,20 @@ final class AtlasDirector {
         return next
     }
 
-    // Any touch or scroll starts the 30 seconds again, and wakes him up.
+    // Any touch or scroll starts the 30 seconds again. It stops an idle move or wakes him up.
     func touched(at now: Date = .now) {
+        guard !isBehindSplash else { return }
         restart(at: now)
-        guard isAsleep else { return }
-        isAsleep = false
-        play(.wakeUp)
+        if isAsleep {
+            isAsleep = false
+            play(.wakeUp)
+        } else if isIdling {
+            play(nil)
+        }
     }
 
     func tapped(at now: Date = .now) {
+        guard !isBehindSplash else { return }
         let wasAsleep = isAsleep
         touched(at: now)
         fastTaps = now.timeIntervalSince(lastTap) <= Self.fastTap ? fastTaps + 1 : 1
@@ -191,7 +262,7 @@ final class AtlasDirector {
 
     // Called every second. It only does something after 30 quiet seconds.
     func tick(at now: Date = .now) {
-        guard act == nil, !isAsleep, !isHeld, now.timeIntervalSince(quietSince) >= idleSeconds else { return }
+        guard act == nil, !isAsleep, !isHeld, !isBehindSplash, now.timeIntervalSince(quietSince) >= idleSeconds else { return }
         idleCount += 1
         lastIdle = pick(from: AtlasAct.idleMoves, not: lastIdle)
         play(lastIdle)
@@ -210,9 +281,11 @@ final class AtlasDirector {
 
     // MARK: Helpers
 
+    private var isIdling: Bool { act.map(AtlasAct.idleMoves.contains) ?? false }
+
     private var isReacting: Bool {
         guard let act else { return false }
-        return [.okayOkay, .landing, .yoyo, .whirl].contains(act) || AtlasAct.tapReactions.contains(act)
+        return [.wakeUp, .okayOkay, .landing, .yoyo, .whirl, .tickled, .thrown, .putMeBack].contains(act) || AtlasAct.tapReactions.contains(act)
     }
 
     private func restart(at now: Date) {

@@ -68,14 +68,22 @@ struct AtlasFigure: View {
     var size: CGFloat = 64
     var antennaBlinks = false
     var style = AtlasStyle.orange
+    // 0 is only his head, like on the loading screen. 1 is all of him.
+    var bodyGrowth = 1.0
 
     private var unit: CGFloat { size / 230 }
 
     var body: some View {
         ZStack {
-            arm(angle: pose.leftArm, isLeft: true)
-            arm(angle: pose.rightArm, isLeft: false)
-            torso
+            ZStack {
+                arm(angle: pose.leftArm, isLeft: true)
+                arm(angle: pose.rightArm, isLeft: false)
+                torso
+            }
+            .frame(width: 200, height: 230)
+            // Comes out from under the head.
+            .scaleEffect(bodyGrowth, anchor: UnitPoint(x: 0.5, y: 0.5))
+            .opacity(bodyGrowth == 0 ? 0 : 1)
             AtlasHead(pose: pose, style: style, antennaBlinks: antennaBlinks)
                 .rotationEffect(.degrees(pose.headTilt), anchor: UnitPoint(x: 0.5, y: 0.92))
                 .scaleEffect(0.95)
