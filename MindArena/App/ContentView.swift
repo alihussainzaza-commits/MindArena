@@ -11,12 +11,29 @@ import SwiftUI
 // signed out, or the home screen for the signed-in user's role.
 struct ContentView: View {
     @Environment(SessionStore.self) private var session
+    // Only on a fresh start. Coming back from the background keeps this false.
+    @State private var showsSplash = true
 
     var body: some View {
+        ZStack {
+            if showsSplash {
+                SplashView(isReady: session.phase != .launching) {
+                    withFade { showsSplash = false }
+                }
+                .transition(.opacity)
+            } else {
+                screen.transition(.opacity)
+            }
+        }
+        // Starts straight away, while the animation plays.
+        .task { await session.bootstrap() }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         switch session.phase {
         case .launching:
-            SplashView()
-                .task { await session.bootstrap() }
+            EmptyView()
         case .signedOut:
             WelcomeView()
         case .signedIn:

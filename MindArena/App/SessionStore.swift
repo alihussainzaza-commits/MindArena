@@ -53,9 +53,8 @@ final class SessionStore {
 
     var role: UserRole { currentUser?.role ?? .guest }
 
-    // Runs once on the splash screen to decide where to go first.
+    // Runs once behind the splash screen to decide where to go first.
     func bootstrap() async {
-        try? await Task.sleep(for: .milliseconds(900))
         guard phase == .launching else { return }
         // If Firebase still has a saved login, go straight in.
         if let user = await auth.restoreSession() {
