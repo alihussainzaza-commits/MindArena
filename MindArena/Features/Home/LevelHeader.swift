@@ -83,6 +83,7 @@ struct LevelHeader: View {
 
     private func atlas(size: CGFloat) -> some View {
         AtlasStage(name: user.displayName.split(separator: " ").first.map(String.init) ?? "", size: size)
+            .environment(\.isOnDarkHeader, true)
     }
 
     private func showXP() {

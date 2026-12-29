@@ -64,9 +64,18 @@ struct MAPalette {
     let wrongTint   = Color(light: 0xFFE3E1, dark: 0x4A2529)
     let warningTint = Color(light: 0xFFEDC9, dark: 0x40331A)
     // The characters.
-    let atlasPink = Color(light: 0xFF8FB1, dark: 0xFF8FB1)
-    let atlasBody = Color(light: 0xE46E92, dark: 0xE46E92)
     let cream     = Color(light: 0xFFF6E6, dark: 0xFFF6E6)
+    let creamEdge = Color(light: 0xF2D3BE, dark: 0xF2D3BE)
+    // Atlas. His eyes, mouth and antenna ball are the accent colour.
+    let atlasHead     = Color(light: 0xFF6A3D, dark: 0xFF6A3D)
+    // Also his body and arms.
+    let atlasEdge     = Color(light: 0xC9461D, dark: 0xC9461D)
+    let atlasEar      = Color(light: 0xFFC857, dark: 0xFFC857)
+    let atlasEarEdge  = Color(light: 0xD29A22, dark: 0xD29A22)
+    let atlasStick    = Color(light: 0x0C1F1D, dark: 0xAEB8CA)
+    let atlasStickOnDark = Color(light: 0xAEB8CA, dark: 0xAEB8CA)
+    // The loading screen is the same in every theme.
+    let splashGlow    = Color(light: 0xFFE6DC, dark: 0xFFE6DC)
     let cardBack  = Color(light: 0x7B4FD1, dark: 0x7B4FD1)
     // Crowns and stars.
     let gold = Color(light: 0xB07A00, dark: 0xFFC857)

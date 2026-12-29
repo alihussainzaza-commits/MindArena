@@ -10,6 +10,21 @@ import SwiftUI
 // What Atlas's face shows.
 enum AtlasFace: Equatable {
     case neutral, happy, laughing, thinking, kind, defeated, surprised, asleep, dizzy, silly, wink
+    // Big open eyes, like in the logo.
+    case bright
+}
+
+// Orange everywhere, cream on the coloured cards so he can be seen.
+enum AtlasStyle {
+    case orange, cream
+
+    var head: Color { self == .orange ? Color.ma.atlasHead : Color.ma.cream }
+    var headEdge: Color { self == .orange ? Color.ma.atlasEdge : Color.ma.creamEdge }
+}
+
+extension EnvironmentValues {
+    // The level header is dark in light mode too, so the antenna needs its light colour there.
+    @Entry var isOnDarkHeader = false
 }
 
 // Where every part of Atlas is at one moment. Animations only change these numbers.
@@ -52,8 +67,7 @@ struct AtlasFigure: View {
     var pose = AtlasPose()
     var size: CGFloat = 64
     var antennaBlinks = false
-    // Cream on a pink card, so he can be seen.
-    var shell = Color.ma.atlasPink
+    var style = AtlasStyle.orange
 
     private var unit: CGFloat { size / 230 }
 
@@ -62,12 +76,10 @@ struct AtlasFigure: View {
             arm(angle: pose.leftArm, isLeft: true)
             arm(angle: pose.rightArm, isLeft: false)
             torso
-            VStack(spacing: -4) {
-                antenna
-                head
-            }
-            .rotationEffect(.degrees(pose.headTilt), anchor: .bottom)
-            .offset(y: -42 + pose.headDrop)
+            AtlasHead(pose: pose, style: style, antennaBlinks: antennaBlinks)
+                .rotationEffect(.degrees(pose.headTilt), anchor: UnitPoint(x: 0.5, y: 0.92))
+                .scaleEffect(0.95)
+                .offset(y: -43 + pose.headDrop)
             AtlasPropView(prop: pose.prop)
         }
         .frame(width: 200, height: 230)
@@ -82,39 +94,70 @@ struct AtlasFigure: View {
 
     private var torso: some View {
         UnevenRoundedRectangle(topLeadingRadius: 30, bottomLeadingRadius: 22, bottomTrailingRadius: 22, topTrailingRadius: 30, style: .continuous)
-            .fill(Color.ma.atlasBody)
+            .fill(Color.ma.atlasEdge)
             .frame(width: 86, height: 72)
             .overlay { Circle().fill(Color.ma.accent).frame(width: 22, height: 22).offset(y: -4) }
             .offset(y: 72)
     }
 
+    // The hand is at the end of the arm.
     private func arm(angle: Double, isLeft: Bool) -> some View {
         Capsule()
-            .fill(shell)
+            .fill(Color.ma.atlasEdge)
             .frame(width: 20, height: 62)
+            .overlay(alignment: .bottom) { Circle().fill(Color.ma.atlasHead).frame(width: 26, height: 26).offset(y: 4) }
             .rotationEffect(.degrees(isLeft ? angle : -angle), anchor: UnitPoint(x: 0.5, y: 0.15))
             .offset(x: isLeft ? -46 : 46, y: 72)
     }
+}
 
-    private var antenna: some View {
-        VStack(spacing: -2) {
-            AntennaLight(blinks: antennaBlinks)
-            Capsule().fill(shell).frame(width: 7, height: 24)
-        }
-        .rotationEffect(.degrees(pose.antenna), anchor: .bottom)
-        .offset(y: -pose.antennaLift)
+// His head with the ears and the antenna, with the same numbers as the logo (200 x 200).
+// The loading screen only shows the head. The ears are part of it, so they always move along.
+struct AtlasHead: View {
+    var pose = AtlasPose(face: .bright)
+    var style = AtlasStyle.orange
+    var antennaBlinks = false
+    @Environment(\.isOnDarkHeader) private var isOnDarkHeader
+
+    private var stick: Color {
+        if style == .cream { return Color.ma.cream }
+        return isOnDarkHeader ? Color.ma.atlasStickOnDark : Color.ma.atlasStick
     }
 
-    private var head: some View {
-        RoundedRectangle(cornerRadius: 44, style: .continuous)
-            .fill(shell)
-            .frame(width: 144, height: 112)
-            .overlay {
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(Color.ma.textOnPrimary)
-                    .frame(width: 112, height: 78)
-                    .overlay { AtlasFaceView(face: pose.face, look: pose.look, eyesClosed: pose.eyesClosed) }
-            }
+    var body: some View {
+        ZStack {
+            antenna
+            ear.position(x: 27, y: 117)
+            ear.position(x: 173, y: 117)
+            RoundedRectangle(cornerRadius: 50).fill(style.headEdge)
+                .frame(width: 148, height: 122).position(x: 100, y: 123)
+            RoundedRectangle(cornerRadius: 50).fill(style.head)
+                .frame(width: 148, height: 120).position(x: 100, y: 116)
+            RoundedRectangle(cornerRadius: 36).fill(Color.ma.textOnPrimary)
+                .frame(width: 116, height: 86)
+                .overlay { AtlasFaceView(face: pose.face, look: pose.look, eyesClosed: pose.eyesClosed) }
+                .position(x: 100, y: 116)
+        }
+        .frame(width: 200, height: 200)
+    }
+
+    private var ear: some View {
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 14).fill(Color.ma.atlasEarEdge).frame(width: 30, height: 46).offset(y: 4)
+            RoundedRectangle(cornerRadius: 14).fill(Color.ma.atlasEar).frame(width: 30, height: 45)
+        }
+        .frame(width: 30, height: 50, alignment: .top)
+    }
+
+    private var antenna: some View {
+        ZStack(alignment: .top) {
+            Rectangle().fill(stick).frame(width: 9, height: 36).offset(y: 19)
+            AntennaLight(blinks: antennaBlinks)
+        }
+        .frame(width: 26, height: 55, alignment: .top)
+        .rotationEffect(.degrees(pose.antenna), anchor: .bottom)
+        .position(x: 100, y: 44.5)
+        .offset(y: -pose.antennaLift)
     }
 }
 
@@ -133,7 +176,7 @@ private struct AntennaLight: View {
         }
     }
 
-    private var ball: some View { Circle().fill(Color.ma.accent).frame(width: 24, height: 24) }
+    private var ball: some View { Circle().fill(Color.ma.accent).frame(width: 26, height: 26) }
 }
 
 // Eyes and mouth in lime on the dark screen.
@@ -145,16 +188,42 @@ struct AtlasFaceView: View {
     private let line = StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round)
 
     var body: some View {
-        VStack(spacing: 9) {
-            HStack(spacing: 32) {
-                eye(isLeft: true)
-                eye(isLeft: false)
+        Group {
+            if face == .bright || face == .wink {
+                logoFace
+            } else {
+                VStack(spacing: 9) {
+                    HStack(spacing: 32) {
+                        eye(isLeft: true)
+                        eye(isLeft: false)
+                    }
+                    .scaleEffect(y: eyesClosed ? 0.12 : 1)
+                    mouth
+                }
             }
-            .scaleEffect(y: eyesClosed ? 0.12 : 1)
-            mouth
         }
         .offset(x: look.width * 11, y: look.height * 8)
         .foregroundStyle(Color.ma.accent)
+    }
+
+    // The face of the logo: big eyes and an open smile. Only the right eye changes for a wink.
+    private var logoFace: some View {
+        ZStack {
+            Ellipse().frame(width: 22, height: 28)
+                .scaleEffect(y: eyesClosed ? 0.12 : 1)
+                .position(x: 35, y: 33)
+            Group {
+                if face == .wink {
+                    WinkShape().stroke(style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+                        .frame(width: 24, height: 13)
+                } else {
+                    Ellipse().frame(width: 22, height: 28).scaleEffect(y: eyesClosed ? 0.12 : 1)
+                }
+            }
+            .position(x: 81, y: 33)
+            OpenSmile().frame(width: 30, height: 21).position(x: 58, y: 62.5)
+        }
+        .frame(width: 116, height: 86)
     }
 
     @ViewBuilder
@@ -170,12 +239,8 @@ struct AtlasFaceView: View {
             case .defeated: SmileShape(bend: isLeft ? 0 : 0).stroke(style: line).frame(width: 18, height: 8)
                     .rotationEffect(.degrees(isLeft ? -18 : 18))
             case .silly: Circle().frame(width: isLeft ? 24 : 12, height: isLeft ? 24 : 12)
-            case .wink:
-                if isLeft {
-                    Circle().frame(width: 17, height: 17)
-                } else {
-                    SmileShape(bend: -1).stroke(style: line).frame(width: 20, height: 10)
-                }
+            // Drawn in logoFace.
+            case .bright, .wink: EmptyView()
             }
         }
         .frame(width: 24, height: 24)
@@ -186,22 +251,45 @@ struct AtlasFaceView: View {
         Group {
             switch face {
             case .neutral, .thinking: Capsule().frame(width: 22, height: 7)
-            case .happy, .wink: SmileShape(bend: 1).stroke(style: line).frame(width: 28, height: 11)
+            case .happy: SmileShape(bend: 1).stroke(style: line).frame(width: 28, height: 11)
             case .kind: SmileShape(bend: 1).stroke(style: line).frame(width: 24, height: 7)
             case .laughing:
                 UnevenRoundedRectangle(bottomLeadingRadius: 20, bottomTrailingRadius: 20).frame(width: 34, height: 18)
             case .defeated: SmileShape(bend: -1).stroke(style: line).frame(width: 24, height: 9)
             case .surprised, .asleep: Circle().frame(width: 13, height: 13)
+            case .bright, .wink: EmptyView()
             case .dizzy: SmileShape(bend: -0.6).stroke(style: line).frame(width: 30, height: 9)
             case .silly:
                 Capsule().frame(width: 34, height: 7)
                     .overlay(alignment: .bottomTrailing) {
                         UnevenRoundedRectangle(bottomLeadingRadius: 9, bottomTrailingRadius: 9)
-                            .fill(Color.ma.atlasPink).frame(width: 15, height: 14).offset(x: -3, y: 11)
+                            .fill(Color.ma.creativity).frame(width: 15, height: 14).offset(x: -3, y: 11)
                     }
             }
         }
         .frame(height: 18)
+    }
+}
+
+// The closed eye and the mouth, with the curves of the logo.
+private struct WinkShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY - 3.25))
+        path.addCurve(to: CGPoint(x: rect.maxX, y: rect.maxY - 3.25),
+                      control1: CGPoint(x: rect.minX + 4, y: rect.minY - 3.25), control2: CGPoint(x: rect.minX + 20, y: rect.minY - 3.25))
+        return path
+    }
+}
+
+private struct OpenSmile: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addCurve(to: CGPoint(x: rect.minX, y: rect.minY),
+                      control1: CGPoint(x: rect.maxX, y: rect.maxY), control2: CGPoint(x: rect.minX, y: rect.maxY))
+        return path
     }
 }
 
@@ -230,7 +318,7 @@ extension BotMood {
 }
 
 #Preview("Faces · dark") {
-    let faces: [AtlasFace] = [.neutral, .happy, .laughing, .thinking, .kind, .defeated, .surprised, .asleep, .dizzy, .silly, .wink]
+    let faces: [AtlasFace] = [.neutral, .happy, .laughing, .thinking, .kind, .defeated, .surprised, .asleep, .dizzy, .silly, .wink, .bright]
     ScrollView {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))]) {
             ForEach(faces.indices, id: \.self) { AtlasFigure(pose: AtlasPose(face: faces[$0], leftArm: 12, rightArm: $0 == 1 ? 150 : 12), size: 110) }

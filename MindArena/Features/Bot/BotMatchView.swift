@@ -80,6 +80,12 @@ struct BotMatchView: View {
     let model: BotMatchViewModel
     @Environment(SessionStore.self) private var session
 
+    // Atlas is orange, so a player who didn't pick a colour is blue here.
+    private var playerColor: Color {
+        guard let user = session.currentUser, user.has(.sharpThinker), let chosen = user.prefs.avatarColor else { return Color.ma.reasoning }
+        return chosen.color
+    }
+
     private var playerName: String {
         let full = session.currentUser?.displayName ?? SeedData.player.displayName
         return full.split(separator: " ").first.map(String.init) ?? full
@@ -95,7 +101,7 @@ struct BotMatchView: View {
 
     private var matchContent: some View {
         RoomScreen(navigationTitle: "Atlas", spacing: MASpacing.lg) {
-            VersusHeader(playerName: playerName, playerColor: session.currentUser?.avatarTint ?? Color.ma.primary, model: model)
+            VersusHeader(playerName: playerName, playerColor: playerColor, model: model)
                 .id(AnswerMoments.topID)
 
             InfoNote(text: "\(model.level.title). 3 right: harder. 2 wrong: easier.", icon: "slider.horizontal.3")

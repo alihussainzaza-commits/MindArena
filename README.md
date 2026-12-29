@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="MindArena/Assets.xcassets/BrandLogo.imageset/BrandLogo.png" width="130" alt="MindArena logo">
+  <img src="MindArena/Assets.xcassets/BrandLogo.imageset/BrandLogo_light.svg" width="130" alt="MindArena logo">
 </p>
 
 <h1 align="center">MindArena</h1>

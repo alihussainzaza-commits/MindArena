@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-// App logo shown on the welcome, login and splash screens.
+// App logo shown on the welcome screen. The asset has a light and a dark version.
 struct BrandLogo: View {
     var size: CGFloat = 96
 
@@ -16,8 +16,7 @@ struct BrandLogo: View {
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
-            .clipShape(Circle())
-        .accessibilityLabel("MindArena logo")
+            .accessibilityLabel("MindArena logo")
     }
 }
 
