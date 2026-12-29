@@ -129,11 +129,112 @@ struct AtlasDirectorTests {
         #expect(AtlasAct.tapReactions.count >= 6)
         let all = AtlasAct.idleMoves + AtlasAct.tapReactions
             + AtlasAct.winReactions + AtlasAct.lossReactions + AtlasAct.beatenReactions + AtlasAct.botWinReactions
-            + AtlasAct.drawReactions + [.hello("Alex"), .happyLook, .asleep, .wakeUp, .okayOkay, .landing, .yoyo, .whirl, .celebrate, .nothingFound, .offline, .online, .listen]
+            + AtlasAct.drawReactions + [.hello("Alex"), .arrival, .happyLook, .asleep, .wakeUp, .okayOkay, .landing, .yoyo, .whirl, .celebrate, .nothingFound, .offline, .online, .listen]
         for act in all {
             #expect(!act.steps.isEmpty)
             #expect((act.bubble?.split(separator: " ").count ?? 0) <= 5)
         }
+    }
+
+    // MARK: After the loading screen
+
+    private func behindSplash() -> AtlasDirector {
+        let director = AtlasDirector(idleSeconds: 30, startsBehindSplash: true) { _ in 0 }
+        director.appeared(name: "Alex", at: start)
+        return director
+    }
+
+    @Test func nothingPlaysBeforeHeArrives() {
+        let director = behindSplash()
+        director.tick(at: at(100))
+        director.touched(at: at(101))
+        director.tapped(at: at(102))
+        director.grabbed(at: at(103))
+        #expect(director.act == nil && director.actID == 0)
+        #expect(!director.isAsleep)
+    }
+
+    @Test func theWaveIsTheHelloOfThisLaunch() {
+        let director = behindSplash()
+        director.arrived(at: at(3))
+        #expect(director.act == .arrival)
+        #expect(AtlasAct.arrival.bubble == nil)
+        director.finished(director.actID, at: at(4))
+        // Calling it again does nothing.
+        director.arrived(at: at(5))
+        #expect(director.act == nil)
+        director.disappeared()
+        director.appeared(name: "Alex", at: at(10))
+        #expect(director.act == .happyLook)
+    }
+
+    @Test func thirtySecondsStartWhenHeArrives() {
+        let director = behindSplash()
+        director.arrived(at: at(20))
+        director.finished(director.actID, at: at(21))
+        director.tick(at: at(49))
+        #expect(director.act == nil)
+        director.tick(at: at(51))
+        #expect(director.act.map(AtlasAct.idleMoves.contains) == true)
+    }
+
+    // The app opened on another screen, like the welcome page.
+    @Test func normalHelloWhenPlayHomeOpensLater() {
+        let director = AtlasDirector(idleSeconds: 30, startsBehindSplash: true)
+        director.arrived(at: start)
+        #expect(director.act == nil)
+        director.appeared(name: "Alex", at: at(60))
+        #expect(director.act == .hello("Alex"))
+    }
+
+    @Test func welcomeAndWaveDoNotBothPlay() {
+        let director = behindSplash()
+        director.welcomed(name: "Sara", at: at(1))
+        let welcome = director.actID
+        director.arrived(at: at(2))
+        #expect(director.act == .hello("Sara") && director.actID == welcome)
+    }
+
+    // MARK: Who comes first
+
+    @Test func aTouchStopsAnIdleMoveButNotAReaction() {
+        let director = ready()
+        director.tick(at: at(30))
+        #expect(director.act != nil)
+        director.touched(at: at(31))
+        #expect(director.act == nil)
+        director.tapped(at: at(32))
+        let reaction = director.act
+        director.touched(at: at(32))
+        #expect(reaction != nil && director.act == reaction)
+    }
+
+    // The page and Atlas both get the tap, in any order.
+    @Test func aTapOnSleepingAtlasOnlyWakesHim() {
+        let director = ready()
+        for round in 1...3 {
+            director.tick(at: at(Double(round) * 40))
+            director.finished(director.actID, at: at(Double(round) * 40 + 3))
+        }
+        #expect(director.isAsleep)
+        director.touched(at: at(200))
+        director.tapped(at: at(200))
+        #expect(director.act == .wakeUp)
+    }
+
+    @Test func cancelledDragLetsHimGo() {
+        let director = ready()
+        director.grabbed(at: at(1))
+        director.dropped(at: at(10))
+        #expect(director.act == nil)
+        director.tick(at: at(39))
+        #expect(director.act == nil)
+        director.tick(at: at(41))
+        #expect(director.act != nil)
+        // Nothing to drop any more, so nothing is stopped.
+        let id = director.actID
+        director.dropped(at: at(42))
+        #expect(director.actID == id)
     }
 
     // MARK: Holding him

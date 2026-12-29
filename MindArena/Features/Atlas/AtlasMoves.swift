@@ -14,7 +14,7 @@ extension AtlasAct {
     // His face when motion is reduced. Then nothing else moves.
     var face: AtlasFace {
         switch self {
-        case .hello, .happyLook, .juggle, .dance, .win, .online, .celebrate, .littleDance, .bow, .landing, .balance: .happy
+        case .hello, .arrival, .happyLook, .juggle, .dance, .win, .online, .celebrate, .littleDance, .bow, .landing, .balance: .happy
         case .winJump, .winFlip, .yoyo, .clap, .highFive, .fistBump: .laughing
         case .cheerUp, .hug, .humble, .shrug: .kind
         case .faint, .whirl: .dizzy
@@ -38,6 +38,8 @@ extension AtlasAct {
                     Step(AtlasPose(face: .surprised, look: up, y: 105), 0.45),
                     Step(AtlasPose(face: .happy, y: 0), 0.4),
                     wave(165), wave(125), wave(165), wave(125), wave(165), rest]
+        case .arrival:
+            return [wave(165), wave(125), wave(165), wave(125), rest]
         case .happyLook:
             return [Step(AtlasPose(face: .laughing, antenna: 14, headTilt: 6, y: -8), 0.25),
                     Step(AtlasPose(face: .happy, antenna: -8, headTilt: -4), 0.25), rest]

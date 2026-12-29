@@ -61,7 +61,11 @@ struct AtlasActor: View {
     }
 
     private func play() async {
-        guard let act else { return }
+        guard let act else {
+            // Stopped halfway, so he goes back to standing still.
+            withAnimation(.spring(duration: 0.3)) { pose = AtlasPose(face: .happy) }
+            return
+        }
         if reduceMotion {
             // Only his face changes.
             withFade { pose = AtlasPose(face: act.face) }
@@ -115,6 +119,8 @@ struct AtlasStage: View {
 
     // Where the finger has moved him, nil when nobody holds him.
     @State private var tracker: DragTracker?
+    // iOS sets this back to false when the drag ends, also when it is cancelled.
+    @GestureState private var isHolding = false
 
     private var isAsleep: Bool { director?.isAsleep ?? false }
     private var isWaiting: Bool { scenePhase == .active && !isAsleep && !reduceMotion }
@@ -129,8 +135,21 @@ struct AtlasStage: View {
         .gesture(hold)
         // Feels like picking something up.
         .sensoryFeedback(.impact(weight: .light), trigger: tracker == nil)
+        // onEnded isn't called when a call, the Home button or another tab stops the drag.
+        .onChange(of: isHolding) { _, isHolding in
+            if !isHolding { drop() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { drop() }
+        }
+        // The loading screen brings its own Atlas, so there's never two.
+        .opacity(director?.isBehindSplash == true ? 0 : 1)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { director?.place = $0 }
         .onAppear { director?.appeared(name: name) }
-        .onDisappear { director?.disappeared() }
+        .onDisappear {
+            tracker = nil
+            director?.disappeared()
+        }
         // Checks once a second if it's time for a funny move. Stops when he sleeps.
         .task(id: isWaiting) {
             while isWaiting && !Task.isCancelled {
@@ -147,6 +166,9 @@ struct AtlasStage: View {
     private var hold: some Gesture {
         LongPressGesture(minimumDuration: 0.2)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .updating($isHolding) { value, isHolding, _ in
+                if case .second(true, _) = value { isHolding = true }
+            }
             .onChanged { value in
                 guard case .second(true, let drag) = value else { return }
                 if tracker == nil {
@@ -163,6 +185,13 @@ struct AtlasStage: View {
         guard let move = tracker?.kind else { return }
         withAnimation(.spring(duration: 0.3)) { tracker = nil }
         director?.released(after: move)
+    }
+
+    // After a normal end the tracker is already gone and this does nothing.
+    private func drop() {
+        guard tracker != nil else { return }
+        withAnimation(.spring(duration: 0.3)) { tracker = nil }
+        director?.dropped()
     }
 }
 
@@ -202,7 +231,7 @@ struct SpeechBubble: View {
 
 #Preview("All acts · dark") {
     @Previewable @State var id = 0
-    let acts = AtlasAct.idleMoves + AtlasAct.tapReactions + [.okayOkay, .landing, .yoyo, .whirl, .hello("Alex"), .celebrate, .nothingFound, .offline, .online, .listen]
+    let acts = AtlasAct.idleMoves + AtlasAct.tapReactions + [.okayOkay, .landing, .yoyo, .whirl, .hello("Alex"), .arrival, .celebrate, .nothingFound, .offline, .online, .listen]
         + AtlasAct.winReactions + AtlasAct.lossReactions + AtlasAct.beatenReactions + AtlasAct.botWinReactions
     ScrollView {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 110))], spacing: 50) {

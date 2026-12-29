@@ -13,20 +13,37 @@ struct ContentView: View {
     @Environment(SessionStore.self) private var session
     // Only on a fresh start. Coming back from the background keeps this false.
     @State private var showsSplash = true
+    // The first screen is made behind the splash, so Atlas can fly to his place on it.
+    @State private var isScreenBuilt = false
+    @Environment(AtlasDirector.self) private var atlas: AtlasDirector?
 
     var body: some View {
         ZStack {
+            if isScreenBuilt {
+                screen
+                    // No touches and no VoiceOver until the splash is gone.
+                    .allowsHitTesting(!showsSplash)
+                    .accessibilityHidden(showsSplash)
+            }
             if showsSplash {
-                SplashView(isReady: session.phase != .launching) {
-                    withFade { showsSplash = false }
-                }
-                .transition(.opacity)
-            } else {
-                screen.transition(.opacity)
+                SplashView(isReady: session.phase != .launching,
+                           atlasPlace: { atlas?.place },
+                           onLanded: { isScreenBuilt = true },
+                           onFinish: finishSplash)
+                    .transition(.opacity)
             }
         }
         // Starts straight away, while the animation plays.
         .task { await session.bootstrap() }
+    }
+
+    private func finishSplash(withFade isFade: Bool) {
+        if isFade {
+            withFade { showsSplash = false }
+        } else {
+            showsSplash = false
+        }
+        atlas?.arrived()
     }
 
     @ViewBuilder

@@ -25,7 +25,7 @@ struct MindArenaApp: App {
     @State private var session = SessionStore(auth: FirebaseAuthService())
 
     // Atlas lives as long as the app, so he only says hello once per launch.
-    @State private var atlas = AtlasDirector()
+    @State private var atlas = AtlasDirector(startsBehindSplash: true)
 
     var body: some Scene {
         WindowGroup {
