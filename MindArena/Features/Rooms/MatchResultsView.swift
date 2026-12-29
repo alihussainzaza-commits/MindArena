@@ -162,6 +162,10 @@ struct MatchResultsView: View {
             }
         }
         .navigationBarBackButtonHidden()
+        // Always there, also while the results load. Without a connection that can take long.
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Done", action: onPlayAgain) }
+        }
         .overlay {
             if let result = model.result { ResultEffect(isWin: hasWon(result)) }
         }

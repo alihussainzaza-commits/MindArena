@@ -56,7 +56,7 @@ struct LoginView: View {
                         .font(MAFont.body)
                         .foregroundStyle(Color.ma.textMuted)
                     TextLink("Sign up") {
-                        path.append(.signUp)
+                        path = [.signUp]
                     }
                 }
                 .frame(maxWidth: .infinity)
