@@ -10,6 +10,8 @@ import SwiftUI
 extension EnvironmentValues {
     // True on a page that was opened from a card on Play home.
     @Entry var opensFromCard = false
+    // True for a moment before that page goes back into its card.
+    @Entry var isGoingBackToCard = false
 }
 
 // How high the header is and its colour, so the bar at the top can match it.
@@ -39,8 +41,10 @@ struct HeaderBlock: ViewModifier {
     private let above: CGFloat = 1000
 
     @Environment(\.opensFromCard) private var opensFromCard
+    @Environment(\.isGoingBackToCard) private var isGoingBack
     @ReducedMotion private var reduceMotion
     // The card's colour fills the header first and then shrinks to the circle.
+    // Going back it's the other way round.
     @State private var hasShrunk = false
 
     func body(content: Content) -> some View {
@@ -65,7 +69,7 @@ struct HeaderBlock: ViewModifier {
             }
     }
 
-    private var isFilled: Bool { opensFromCard && hasCharacter && !hasShrunk && !reduceMotion }
+    private var isFilled: Bool { opensFromCard && hasCharacter && (!hasShrunk || isGoingBack) && !reduceMotion }
 
     private func block(circle center: CGPoint) -> some View {
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30, style: .continuous)

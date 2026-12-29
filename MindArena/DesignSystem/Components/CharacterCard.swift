@@ -139,20 +139,42 @@ extension View {
     }
 }
 
+// iOS keeps a still picture of a page that goes back. So with the back button the colour
+// grows over the header first, and then the page zooms into the card with the same colour.
 private struct CardPageTransition: ViewModifier {
     let id: String
     let namespace: Namespace.ID
     @ReducedMotion private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
+    @State private var isGoingBack = false
 
     func body(content: Content) -> some View {
         if !reduceMotion {
             content
                 .environment(\.opensFromCard, true)
+                .environment(\.isGoingBackToCard, isGoingBack)
+                .navigationBarBackButtonHidden()
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Back", systemImage: "chevron.backward", action: goBack)
+                            // Dark or light like Apple's own back button.
+                            .tint(Color.ma.textPrimary)
+                    }
+                }
                 .navigationTransition(.zoom(sourceID: id, in: namespace))
         } else if #available(iOS 27.0, *) {
             content.navigationTransition(.crossFade)
         } else {
             content
+        }
+    }
+
+    private func goBack() {
+        guard !isGoingBack else { return }
+        withAnimation(.easeIn(duration: 0.2)) { isGoingBack = true }
+        Task {
+            try? await Task.sleep(for: .seconds(0.2))
+            dismiss()
         }
     }
 }

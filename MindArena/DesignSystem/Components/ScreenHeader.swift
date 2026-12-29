@@ -69,11 +69,13 @@ extension ScreenHeader where Extra == EmptyView {
 // The title comes in when the card's colour has left, so it's always easy to read.
 private struct AppearsAfterColor: ViewModifier {
     @Environment(\.opensFromCard) private var opensFromCard
+    @Environment(\.isGoingBackToCard) private var isGoingBack
     @State private var isVisible = false
 
     func body(content: Content) -> some View {
         content
-            .opacity(isVisible || !opensFromCard ? 1 : 0)
+            // Going back, the card brings its own title.
+            .opacity(!opensFromCard || (isVisible && !isGoingBack) ? 1 : 0)
             .onAppear {
                 withAnimation(.easeOut(duration: 0.2).delay(0.3)) { isVisible = true }
             }
