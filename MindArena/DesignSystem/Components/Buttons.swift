@@ -7,6 +7,11 @@
 
 import SwiftUI
 
+extension EnvironmentValues {
+    // Buttons next to each other get the same height, also when one has two lines.
+    @Entry var buttonsFillHeight = false
+}
+
 // Main orange button for the most important action on a screen.
 struct PrimaryButton: View {
     let title: String
@@ -34,17 +39,20 @@ struct PrimaryButton: View {
 struct SecondaryButton: View {
     let title: String
     var icon: String?
+    // A card has the same colour as the button, so there it's darker.
+    var isInCard = false
     let action: () -> Void
 
-    init(_ title: String, icon: String? = nil, action: @escaping () -> Void) {
+    init(_ title: String, icon: String? = nil, isInCard: Bool = false, action: @escaping () -> Void) {
         self.title = title
         self.icon = icon
+        self.isInCard = isInCard
         self.action = action
     }
 
     var body: some View {
         Button(action: action) {
-            ButtonLabel(title: title, icon: icon, style: .secondary)
+            ButtonLabel(title: title, icon: icon, style: .secondary, isInCard: isInCard)
         }
         .buttonStyle(.pressable)
     }
@@ -57,6 +65,8 @@ struct ButtonLabel: View {
     let title: String
     var icon: String?
     var style: Style = .primary
+    var isInCard = false
+    @Environment(\.buttonsFillHeight) private var fillsHeight
 
     var body: some View {
         HStack(spacing: MASpacing.sm) {
@@ -70,7 +80,7 @@ struct ButtonLabel: View {
         .padding(.horizontal, MASpacing.md)
         .padding(.vertical, MASpacing.sm)
         .frame(maxWidth: .infinity)
-        .frame(minHeight: MASize.button)
+        .frame(minHeight: MASize.button, maxHeight: fillsHeight ? .infinity : nil)
         .foregroundStyle(text)
         .cardSurface(fill, edge: edge)
         .contentShape(Rectangle())
@@ -87,7 +97,7 @@ struct ButtonLabel: View {
     private var fill: Color {
         switch style {
         case .primary: Color.ma.primary
-        case .secondary: Color.ma.bgSurface
+        case .secondary: isInCard ? Color.ma.bgHighlight : Color.ma.bgSurface
         case .disabled: Color.ma.bgDisabled
         case .destructive: Color.ma.wrong
         }

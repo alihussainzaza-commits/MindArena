@@ -135,6 +135,9 @@ struct FilterChipBar<T: Hashable>: View {
                 }
             }
         }
+        // Scrolls to the edges of the screen, but starts in line with the page.
+        .contentMargins(.horizontal, MASpacing.page, for: .scrollContent)
+        .padding(.horizontal, -MASpacing.page)
     }
 }
 

@@ -28,17 +28,26 @@ private struct HeaderInfoKey: PreferenceKey {
     }
 }
 
+// Where the character is, so the circle is always right behind it.
+private struct HeaderCharacterKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
 // The coloured block at the top of a page, with round corners at the bottom.
 // It's drawn behind the header and reaches the edges of the screen and the top.
 struct HeaderBlock: ViewModifier {
     let fill: Color
     let edge: Color
     let glow: Color
-    // The circle is behind the character, or in the corner when there is none.
-    var hasCharacter = false
     var bottomPadding: CGFloat = MASpacing.lg
     // More than any screen, so there's no gap when the page is pulled down.
     private let above: CGFloat = 1000
+    // How far the circle comes out around the character. More would be cut off by the edge of the screen.
+    private let circleMargin: CGFloat = 10
 
     @Environment(\.opensFromCard) private var opensFromCard
     @Environment(\.isGoingBackToCard) private var isGoingBack
@@ -52,13 +61,20 @@ struct HeaderBlock: ViewModifier {
             .padding(.bottom, bottomPadding)
             .background {
                 GeometryReader { geo in
+                    Color.clear.preference(key: HeaderInfoKey.self, value: HeaderInfo(height: geo.size.height, fill: fill))
+                }
+            }
+            // The circle is behind the character, or in the corner when there is none.
+            .backgroundPreferenceValue(HeaderCharacterKey.self) { anchor in
+                GeometryReader { geo in
                     // Outside a scroll view it only adds the page padding.
                     let page = geo.bounds(of: .scrollView)?.width ?? geo.size.width + MASpacing.page * 2
                     let left = geo.bounds(of: .scrollView) == nil ? MASpacing.page : geo.frame(in: .scrollView).minX
-                    let center = hasCharacter ? CGPoint(x: left + geo.size.width - 48, y: above + 44)
-                                              : CGPoint(x: page - 38, y: above - 56)
-                    block(circle: center)
-                        .preference(key: HeaderInfoKey.self, value: HeaderInfo(height: geo.size.height, fill: fill))
+                    let character = anchor.map { geo[$0] }
+                    let center = character.map { CGPoint(x: left + $0.midX, y: above + $0.midY) }
+                        ?? CGPoint(x: page - 38, y: above - 56)
+                    block(circle: center, size: character.map { $0.height + circleMargin * 2 } ?? 230,
+                          isFilled: character != nil && isFilled)
                         .frame(width: page, height: geo.size.height + above)
                         .offset(x: -left, y: -above)
                 }
@@ -69,15 +85,15 @@ struct HeaderBlock: ViewModifier {
             }
     }
 
-    private var isFilled: Bool { opensFromCard && hasCharacter && (!hasShrunk || isGoingBack) && !reduceMotion }
+    private var isFilled: Bool { opensFromCard && (!hasShrunk || isGoingBack) && !reduceMotion }
 
-    private func block(circle center: CGPoint) -> some View {
+    private func block(circle center: CGPoint, size: CGFloat, isFilled: Bool) -> some View {
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30, style: .continuous)
         return shape.fill(fill)
             .overlay {
                 Circle().fill(glow)
-                    .frame(width: hasCharacter ? 150 : 230, height: hasCharacter ? 150 : 230)
-                    .scaleEffect(isFilled ? 9 : 1)
+                    .frame(width: size, height: size)
+                    .scaleEffect(isFilled ? 12 : 1)
                     .position(center)
             }
             .clipShape(shape)
@@ -88,13 +104,17 @@ struct HeaderBlock: ViewModifier {
 extension View {
     func headerBlock(character: CharacterKind? = nil, bottomPadding: CGFloat = MASpacing.lg) -> some View {
         modifier(HeaderBlock(fill: Color.ma.bgSurface, edge: Color.ma.edge,
-                             glow: character?.color ?? Color.ma.headerGlow, hasCharacter: character != nil,
-                             bottomPadding: bottomPadding))
+                             glow: character?.color ?? Color.ma.headerGlow, bottomPadding: bottomPadding))
     }
 
     // The coloured header with the player's level.
     func levelHeaderBlock() -> some View {
-        modifier(HeaderBlock(fill: Color.ma.levelHeader, edge: .clear, glow: Color.ma.textOnHeader.opacity(0.1), hasCharacter: true))
+        modifier(HeaderBlock(fill: Color.ma.levelHeader, edge: .clear, glow: Color.ma.textOnHeader.opacity(0.1)))
+    }
+
+    // Put this on the character in a header, so the circle is drawn behind it.
+    func headerCharacter() -> some View {
+        anchorPreference(key: HeaderCharacterKey.self, value: .bounds) { $0 }
     }
 
     // The page's name. The bar only shows it after the big title has scrolled away,
