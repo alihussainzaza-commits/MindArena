@@ -68,6 +68,18 @@ struct RankingTests {
         #expect(model.visibleRooms.allSatisfy { $0.category == room.category })
     }
 
+    // After a game the old code isn't in the box any more, and every room is shown again.
+    @Test func leavingEmptiesTheSearch() async {
+        let model = RoomBrowserViewModel(service: MockRoomService())
+        await model.load()
+        model.searchText = "ZZZZZZ"
+        await model.join()
+        #expect(model.joinError != nil)
+        model.clearSearch()
+        #expect(model.searchText.isEmpty && model.typedCode == nil && model.joinError == nil)
+        #expect(model.visibleRooms.count == model.rooms.count)
+    }
+
     @Test func roomCodesAreEasyToRead() {
         for _ in 0..<200 {
             let code = GameRoom.makeCode()

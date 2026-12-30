@@ -18,6 +18,8 @@ struct MATextField: View {
     var textContentType: UITextContentType?
     // On the white header the field is darker and flat.
     var isInHeader = false
+    // Room codes: capital letters, and iOS doesn't correct them.
+    var isCode = false
     // For longer answers: the field is this many lines high and grows while typing.
     var lines = 1
 
@@ -69,8 +71,8 @@ struct MATextField: View {
         .foregroundStyle(Color.ma.textPrimary)
         .keyboardType(keyboard)
         .textContentType(textContentType)
-        .autocorrectionDisabled(isSecure || keyboard == .emailAddress)
+        .autocorrectionDisabled(isCode || isSecure || keyboard == .emailAddress)
         // Passwords must stay exactly as typed, even when shown, or the first letter gets capitalised.
-        .textInputAutocapitalization(isSecure || keyboard == .emailAddress ? .never : .sentences)
+        .textInputAutocapitalization(isSecure || keyboard == .emailAddress ? .never : isCode ? .characters : .sentences)
     }
 }

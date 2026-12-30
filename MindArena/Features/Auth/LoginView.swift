@@ -37,7 +37,11 @@ struct LoginView: View {
 
                     HStack {
                         Spacer()
-                        TextLink("Forgot password?") { path.append(.passwordReset) }
+                        TextLink("Forgot password?") {
+                            // The old one is no use after a reset.
+                            password = ""
+                            path.append(.passwordReset)
+                        }
                     }
                 }
 
