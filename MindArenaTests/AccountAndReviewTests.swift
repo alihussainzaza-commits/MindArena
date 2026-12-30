@@ -94,7 +94,7 @@ struct AccountTests {
 
     @Test func creatorStartsAsAPlayerUntilApproved() async {
         let session = SessionStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
-        await session.signUp(displayName: "Sam", email: "sam@test.com", password: "12345678", role: .quizCreator)
+        await session.signUp(displayName: "Sam", email: "sam@test.com", password: "12345678", role: .quizCreator, birthDate: .distantPast)
         #expect(session.role == .player)
         #expect(session.currentUser?.pendingRoleRequest == .quizCreator)
         #expect(session.justRequestedRole == .quizCreator)

@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-// The row in the room list where a player opens a room for friends.
+// The row in the room list where a player opens their own room, public or invite only.
 // Hosts don't see it, they have the Rooms tab.
 struct FriendRoomSection: View {
     @Environment(SessionStore.self) private var session: SessionStore?
@@ -21,7 +21,7 @@ struct FriendRoomSection: View {
             if let user, user.role == .player || user.role == .quizCreator {
                 if user.has(.quickLearner) {
                     Button { isShown = true } label: {
-                        ListRow(title: openRoom == nil ? "Friend room" : "Back to \(openRoom?.name ?? "your room")",
+                        ListRow(title: openRoom == nil ? "Your own room" : "Back to \(openRoom?.name ?? "your room")",
                                 detail: openRoom.map { "\($0.code) is still open" }
                                     ?? "Up to \(FriendRoom.playerLimits(atLevel: user.level).last ?? 4) players",
                                 icon: "person.2.badge.plus", tint: Color.ma.language,
@@ -63,7 +63,7 @@ struct FriendRoomFlow: View {
         NavigationStack(path: $router.path) {
             HostRoomSettingsView()
                 .maScreenBackground()
-                .screenTitle("Friend room", always: true)
+                .screenTitle("Your own room", always: true)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Close") { dismiss() }

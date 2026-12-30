@@ -46,6 +46,8 @@ struct HostDashboardView: View {
                     PrimaryButton("New game", icon: "plus") { router.push(.createRoom) }
                     SecondaryButton("New tournament", icon: "trophy") { router.push(.createTournament) }
                 }
+                .environment(\.buttonsFillHeight, true)
+                .fixedSize(horizontal: false, vertical: true)
 
                 if let live = dashboard.liveRoom {
                     VStack(alignment: .leading, spacing: MASpacing.md) {
@@ -106,11 +108,11 @@ struct HostDashboardView: View {
                 }
                 // A room still in its lobby goes back to the lobby, not the live controls.
                 if room.status == .lobby {
-                    SecondaryButton("Open lobby", icon: "person.2") {
+                    SecondaryButton("Open lobby", icon: "person.2", isInCard: true) {
                         router.push(.lobby(room))
                     }
                 } else {
-                    SecondaryButton("Manage", icon: "slider.horizontal.3") {
+                    SecondaryButton("Manage", icon: "slider.horizontal.3", isInCard: true) {
                         router.push(.live(room))
                     }
                 }

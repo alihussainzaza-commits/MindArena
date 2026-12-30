@@ -88,7 +88,8 @@ struct LevelTests {
         let early = try #require(FriendRoom.allowed(settings, atLevel: 3))
         #expect(early.playerLimit == 4)
         #expect(early.timerSeconds == 20)
-        #expect(early.visibility == .private)
+        // Players choose the visibility themselves.
+        #expect(early.visibility == .public)
         #expect(early.hostPlays)
         #expect(early.quiz?.isRandomMix == true)
 
@@ -96,7 +97,7 @@ struct LevelTests {
         #expect(later.playerLimit == 8)
         #expect(later.timerSeconds == 60)
         #expect(later.quiz == SeedData.quizzes[0])
-        #expect(later.visibility == .private)
+        #expect(later.visibility == .public)
     }
 
     // The model checks the level too, not only the button.
@@ -105,6 +106,7 @@ struct LevelTests {
         model.settings.name = "Friends"
         #expect(await model.create(hostName: "Test", friendLevel: 2) == nil)
         #expect(model.errorMessage != nil)
+        model.settings.visibility = .private
         #expect(await model.create(hostName: "Test", friendLevel: 3)?.visibility == .private)
     }
 

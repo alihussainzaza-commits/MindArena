@@ -35,6 +35,26 @@ enum XPEngine {
         return correct * perCorrectMultiplayer + (isDraw ? drawBonus : placementBonus(for: placement))
     }
 
+    // Game rooms
+    // Private rooms are easy to set up for easy points, so they only give 12%.
+    static let privateRoomPercent = 12
+    // After this many games with the same player in 24 hours, games with them give nothing.
+    static let maxGamesTogether = 5
+    static let gamesTogetherWindow: TimeInterval = 24 * 3600
+
+    // gamesTogether is how many earlier games in the last 24 hours had the same player.
+    static func room(correct: Int, placement: Int, isDraw: Bool = false, isPrivate: Bool, gamesTogether: Int) -> Int {
+        guard gamesTogether < maxGamesTogether else { return 0 }
+        let full = multiplayer(correct: correct, placement: placement, isDraw: isDraw)
+        guard isPrivate else { return full }
+        return Int((Double(full * privateRoomPercent) / 100).rounded())
+    }
+
+    // Counts per player, so bringing one new person along doesn't start the count again.
+    static func gamesTogether(with players: Set<String>, in recentGames: [[String]]) -> Int {
+        players.map { player in recentGames.count { $0.contains(player) } }.max() ?? 0
+    }
+
     static func placementBonus(for placement: Int) -> Int {
         guard placement >= 1 else { return 0 }
         return placement <= placementBonuses.count ? placementBonuses[placement - 1] : otherPlacementBonus

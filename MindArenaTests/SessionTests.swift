@@ -18,7 +18,7 @@ private final class FakeAuth: AuthServiceProtocol, @unchecked Sendable {
     init(saved: AppUser? = nil) { self.saved = saved }
 
     func signIn(email: String, password: String) async throws -> AppUser { try #require(saved) }
-    func signUp(displayName: String, email: String, password: String, role: UserRole) async throws -> AppUser {
+    func signUp(displayName: String, email: String, password: String, role: UserRole, birthDate: Date) async throws -> AppUser {
         try #require(saved)
     }
     func signInGuest(roomCode: String, nickname: String) async throws -> AppUser {
@@ -33,7 +33,7 @@ private final class FakeAuth: AuthServiceProtocol, @unchecked Sendable {
     func requestEmailChange(to email: String) async throws {}
     func changePassword(current: String, new: String) async throws {}
     func deleteAccount(password: String) async throws {}
-    func upgradeGuest(displayName: String, email: String, password: String) async throws -> AppUser {
+    func upgradeGuest(displayName: String, email: String, password: String, birthDate: Date) async throws -> AppUser {
         let player = AppUser(id: "guest1", displayName: displayName, email: email, role: .player)
         saved = player
         return player
@@ -79,7 +79,7 @@ struct SessionTests {
     @Test func makingAnAccountKeepsTheRoomOpen() async {
         let session = SessionStore(auth: FakeAuth(), defaults: defaults)
         await session.signInGuest(roomCode: "MIND42", nickname: "Sam")
-        let worked = await session.upgradeGuest(displayName: "Sam", email: "s@test.com", password: "password")
+        let worked = await session.upgradeGuest(displayName: "Sam", email: "s@test.com", password: "password", birthDate: .distantPast)
 
         #expect(worked)
         #expect(session.role == .player)
@@ -148,7 +148,7 @@ struct SessionTests {
         let store = SessionStore(auth: auth, defaults: defaults)
         await store.signIn(email: "t@test.com", password: "12345678")
         #expect(!store.isNewPlayer)
-        await store.signUp(displayName: "Test", email: "t@test.com", password: "12345678", role: .player)
+        await store.signUp(displayName: "Test", email: "t@test.com", password: "12345678", role: .player, birthDate: .distantPast)
         #expect(store.isNewPlayer)
         store.finishWelcome()
         #expect(!store.isNewPlayer)

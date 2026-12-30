@@ -14,6 +14,7 @@ enum AuthError: LocalizedError, Equatable {
     case duplicateEmail
     case weakPassword
     case invalidDisplayName
+    case tooYoung
     case roomNotFound
     case roomFull
     case roomStarted
@@ -29,6 +30,7 @@ enum AuthError: LocalizedError, Equatable {
         case .duplicateEmail: "An account with this email already exists."
         case .weakPassword: "Your password must be at least 8 characters."
         case .invalidDisplayName: "Your display name must be 2–30 characters."
+        case .tooYoung: "You must be \(AgeRule.minimumAge) or older to use MindArena."
         case .roomNotFound: "We couldn't find a room with that code."
         case .roomFull: "That room is full. Please wait and try again."
         case .roomStarted: "That game has already started."
@@ -49,7 +51,7 @@ struct RoleUpdate: Equatable, Sendable {
 // Firebase directly, so we can swap the real version in later.
 protocol AuthServiceProtocol: Sendable {
     func signIn(email: String, password: String) async throws -> AppUser
-    func signUp(displayName: String, email: String, password: String, role: UserRole) async throws -> AppUser
+    func signUp(displayName: String, email: String, password: String, role: UserRole, birthDate: Date) async throws -> AppUser
     func signInGuest(roomCode: String, nickname: String) async throws -> AppUser
     func sendPasswordReset(email: String) async throws
     func requestRole(_ role: UserRole, for user: AppUser) async throws -> AppUser
@@ -58,7 +60,7 @@ protocol AuthServiceProtocol: Sendable {
     func requestEmailChange(to email: String) async throws
     func changePassword(current: String, new: String) async throws
     func deleteAccount(password: String) async throws
-    func upgradeGuest(displayName: String, email: String, password: String) async throws -> AppUser
+    func upgradeGuest(displayName: String, email: String, password: String, birthDate: Date) async throws -> AppUser
     func signOut() async
     // Sends the role every time it changes on the server.
     func roleUpdates(for uid: String) -> AsyncStream<RoleUpdate>
@@ -86,11 +88,12 @@ struct MockAuthService: AuthServiceProtocol {
         return SeedData.player
     }
 
-    func signUp(displayName: String, email: String, password: String, role: UserRole) async throws -> AppUser {
+    func signUp(displayName: String, email: String, password: String, role: UserRole, birthDate: Date) async throws -> AppUser {
         try await Task.sleep(for: .milliseconds(300))
         guard (2...30).contains(displayName.trimmingCharacters(in: .whitespaces).count) else {
             throw AuthError.invalidDisplayName
         }
+        guard AgeRule.isOldEnough(birthDate) else { throw AuthError.tooYoung }
         guard password.count >= 8 else { throw AuthError.weakPassword }
         guard email.contains("@"), !email.hasPrefix("taken@") else { throw AuthError.duplicateEmail }
 
@@ -102,7 +105,8 @@ struct MockAuthService: AuthServiceProtocol {
             email: email,
             role: grantedRole,
             pendingRoleRequest: role.requiresApproval ? role : nil,
-            level: 1, totalXP: 0, weeklyXP: 0, weeklyRank: 0
+            level: 1, totalXP: 0, weeklyXP: 0, weeklyRank: 0,
+            prefs: UserPrefs(ageRange: AgeRange(age: AgeRule.age(bornOn: birthDate)))
         )
     }
 
@@ -150,10 +154,12 @@ struct MockAuthService: AuthServiceProtocol {
         guard password.count >= 8 else { throw AuthError.wrongPassword }
     }
 
-    func upgradeGuest(displayName: String, email: String, password: String) async throws -> AppUser {
+    func upgradeGuest(displayName: String, email: String, password: String, birthDate: Date) async throws -> AppUser {
         try await Task.sleep(for: .milliseconds(300))
         guard password.count >= 8 else { throw AuthError.weakPassword }
-        return AppUser(id: UUID().uuidString, displayName: displayName, email: email, role: .player)
+        guard AgeRule.isOldEnough(birthDate) else { throw AuthError.tooYoung }
+        return AppUser(id: UUID().uuidString, displayName: displayName, email: email, role: .player,
+                       prefs: UserPrefs(ageRange: AgeRange(age: AgeRule.age(bornOn: birthDate))))
     }
 
     func signOut() async {}

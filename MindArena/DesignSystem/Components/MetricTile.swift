@@ -33,7 +33,9 @@ struct MetricTile: View {
     var body: some View {
         VStack(spacing: 2) {
             if let icon {
-                Image(systemName: icon)
+                // Symbols have different heights. One line of text keeps the numbers next to each other level.
+                Text(verbatim: " ")
+                    .overlay { Image(systemName: icon).fixedSize() }
                     .font(.headline)
                     .foregroundStyle(Color.ma.textAccent)
             }
@@ -48,7 +50,8 @@ struct MetricTile: View {
                 .foregroundStyle(Color.ma.textMuted)
                 .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity, minHeight: 77, maxHeight: .infinity)
+        // From the top, so a label with two lines doesn't move its number up.
+        .frame(maxWidth: .infinity, minHeight: 77, maxHeight: .infinity, alignment: .top)
         .padding(MASpacing.md)
         .cardSurface(Color.ma.bgSurface, radius: MARadius.md)
         // Read the whole tile as one item for VoiceOver.

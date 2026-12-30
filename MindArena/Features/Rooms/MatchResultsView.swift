@@ -142,6 +142,7 @@ struct MatchResultsView: View {
                     MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct", icon: "checkmark")
                     MetricTile(count: result.xpEarned, sign: "+", label: "XP", icon: "bolt")
                 }
+                if let note = result.xpNote { InfoNote(text: note, icon: "bolt") }
 
                 SideBySide {
                     OtherPlaces(standings: result.standings)

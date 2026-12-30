@@ -112,10 +112,10 @@ enum LevelReward: Int, CaseIterable, Identifiable {
         switch self {
         case .newcomer: "The arena"
         case .rookie: "Green background"
-        case .quickLearner: "Friend rooms"
+        case .quickLearner: "Your own rooms"
         case .problemSolver: "Marathon mix"
         case .sharpThinker: "Avatar colours"
-        case .puzzleBreaker: "Bigger friend rooms"
+        case .puzzleBreaker: "Bigger rooms"
         case .curiousChallenger: "Ocean background"
         case .deepThinker: "Speed round"
         case .arenaStrategist: "Your own match rules"
@@ -132,10 +132,10 @@ enum LevelReward: Int, CaseIterable, Identifiable {
         case .quickLearner: "Your own room for 4 players."
         case .problemSolver: "20 questions in a row."
         case .sharpThinker: "Pick one in Account details."
-        case .puzzleBreaker: "Up to 8 players in your friend rooms."
+        case .puzzleBreaker: "Up to 8 players in your own rooms."
         case .curiousChallenger: "Pick it in Preferences."
         case .deepThinker: "Half the time to answer."
-        case .arenaStrategist: "Pick a quiz and the timer in friend rooms."
+        case .arenaStrategist: "Pick a quiz and the timer in your own rooms."
         case .grandTactician: "Pick them in Preferences."
         case .mastermind: "Around your avatar, also in lobbies."
         case .arenaMaster: "Next to your name in every lobby."
@@ -145,7 +145,7 @@ enum LevelReward: Int, CaseIterable, Identifiable {
     func isUnlocked(atLevel level: Int) -> Bool { level >= rawValue }
 }
 
-// How many people fit in a player's friend room. The host counts too.
+// How many people fit in a player's own room. The host counts too.
 enum FriendRoom {
     static func playerLimits(atLevel level: Int) -> [Int] {
         guard LevelReward.quickLearner.isUnlocked(atLevel: level) else { return [] }
@@ -156,7 +156,6 @@ enum FriendRoom {
     static func allowed(_ settings: RoomSettings, atLevel level: Int) -> RoomSettings? {
         guard let most = playerLimits(atLevel: level).last else { return nil }
         var settings = settings
-        settings.visibility = .private
         settings.hostPlays = true
         settings.playerLimit = min(settings.playerLimit, most)
         if !LevelReward.arenaStrategist.isUnlocked(atLevel: level) {

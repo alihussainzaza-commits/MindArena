@@ -29,6 +29,7 @@ struct ScreenHeader<Extra: View>: View {
                 if let shownCharacter {
                     Spacer(minLength: MASpacing.sm)
                     CharacterView(kind: shownCharacter, size: 88)
+                        .headerCharacter()
                         .padding(.trailing, MASpacing.xs)
                 }
             }

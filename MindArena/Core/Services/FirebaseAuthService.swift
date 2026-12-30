@@ -35,11 +35,12 @@ final class FirebaseAuthService: AuthServiceProtocol {
         }
     }
 
-    func signUp(displayName: String, email: String, password: String, role: UserRole) async throws -> AppUser {
+    func signUp(displayName: String, email: String, password: String, role: UserRole, birthDate: Date) async throws -> AppUser {
         let name = displayName.trimmingCharacters(in: .whitespaces)
         let email = Self.cleanEmail(email)
         guard (2...30).contains(name.count) else { throw AuthError.invalidDisplayName }
         guard password.count >= 8 else { throw AuthError.weakPassword }
+        guard AgeRule.isOldEnough(birthDate) else { throw AuthError.tooYoung }
 
         let uid: String
         do {
@@ -53,9 +54,20 @@ final class FirebaseAuthService: AuthServiceProtocol {
         let pending: UserRole? = role.requiresApproval ? role : nil
         let user = AppUser(
             id: uid, displayName: name, email: email, role: .player,
-            pendingRoleRequest: pending
+            pendingRoleRequest: pending,
+            prefs: UserPrefs(ageRange: AgeRange(age: AgeRule.age(bornOn: birthDate)))
         )
-        try await db.collection("users").document(uid).setData(Self.encode(user))
+        let batch = db.batch()
+        batch.setData(Self.encode(user), forDocument: db.collection("users").document(uid))
+        batch.setData(Self.encodePrivate(birthDate), forDocument: privateRef(uid))
+        do {
+            try await batch.commit()
+        } catch {
+            // Without a profile the login is removed too. Otherwise the email is taken when they
+            // try again, and the next launch would sign them in without a date of birth.
+            try? await Auth.auth().currentUser?.delete()
+            throw error
+        }
         if let pending {
             try await saveRoleRequest(pending, for: user)
         }
@@ -149,7 +161,10 @@ final class FirebaseAuthService: AuthServiceProtocol {
     // Old standings keep only the uid, so they show "Deleted player".
     func deleteAccount(password: String) async throws {
         let user = try await reauthenticate(password: password)
-        try await db.collection("users").document(user.uid).delete()
+        let batch = db.batch()
+        batch.deleteDocument(privateRef(user.uid))
+        batch.deleteDocument(db.collection("users").document(user.uid))
+        try await batch.commit()
         do {
             try await user.delete()
         } catch {
@@ -159,25 +174,34 @@ final class FirebaseAuthService: AuthServiceProtocol {
 
     // Turns the guest's anonymous login into a normal account. The uid stays
     // the same, so anything saved during the match is kept.
-    func upgradeGuest(displayName: String, email: String, password: String) async throws -> AppUser {
+    func upgradeGuest(displayName: String, email: String, password: String, birthDate: Date) async throws -> AppUser {
         let name = displayName.trimmingCharacters(in: .whitespaces)
         guard (2...30).contains(name.count) else { throw AuthError.invalidDisplayName }
         guard password.count >= 8 else { throw AuthError.weakPassword }
-        guard let current = Auth.auth().currentUser, current.isAnonymous else {
+        guard AgeRule.isOldEnough(birthDate) else { throw AuthError.tooYoung }
+        guard let current = Auth.auth().currentUser else { throw AuthError.invalidCredentials }
+        if current.isAnonymous {
+            do {
+                let credential = EmailAuthProvider.credential(withEmail: Self.cleanEmail(email), password: password)
+                try await current.link(with: credential)
+            } catch {
+                throw Self.map(error)
+            }
+        } else if current.email != Self.cleanEmail(email) {
+            // Already linked means an earlier try stopped before the profile was saved,
+            // so with the same email it carries on from there.
             throw AuthError.invalidCredentials
         }
-        do {
-            let credential = EmailAuthProvider.credential(withEmail: Self.cleanEmail(email), password: password)
-            try await current.link(with: credential)
-        } catch {
-            throw Self.map(error)
-        }
-        try await db.collection("users").document(current.uid).updateData([
+        let batch = db.batch()
+        batch.updateData([
             "displayName": name,
             "email": Self.cleanEmail(email),
             "role": UserRole.player.rawValue,
-            "isGuest": false
-        ])
+            "isGuest": false,
+            "prefs.ageRange": AgeRange(age: AgeRule.age(bornOn: birthDate)).rawValue
+        ], forDocument: db.collection("users").document(current.uid))
+        batch.setData(Self.encodePrivate(birthDate), forDocument: privateRef(current.uid))
+        try await batch.commit()
         return try await loadProfile(uid: current.uid, fallbackEmail: email)
     }
 
@@ -199,6 +223,16 @@ final class FirebaseAuthService: AuthServiceProtocol {
     }
 
     // MARK: Helpers
+
+    // Other players can read the profile, so the date of birth has its own doc
+    // that only its owner can read.
+    private func privateRef(_ uid: String) -> DocumentReference {
+        db.collection("users").document(uid).collection("private").document("account")
+    }
+
+    private static func encodePrivate(_ birthDate: Date) -> [String: Any] {
+        ["birthDate": Timestamp(date: AgeRule.savedDate(birthDate))]
+    }
 
     // Firebase asks for the password again before sensitive changes.
     private func reauthenticate(password: String) async throws -> User {

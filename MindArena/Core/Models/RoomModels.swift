@@ -270,6 +270,8 @@ struct MatchResult: Hashable {
     var newBadge: BadgeUnlock?
     var standings: [MatchStanding]
     var strengthTip: String
+    // Says why the XP is lower than normal.
+    var xpNote: String?
 }
 
 // One question in the answer review.
