@@ -123,6 +123,8 @@ struct HistoryEntry: Identifiable, Hashable {
     var date: Date
     var isPersonalBest = false
     var standings: [MatchStanding] = []
+    // The other players in a room, used to limit the XP from playing the same people.
+    var playerIDs: [String] = []
 
     // The tournament prize is saved in the history too, but it isn't a match.
     var isReward: Bool { mode == .tournament && total == 0 }

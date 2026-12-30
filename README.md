@@ -49,13 +49,13 @@ Every level has its own title, badge and unlock. Anything locked can't be used b
 |---|---|---|---|
 | 1 | 0 | Newcomer | Quick mixes, mini-games, Atlas, rooms and tournaments |
 | 2 | 100 | Rising Rookie | Green background |
-| 3 | 300 | Quick Learner | Private friend rooms for 4 players |
+| 3 | 300 | Quick Learner | Your own public or private rooms for 4 players |
 | 4 | 600 | Problem Solver | Marathon mix, 20 questions |
 | 5 | 1,000 | Sharp Thinker | Avatar colours |
-| 6 | 1,500 | Puzzle Breaker | Friend rooms for 8 players |
+| 6 | 1,500 | Puzzle Breaker | Your own rooms for 8 players |
 | 7 | 2,100 | Curious Challenger | Ocean background |
 | 8 | 3,000 | Deep Thinker | Speed round, half the time to answer |
-| 9 | 4,000 | Arena Strategist | Pick a quiz and the timer in friend rooms |
+| 9 | 4,000 | Arena Strategist | Pick a quiz and the timer in your own rooms |
 | 10 | 5,200 | Grand Tactician | Violet and Rose backgrounds |
 | 11 | 6,600 | Mastermind | Gold ring around the avatar |
 | 12 | 8,200 | MindArena Master | Crown next to the name in lobbies |

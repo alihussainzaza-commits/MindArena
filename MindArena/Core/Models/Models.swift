@@ -188,8 +188,9 @@ struct UserPrefs: Hashable {
     var avatarColor: CategoryToken?
 }
 
-// Age range only changes the recommended practice difficulty. We don't store a birthday.
+// Age range only changes the recommended practice difficulty. It's first set from the date of birth.
 enum AgeRange: String, CaseIterable, Identifiable {
+    case a9to13 = "9–13"
     case a14to17 = "14–17"
     case a18to24 = "18–24"
     case a25to36 = "25–36"
@@ -197,6 +198,17 @@ enum AgeRange: String, CaseIterable, Identifiable {
     case a64plus = "64+"
 
     var id: String { rawValue }
+
+    init(age: Int) {
+        self = switch age {
+        case ..<14: .a9to13
+        case ..<18: .a14to17
+        case ..<25: .a18to24
+        case ..<37: .a25to36
+        case ..<64: .a37to63
+        default: .a64plus
+        }
+    }
 }
 
 enum TextSizePref: String, CaseIterable, Identifiable {

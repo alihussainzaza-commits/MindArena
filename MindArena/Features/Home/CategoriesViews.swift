@@ -24,7 +24,7 @@ struct CategoryQuizzesView: View {
     // changes the suggestion, not the scoring.
     private var recommended: Difficulty {
         switch session?.currentUser?.prefs.ageRange ?? .a18to24 {
-        case .a14to17, .a64plus: .easy
+        case .a9to13, .a14to17, .a64plus: .easy
         default: .medium
         }
     }

@@ -82,7 +82,8 @@ struct FirestoreProgressService: ProgressServiceProtocol {
                                  mode: isTournament ? .tournament : .multiplayer, category: room.category,
                                  placement: placement,
                                  points: result.points, correct: result.correct, total: result.total,
-                                 xp: result.xpEarned, date: .now, standings: result.standings)
+                                 xp: result.xpEarned, date: ServerClock.now, standings: result.standings,
+                                 playerIDs: result.standings.filter { !$0.isCurrentUser }.map(\.id))
         let answers = await roomAnswers(room)
         var event = GameEvent(mode: entry.mode, category: room.category, correct: result.correct,
                               total: result.total)
@@ -185,6 +186,7 @@ struct FirestoreProgressService: ProgressServiceProtocol {
             "xp": entry.xp,
             "date": Timestamp(date: entry.date),
             "isPersonalBest": entry.isPersonalBest,
+            "playerIDs": entry.playerIDs,
             "standings": entry.standings.map {
                 ["place": $0.place, "name": $0.name, "points": $0.points, "isCurrentUser": $0.isCurrentUser]
             }
@@ -209,6 +211,7 @@ struct FirestoreProgressService: ProgressServiceProtocol {
                             xp: data["xp"] as? Int ?? 0,
                             date: (data["date"] as? Timestamp)?.dateValue() ?? .now,
                             isPersonalBest: data["isPersonalBest"] as? Bool ?? false,
-                            standings: standings)
+                            standings: standings,
+                            playerIDs: data["playerIDs"] as? [String] ?? [])
     }
 }

@@ -180,13 +180,14 @@ struct GuestCreateAccountView: View {
     @State private var displayName = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var birthDate: Date?
     @State private var agreedToTerms = false
     @State private var isSaving = false
 
     private var canSave: Bool {
         (2...30).contains(displayName.trimmingCharacters(in: .whitespaces).count)
             && email.contains("@") && password.count >= 8
-            && agreedToTerms && !isSaving
+            && AgeRule.isOldEnough(birthDate) && agreedToTerms && !isSaving
     }
 
     var body: some View {
@@ -208,6 +209,8 @@ struct GuestCreateAccountView: View {
                                     isSecure: true, textContentType: .newPassword)
                     }
 
+                    BirthDateField(date: $birthDate)
+
                     TermsToggle(isOn: $agreedToTerms)
 
                     if let error = session.authErrorMessage {
@@ -218,10 +221,12 @@ struct GuestCreateAccountView: View {
 
                     PrimaryButton(isSaving ? "Creating…" : "Create account",
                                   icon: "person.badge.plus", isEnabled: canSave) {
+                        guard let birthDate else { return }
                         Task {
                             isSaving = true
                             let ok = await session.upgradeGuest(displayName: displayName,
-                                                                email: email, password: password)
+                                                                email: email, password: password,
+                                                                birthDate: birthDate)
                             isSaving = false
                             if ok { dismiss() }
                         }
