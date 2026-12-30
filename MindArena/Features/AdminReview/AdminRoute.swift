@@ -55,10 +55,11 @@ extension View {
     }
 }
 
-// The Admin's tab bar: Review · Reports · Activity · Profile.
+// The Admin's tab bar: Review · Reports · Activity · Rooms · Profile.
 struct AdminTabs: View {
     @State private var reviewRouter = AdminRouter()
     @State private var activityRouter = AdminRouter()
+    @State private var roomsRouter = HostRouter()
 
     var body: some View {
         MATabView([
@@ -76,6 +77,13 @@ struct AdminTabs: View {
                     AuditLogView().adminDestinations()
                 }
                 .environment(activityRouter)
+            },
+            // The same screens as a host, so the admin can run demo rooms with fake players.
+            MATab("Rooms", icon: "square.grid.2x2", goToStart: { roomsRouter.popToRoot() }) {
+                NavigationStack(path: $roomsRouter.path) {
+                    HostDashboardView().hostDestinations()
+                }
+                .environment(roomsRouter)
             },
             MATab("Profile", icon: "person") {
                 NavigationStack { ProfileView(role: .admin) }
