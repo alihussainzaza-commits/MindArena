@@ -140,11 +140,9 @@ struct MatchResultsView: View {
                 AdaptiveStack {
                     MetricTile(count: result.points, label: "Points", icon: "star")
                     MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct", icon: "checkmark")
-                    if !model.room.isFriendly {
-                        MetricTile(count: result.xpEarned, sign: "+", label: "XP", icon: "bolt")
-                    }
+                    MetricTile(count: result.xpEarned, sign: "+", label: "XP", icon: "bolt")
                 }
-                if model.room.isFriendly { InfoNote(text: GameRoom.friendlyNote, icon: "person.2") }
+                if let note = result.xpNote { InfoNote(text: note, icon: "bolt") }
 
                 SideBySide {
                     OtherPlaces(standings: result.standings)

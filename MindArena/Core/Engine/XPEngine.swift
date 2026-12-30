@@ -30,10 +30,29 @@ enum XPEngine {
 
     // 15 per correct answer plus a bonus for the place (1st 80, 2nd 60, 3rd 40, 4th+ 20).
     // Without a right answer there's no XP, so an empty game can't be used to collect it.
-    // Friend matches never give XP.
-    static func multiplayer(correct: Int, placement: Int, isDraw: Bool = false, isFriendly: Bool = false) -> Int {
-        guard correct > 0, !isFriendly else { return 0 }
+    static func multiplayer(correct: Int, placement: Int, isDraw: Bool = false) -> Int {
+        guard correct > 0 else { return 0 }
         return correct * perCorrectMultiplayer + (isDraw ? drawBonus : placementBonus(for: placement))
+    }
+
+    // Game rooms
+    // Private rooms are easy to set up for easy points, so they only give 12%.
+    static let privateRoomPercent = 12
+    // After this many games with the same player in 24 hours, games with them give nothing.
+    static let maxGamesTogether = 5
+    static let gamesTogetherWindow: TimeInterval = 24 * 3600
+
+    // gamesTogether is how many earlier games in the last 24 hours had the same player.
+    static func room(correct: Int, placement: Int, isDraw: Bool = false, isPrivate: Bool, gamesTogether: Int) -> Int {
+        guard gamesTogether < maxGamesTogether else { return 0 }
+        let full = multiplayer(correct: correct, placement: placement, isDraw: isDraw)
+        guard isPrivate else { return full }
+        return Int((Double(full * privateRoomPercent) / 100).rounded())
+    }
+
+    // Counts per player, so bringing one new person along doesn't start the count again.
+    static func gamesTogether(with players: Set<String>, in recentGames: [[String]]) -> Int {
+        players.map { player in recentGames.count { $0.contains(player) } }.max() ?? 0
     }
 
     static func placementBonus(for placement: Int) -> Int {

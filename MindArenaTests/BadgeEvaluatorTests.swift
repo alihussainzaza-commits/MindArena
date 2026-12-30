@@ -174,33 +174,6 @@ struct BadgeEvaluatorTests {
         #expect(challenge.isComplete == !challenge.title.contains("categories"))
     }
 
-    // Friends could give each other wins, so nothing changes, also not the streak.
-    @Test func friendMatchesChangeNothing() {
-        var state = BadgeState()
-        state.winStreak = 2
-        var event = GameEvent(mode: .friendly, category: .memory, correct: 10, total: 10)
-        event.placement = 1
-        event.quickCorrect = 10
-        event.wasBehindAtHalf = true
-        let (after, unlocked) = BadgeEvaluator.apply(event, to: state)
-        #expect(after == state && unlocked.isEmpty)
-        event.placement = 2
-        #expect(BadgeEvaluator.apply(event, to: state).state == state)
-    }
-
-    @Test func friendMatchesDoNotCountForTheWeek() {
-        let week = Date.now.weekID
-        let games = CategoryToken.allCases.map { category in
-            var game = entry(category, correct: 10)
-            game.mode = .friendly
-            game.placement = "1st of 2"
-            return game
-        }
-        #expect(BadgeEvaluator.weeklyChallenge(weekID: week, history: games).progress == 0)
-        let summary = WeekSummary(history: games)
-        #expect(summary.rankedMatches == 0 && summary.wins == 0 && summary.practiceGames == 0)
-    }
-
     @Test func prestigeStartsAfterTheTopLevel() {
         let top = LevelSystem.thresholds.last ?? 0
         #expect(BadgeEvaluator.prestige(totalXP: top) == 0)

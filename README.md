@@ -49,13 +49,13 @@ Every level has its own title, badge and unlock. Anything locked can't be used b
 |---|---|---|---|
 | 1 | 0 | Newcomer | Quick mixes, mini-games, Atlas, rooms and tournaments |
 | 2 | 100 | Rising Rookie | Green background |
-| 3 | 300 | Quick Learner | Friend rooms for 4 players, public or private |
+| 3 | 300 | Quick Learner | Your own public or private rooms for 4 players |
 | 4 | 600 | Problem Solver | Marathon mix, 20 questions |
 | 5 | 1,000 | Sharp Thinker | Avatar colours |
-| 6 | 1,500 | Puzzle Breaker | Friend rooms for 8 players |
+| 6 | 1,500 | Puzzle Breaker | Your own rooms for 8 players |
 | 7 | 2,100 | Curious Challenger | Ocean background |
 | 8 | 3,000 | Deep Thinker | Speed round, half the time to answer |
-| 9 | 4,000 | Arena Strategist | Pick a quiz and the timer in friend rooms |
+| 9 | 4,000 | Arena Strategist | Pick a quiz and the timer in your own rooms |
 | 10 | 5,200 | Grand Tactician | Violet and Rose backgrounds |
 | 11 | 6,600 | Mastermind | Gold ring around the avatar |
 | 12 | 8,200 | MindArena Master | Crown next to the name in lobbies |
@@ -67,8 +67,6 @@ Every level has its own title, badge and unlock. Anything locked can't be used b
 | Atlas and practice quizzes | 5 per correct answer, plus 20 |
 | Mini-games | 40, or 60 without a mistake |
 | Weekly challenge | 100 |
-
-Rooms made by a player are friend matches. They give no XP or badges and don't count for the weekly challenge, so friends can't give each other wins.
 
 Practice XP counts for levels but not for the weekly leaderboard.
 
@@ -146,7 +144,7 @@ The Realtime Database only has `presence/{roomId}/{uid}`.
 
 ## Testing
 
-There are 298 unit test cases. They cover XP and levels, every unlock, badges and their colours, rankings, Atlas, the brackets, whole tournaments with 2 to 16 players, the question pool, quiz checks, accounts, the admin review, AI answers, readable colours and how Atlas chooses his moves.
+There are 291 unit test cases. They cover XP and levels, every unlock, badges and their colours, rankings, Atlas, the brackets, whole tournaments with 2 to 16 players, the question pool, quiz checks, accounts, the admin review, AI answers, readable colours and how Atlas chooses his moves.
 
 To run them, open Product > Test Plan > Edit Test Plan, add `MindArenaTests`, then press Cmd + U. Live games were also tried by hand on several simulators.
 

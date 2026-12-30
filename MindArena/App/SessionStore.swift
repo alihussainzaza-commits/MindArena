@@ -74,10 +74,11 @@ final class SessionStore {
         }
     }
 
-    func signUp(displayName: String, email: String, password: String, role: UserRole) async {
+    func signUp(displayName: String, email: String, password: String, role: UserRole, birthDate: Date) async {
         await run {
             let user = try await self.auth.signUp(
-                displayName: displayName, email: email, password: password, role: role
+                displayName: displayName, email: email, password: password, role: role,
+                birthDate: birthDate
             )
             self.setSignedIn(user)
             self.isNewPlayer = true
@@ -178,10 +179,10 @@ final class SessionStore {
     }
 
     // A guest keeps playing as a normal player after making an account.
-    func upgradeGuest(displayName: String, email: String, password: String) async -> Bool {
+    func upgradeGuest(displayName: String, email: String, password: String, birthDate: Date) async -> Bool {
         await attempt {
             let user = try await self.auth.upgradeGuest(
-                displayName: displayName, email: email, password: password
+                displayName: displayName, email: email, password: password, birthDate: birthDate
             )
             self.setSignedIn(user)
             self.isNewPlayer = true

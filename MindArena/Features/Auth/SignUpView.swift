@@ -17,6 +17,7 @@ struct SignUpView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var selectedRole: UserRole = .player
+    @State private var birthDate: Date?
     @State private var agreedToTerms = false
     @State private var isSubmitting = false
 
@@ -26,7 +27,8 @@ struct SignUpView: View {
 
     private var canSubmit: Bool {
         nameValid && email.contains("@") && password.count >= 8
-            && agreedToTerms && selectedRole != .admin && !isSubmitting
+            && AgeRule.isOldEnough(birthDate) && agreedToTerms
+            && selectedRole != .admin && !isSubmitting
     }
 
     var body: some View {
@@ -44,6 +46,7 @@ struct SignUpView: View {
                     MATextField(title: "Password", text: $password,
                                 placeholder: "At least 8 characters", icon: "lock",
                                 isSecure: true, textContentType: .newPassword)
+                    BirthDateField(date: $birthDate)
                 }
 
                 Text("I want to…")
@@ -99,10 +102,11 @@ struct SignUpView: View {
             }
 
     private func submit() {
+        guard let birthDate else { return }
         isSubmitting = true
         Task {
             await session.signUp(displayName: displayName, email: email,
-                                 password: password, role: selectedRole)
+                                 password: password, role: selectedRole, birthDate: birthDate)
             isSubmitting = false
         }
     }

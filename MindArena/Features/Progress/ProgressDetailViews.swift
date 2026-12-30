@@ -228,7 +228,7 @@ struct MatchHistoryView: View {
             games("Ranked games", model.ranked, empty: "No ranked games yet")
         }
         if filter != .ranked {
-            games("Practice and friend matches", model.practice, empty: "No practice games yet")
+            games("Practice games", model.practice, empty: "No practice games yet")
         }
     }
 
@@ -283,9 +283,7 @@ struct PastGameDetailsView: View {
                     MetricTile(value: entry.points.formatted(), label: "Points", icon: "star")
                     MetricTile(value: "\(entry.correct)/\(entry.total)", label: "Correct", icon: "checkmark")
                 }
-                if entry.mode != .friendly {
-                    MetricTile(value: "+\(entry.xp)", label: "XP", icon: "bolt")
-                }
+                MetricTile(value: "+\(entry.xp)", label: "XP", icon: "bolt")
             }
 
             InfoNote(text: tip, icon: "lightbulb")
@@ -301,7 +299,7 @@ struct PastGameDetailsView: View {
                 if review != nil {
                     SecondaryButton("Review answers", icon: "list.bullet.clipboard") { showReview = true }
                 }
-                if entry.mode == .multiplayer || entry.mode == .friendly, let rival = entry.standings.first(where: { !$0.isCurrentUser }) {
+                if entry.mode == .multiplayer, let rival = entry.standings.first(where: { !$0.isCurrentUser }) {
                     ShareLink(item: "Rematch on MindArena? I'm ready for \(entry.title) again.") {
                         ButtonLabel(title: "Invite \(rival.name.split(separator: " ").first.map(String.init) ?? rival.name)",
                                     icon: "person.badge.plus", style: .secondary)
@@ -327,7 +325,6 @@ struct PastGameDetailsView: View {
 
     private var tip: String {
         if entry.isReward { return "You won the tournament and the Campus Champion badge." }
-        if entry.mode == .friendly { return "\(entry.accuracy)% correct. \(GameRoom.friendlyNote)" }
         let rank = entry.mode.isPractice ? "Practice, so your rank didn't change."
             : "This XP counts for your weekly rank."
         return "\(entry.accuracy)% correct. \(rank)"

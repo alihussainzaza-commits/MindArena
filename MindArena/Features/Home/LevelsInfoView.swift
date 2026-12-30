@@ -45,7 +45,8 @@ struct LevelsInfoView: View {
 
                 groupCard("How you earn XP") {
                     bullet("Multiplayer", "\(XPEngine.perCorrectMultiplayer) XP per right answer, plus your place: \(placementText).")
-                    bullet("Friend matches", "No XP. They're just for fun.")
+                    bullet("Private rooms", "\(XPEngine.privateRoomPercent)% of the multiplayer XP.")
+                    bullet("Same players", "After \(XPEngine.maxGamesTogether) room games with the same player in 24 hours, games with them give no XP.")
                     bullet("Practice and Atlas", "\(XPEngine.perCorrectPractice) XP per right answer, plus \(XPEngine.practiceBase). Doesn't change your rank.")
                     bullet("Mini-games", "\(XPEngine.miniGameComplete) XP, or \(XPEngine.miniGamePerfect) if perfect.")
                     bullet("Tournament champion", "\(XPEngine.championBonus) XP and a badge.")

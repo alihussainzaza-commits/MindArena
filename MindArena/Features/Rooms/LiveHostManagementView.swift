@@ -525,10 +525,9 @@ struct HostMatchResultsView: View {
                 AdaptiveStack {
                     MetricTile(count: result.points, label: "Points", icon: "star")
                     MetricTile(value: "\(result.correct)/\(result.total)", label: "Correct", icon: "checkmark")
-                    if !room.isFriendly {
-                        MetricTile(count: result.xpEarned, sign: "+", label: "XP", icon: "bolt")
-                    }
+                    MetricTile(count: result.xpEarned, sign: "+", label: "XP", icon: "bolt")
                 }
+                if let note = result.xpNote { InfoNote(text: note, icon: "bolt") }
             }
 
             SideBySide {
@@ -536,8 +535,7 @@ struct HostMatchResultsView: View {
                     EmptyStateView(icon: "person.2", title: "No players")
                 }
                 OtherPlaces(standings: standings)
-                InfoNote(text: room.isFriendly ? GameRoom.friendlyNote : "Scores and XP are saved.",
-                         icon: room.isFriendly ? "person.2" : "checkmark.seal")
+                InfoNote(text: "Scores and XP are saved.", icon: "checkmark.seal")
             } trailing: {
                 VStack(spacing: MASpacing.sm) {
                     if router.isFriendRoom {

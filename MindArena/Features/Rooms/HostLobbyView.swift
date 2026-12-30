@@ -149,10 +149,9 @@ struct HostLobbyView: View {
             SideBySide {
                 playerList
             } trailing: {
-                InfoNote(text: model.room.isFriendly ? "You need 1 more player. \(model.room.visibility.explanation)"
-                              : model.room.hostPlays ? "You need 1 more player."
+                InfoNote(text: model.room.hostPlays ? "You need 1 more player."
                               : "You need 2 players. If you leave for 45 seconds, the game ends.",
-                         icon: model.room.isFriendly ? model.room.visibility.icon : "person.2")
+                         icon: "person.2")
 
                 VStack(spacing: MASpacing.sm) {
                     PrimaryButton("Start", icon: "play.fill", isEnabled: model.canStart) {

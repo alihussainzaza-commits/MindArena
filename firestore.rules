@@ -39,8 +39,11 @@ service cloud.firestore {
       }
       allow read: if signedIn();
       // The admin can also add the demo leaderboard players.
+      // Everyone starts from 0 XP, so deleting and making the profile again can't add any.
       allow create: if isAdmin() || (isSelf(uid)
-        && request.resource.data.role in ['player', 'guest']);
+        && request.resource.data.role in ['player', 'guest']
+        && request.resource.data.get('totalXP', 0) == 0
+        && request.resource.data.get('weeklyXP', 0) == 0);
       // A guest can only move up to player, when they create an account.
       allow update: if isAdmin()
         || (isSelf(uid) && request.resource.data.role == resource.data.role && xpIsPossible())
@@ -49,8 +52,19 @@ service cloud.firestore {
       allow delete: if isSelf(uid) || isAdmin();
 
       // Badges, history and notifications belong to the user.
-      match /{sub=**} {
-        allow read, write: if isSelf(uid) || isAdmin();
+      match /{sub}/{doc=**} {
+        allow read, write: if sub != 'private' && (isSelf(uid) || isAdmin());
+      }
+
+      // The date of birth. Only its owner can read it, and it can't be changed later.
+      // 9 years is at least 3287 days, minus 2 days so time zones never block a birthday.
+      match /private/account {
+        allow read, delete: if isSelf(uid);
+        allow create: if isSelf(uid)
+          && request.resource.data.keys().hasOnly(['birthDate'])
+          && request.resource.data.birthDate is timestamp
+          && request.resource.data.birthDate > timestamp.date(1900, 1, 1)
+          && request.resource.data.birthDate <= request.time - duration.value(3285, 'd');
       }
 
       // Anyone signed in can send a notification, only the owner reads it.
@@ -100,15 +114,26 @@ service cloud.firestore {
            in ['challengeHost', 'admin'];
     }
 
-    // Players open rooms for friends, public or private, from level 3 (300 XP), for 4 people.
+    // Players open their own rooms, public or private, from level 3 (300 XP), for 4 people.
     // From level 6 (1500 XP) there's space for 8.
     function canOpenFriendRoom() {
       let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       return me.role in ['player', 'quizCreator']
         && me.totalXP >= 300
-        && request.resource.data.visibility in ['public', 'private']
-        && request.resource.data.isFriendly == true
         && request.resource.data.maxPlayers <= (me.totalXP >= 1500 ? 8 : 4);
+    }
+
+    // The right types and sizes for a new room. It always starts in the lobby.
+    function isValidNewRoom() {
+      let room = request.resource.data;
+      return room.name is string && room.name.size() >= 1 && room.name.size() <= 400
+        && room.hostName is string && room.hostName.size() <= 400
+        && room.code is string && room.code.size() == 6
+        && room.visibility in ['public', 'private']
+        && room.status == 'lobby'
+        && room.maxPlayers is int && room.maxPlayers >= 2 && room.maxPlayers <= 16
+        && room.timerSeconds is int && room.timerSeconds >= 0 && room.timerSeconds <= 300
+        && !('tournamentId' in room);
     }
 
     function isRoomHost(roomId) {
@@ -130,17 +155,19 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/tournaments/$(eventId)).data.hostId == request.auth.uid;
     }
 
-    // Game rooms. Hosts create their own rooms, players can open friend rooms,
-    // and the admin can seed demo rooms.
+    // Game rooms. Hosts create their own rooms, players can open their own,
+    // and the admin can seed demo rooms. After that only the game itself can
+    // change, not the visibility or the player limit, because private rooms give less XP.
     match /rooms/{roomId} {
       allow read: if signedIn();
       allow create: if isAdmin()
         || (signedIn() && request.resource.data.hostId == request.auth.uid
-            && (canHost() || canOpenFriendRoom()));
-      // A friend room can't be turned into a normal one that gives XP.
-      allow update: if isAdmin() || (resource.data.hostId == request.auth.uid
-        && request.resource.data.get('isFriendly', false) == resource.data.get('isFriendly', false));
-      allow delete: if isAdmin() || resource.data.hostId == request.auth.uid;
+            && isValidNewRoom() && (canHost() || canOpenFriendRoom()));
+      allow update: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid
+        && request.resource.data.status in ['lobby', 'live', 'paused', 'ended']
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'currentQuestionIndex', 'questionStartedAt', 'pausedAt', 'endedAt']));
+      allow delete: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid);
 
       // Players add themselves and change their own ready state. A removed
       // player can't change their doc, so they can't rejoin.

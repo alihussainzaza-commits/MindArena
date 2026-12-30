@@ -135,6 +135,9 @@ struct FilterChipBar<T: Hashable>: View {
                 }
             }
         }
+        // Scrolls to the edges of the screen, but starts in line with the page.
+        .contentMargins(.horizontal, MASpacing.page, for: .scrollContent)
+        .padding(.horizontal, -MASpacing.page)
     }
 }
 
@@ -191,7 +194,7 @@ struct RoomSummary: View {
                 Text("\(room.categoryName) · \(room.questionCount) questions · \(room.hasTimer ? "\(room.timerSeconds)s" : "No timer")")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
-                Text("by \(room.hostName)\(room.isFriendly ? " · Friendly, no XP" : "")")
+                Text("by \(room.hostName)")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
             }

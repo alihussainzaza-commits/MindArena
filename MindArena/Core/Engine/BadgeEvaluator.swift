@@ -92,8 +92,6 @@ enum BadgeEvaluator {
 
     // Applies one finished game and returns the new state and anything unlocked.
     static func apply(_ event: GameEvent, to state: BadgeState) -> (state: BadgeState, unlocked: [BadgeUnlock]) {
-        // Friend matches are only for fun.
-        guard event.mode != .friendly else { return (state, []) }
         var next = state
         func add(_ badge: BadgeID, _ amount: Int = 1) {
             guard amount > 0 else { return }
@@ -153,8 +151,7 @@ enum BadgeEvaluator {
     }
 
     static func weeklyChallenge(weekID: String, history: [HistoryEntry]) -> WeeklyChallenge {
-        // The challenge gives XP, so friend matches don't count for it.
-        let week = history.filter { $0.date.weekID == weekID && !$0.isReward && $0.mode != .friendly }
+        let week = history.filter { $0.date.weekID == weekID && !$0.isReward }
         let number = Int(weekID.split(separator: "W").last ?? "") ?? 0
         let progress: Int
         let title: String

@@ -15,11 +15,11 @@ struct TermsSection: Identifiable {
 }
 
 enum TermsContent {
-    static let updated = "24 December 2026"
+    static let updated = "30 December 2026"
 
     static let terms = [
         TermsSection(title: "Your account", points: [
-            "You must be 14 or older to use MindArena.",
+            "You must be \(AgeRule.minimumAge) or older to use MindArena.",
             "Use your own email and keep your password private.",
             "Quiz Creator and Challenge Host accounts need an admin's approval. An admin can remove a role that is misused."
         ]),
@@ -38,18 +38,23 @@ enum TermsContent {
         ]),
         TermsSection(title: "The app", points: [
             "MindArena is a university project. It can change, stop working or lose data."
+        ]),
+        TermsSection(title: "Changes to these terms", points: [
+            "We may change these terms at any time. The date at the top shows the last update."
         ])
     ]
 
     static let privacy = [
         TermsSection(title: "What we save", points: [
-            "Your display name, email, role and settings, including your age range. We never ask for your birth date.",
+            "Your display name, email, role and settings, including your age range.",
+            "Your date of birth, to check that you are old enough and to suggest a difficulty.",
             "Your answers, scores, XP, badges and match history.",
             "The quizzes and media you create."
         ]),
         TermsSection(title: "Who can see it", points: [
             "Other players can see your name, level, XP and scores in rooms, tournaments and leaderboards.",
             "Admins can see your name, email and role requests.",
+            "Your date of birth is never shown to other players.",
             "We don't sell your data or show ads."
         ]),
         TermsSection(title: "Services we use", points: [
@@ -139,7 +144,7 @@ struct TermsToggle: View {
                     Image(systemName: isOn ? "checkmark.square.fill" : "square")
                         .font(.title3)
                         .foregroundStyle(isOn ? Color.ma.primary : Color.ma.textMuted)
-                    Text("I am 14 or older and I agree to the Terms and Conditions and the Privacy Policy.")
+                    Text("I agree to the Terms and Conditions and the Privacy Policy.")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textPrimary)
                         .multilineTextAlignment(.leading)

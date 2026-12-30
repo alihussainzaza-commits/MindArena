@@ -36,7 +36,7 @@ final class HostRoomSettingsViewModel {
         guard settings.isValid else { return nil }
         if let friendLevel {
             guard let allowed = FriendRoom.allowed(settings, atLevel: friendLevel) else {
-                errorMessage = "Friend rooms unlock at level \(LevelReward.quickLearner.level)."
+                errorMessage = "Your own rooms unlock at level \(LevelReward.quickLearner.level)."
                 return nil
             }
             settings = allowed
@@ -99,15 +99,14 @@ struct HostRoomSettingsView: View {
                 Picker("Player limit", selection: $model.settings.playerLimit) {
                     ForEach(playerLimits, id: \.self) { Text("\($0) players").tag($0) }
                 }
+                if friendLevel != nil, playerLimits.last != 8 { lockedNote(.puzzleBreaker) }
                 Picker("Visibility", selection: $model.settings.visibility) {
                     ForEach(RoomVisibility.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                if friendLevel != nil {
-                    note(model.settings.visibility.explanation)
-                    note(GameRoom.friendlyNote)
-                    if playerLimits.last != 8 { lockedNote(.puzzleBreaker) }
-                }
+                note(model.settings.visibility == .private
+                     ? "Invite only: players need your code. Gives \(XPEngine.privateRoomPercent)% XP."
+                     : "Anyone can find it and join. Gives full XP.")
             }
             .listRowBackground(Color.ma.bgSurface)
 
@@ -152,11 +151,11 @@ struct HostRoomSettingsView: View {
         .frame(maxWidth: .infinity)
         .onAppear {
             // A ready name saves typing, it can still be changed.
-            if model.settings.name.isEmpty { model.settings.name = String("\(hostName)'s game".prefix(30)) }
-        }
-        .task {
-            // Friends only, until the player opens the room to everyone.
-            if router.isFriendRoom { model.settings.visibility = .private }
+            if model.settings.name.isEmpty {
+                model.settings.name = String("\(hostName)'s game".prefix(30))
+                // A player's own room starts as invite only, they can open it to everyone.
+                if friendLevel != nil { model.settings.visibility = .private }
+            }
         }
         .task { await model.load() }
         .alert("Something went wrong", isPresented: Binding(
