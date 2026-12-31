@@ -18,6 +18,22 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // Made-up players for a demo. Only the admin can switch Demo mode on.
+    function isDemoPlayer(uid) {
+      return uid.matches('demo-.*');
+    }
+
+    function demoModeOn() {
+      return exists(/databases/$(database)/documents/config/demo)
+        && get(/databases/$(database)/documents/config/demo).data.isOn == true;
+    }
+
+    // The Demo mode switches.
+    match /config/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
     // Only quiz creators (and the admin) can add quizzes.
     function canCreateQuiz() {
       return signedIn()
@@ -114,14 +130,16 @@ service cloud.firestore {
            in ['challengeHost', 'admin'];
     }
 
-    // Any player can open their own room, public or private, for up to 8 people.
+    // Any player can open their own room, public or private, at any level,
+    // for up to 20 people.
     function canOpenFriendRoom() {
       let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       return me.role in ['player', 'quizCreator']
-        && request.resource.data.maxPlayers <= 8;
+        && request.resource.data.maxPlayers <= 20;
     }
 
     // The right types and sizes for a new room. It always starts in the lobby.
+    // Challenge hosts choose their own player limit, up to 100.
     function isValidNewRoom() {
       let room = request.resource.data;
       return room.name is string && room.name.size() >= 1 && room.name.size() <= 400
@@ -129,7 +147,7 @@ service cloud.firestore {
         && room.code is string && room.code.size() == 6
         && room.visibility in ['public', 'private']
         && room.status == 'lobby'
-        && room.maxPlayers is int && room.maxPlayers >= 2 && room.maxPlayers <= 16
+        && room.maxPlayers is int && room.maxPlayers >= 2 && room.maxPlayers <= 100
         && room.timerSeconds is int && room.timerSeconds >= 0 && room.timerSeconds <= 300
         && !('tournamentId' in room);
     }
@@ -171,7 +189,9 @@ service cloud.firestore {
       // player can't change their doc, so they can't rejoin.
       match /players/{uid} {
         allow read: if signedIn();
-        allow create: if isAdmin() || (isSelf(uid)
+        // In Demo mode the host can add demo players.
+        allow create: if isAdmin() || ((isSelf(uid)
+            || (isDemoPlayer(uid) && isRoomHost(roomId) && demoModeOn()))
           && request.resource.data.status == 'connected'
           && get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'lobby');
         allow update: if isAdmin() || isRoomHost(roomId)
@@ -209,7 +229,10 @@ service cloud.firestore {
           return event.status in ['registrationOpen', 'scheduled'] && request.time < event.startAt;
         }
         allow read: if signedIn();
-        allow create: if isAdmin() || (isSelf(uid) && notStarted()
+        // In Demo mode the host can add demo players.
+        allow create: if isAdmin() || ((isSelf(uid)
+            || (isDemoPlayer(uid) && isEventHost(eventId) && demoModeOn()))
+          && notStarted()
           && request.resource.data.registeredAt == request.time
           && !('removedAt' in request.resource.data));
         allow update: if isEventHost(eventId) || isAdmin();
@@ -226,17 +249,20 @@ service cloud.firestore {
 
     // What a player answered in one tournament match. Only that player writes it,
     // answers can only be added, and the server sets the times.
+    // Demo players have no phone, so in Demo mode any signed-in phone writes theirs.
     match /tournamentPlays/{playId} {
+      function canPlayFor(uid) {
+        return signedIn() && (uid == request.auth.uid || (isDemoPlayer(uid) && demoModeOn()));
+      }
       allow read: if signedIn();
-      allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
+      allow create: if canPlayFor(request.resource.data.uid)
         && playId == request.resource.data.tournamentId + '_r' + string(request.resource.data.round)
-                     + '_' + request.auth.uid
-        && exists(/databases/$(database)/documents/tournaments/$(request.resource.data.tournamentId)/registrations/$(request.auth.uid))
+                     + '_' + request.resource.data.uid
+        && exists(/databases/$(database)/documents/tournaments/$(request.resource.data.tournamentId)/registrations/$(request.resource.data.uid))
         && request.resource.data.joinedAt == request.time
         && request.resource.data.results.size() == 0
         && request.resource.data.points == 0;
-      allow update: if signedIn() && resource.data.uid == request.auth.uid
+      allow update: if canPlayFor(resource.data.uid)
         && !('finishedAt' in resource.data) && !('leftAt' in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['results', 'seconds', 'points', 'finishedAt', 'leftAt'])
@@ -285,7 +311,7 @@ service cloud.firestore {
     match /{collection}/{doc=**} {
       allow read, write: if signedIn()
         && !(collection in ['users', 'roleRequests', 'categories', 'rooms', 'tournaments',
-                            'auditLog', 'reports', 'quizzes', 'tournamentPlays']);
+                            'auditLog', 'reports', 'quizzes', 'tournamentPlays', 'config']);
     }
   }
 }

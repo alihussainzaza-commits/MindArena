@@ -20,6 +20,7 @@ private final class FakePracticeService: QuizPracticeServiceProtocol {
         }
     }
 
+    func timesPlayed(_ quiz: QuizSummary, before gameID: String) async -> Int { saved.count }
     func save(_ result: QuizPracticeResult) async { saved.append(result) }
 }
 
@@ -89,6 +90,20 @@ struct QuizPracticeTests {
             model.restart()
         }
         #expect(Set(service.saved.map(\.id)).count == 2)
+    }
+
+    @Test func playingAgainGivesLessXP() async {
+        let model = await start()
+        for _ in 0..<5 {
+            for _ in 0..<2 {
+                model.select(1)
+                model.submit()
+                await model.next()
+            }
+            model.restart()
+        }
+        // 2 right answers is 30 XP, then 50%, 25% and 10%.
+        #expect(service.saved.map(\.xp) == [30, 15, 8, 3, 3])
     }
 
     @Test(arguments: SoundEffect.allCases)

@@ -82,20 +82,20 @@ struct LevelTests {
 
     // MARK: Friend rooms
 
-    @Test func friendRoomsHoldUpToEight() {
-        #expect(FriendRoom.playerLimits == [2, 4, 6, 8])
+    @Test func friendRoomsHoldUpToTwenty() {
+        #expect(FriendRoom.playerLimits.last == 20)
     }
 
     @Test func friendRoomKeepsThePlayersRules() {
         var settings = RoomSettings()
-        settings.playerLimit = 16
+        settings.playerLimit = 50
         settings.timerSeconds = 60
         settings.visibility = .public
         settings.hostPlays = false
         settings.quiz = SeedData.quizzes[0]
 
         let allowed = FriendRoom.allowed(settings)
-        #expect(allowed.playerLimit == 8)
+        #expect(allowed.playerLimit == 20)
         #expect(allowed.hostPlays)
         // Players choose the quiz, timer and visibility themselves.
         #expect(allowed.timerSeconds == 60)

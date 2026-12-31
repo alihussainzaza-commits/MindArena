@@ -148,13 +148,13 @@ enum LevelReward: Int, CaseIterable, Identifiable {
 // How many people fit in a player's own room. The host counts too.
 // Every player can open one, levels don't change it.
 enum FriendRoom {
-    static let playerLimits = [2, 4, 6, 8]
+    static let playerLimits = [2, 4, 6, 8, 10, 12, 16, 20]
 
     // The host always plays in their own room, and it can't go over the limit.
     static func allowed(_ settings: RoomSettings) -> RoomSettings {
         var settings = settings
         settings.hostPlays = true
-        settings.playerLimit = min(settings.playerLimit, playerLimits.last ?? 8)
+        settings.playerLimit = min(settings.playerLimit, playerLimits.last ?? 20)
         return settings
     }
 }

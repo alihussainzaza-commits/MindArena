@@ -310,7 +310,7 @@ enum WeeklyChallenges {
         case .atlasCorrect:
             return correct(week.filter { $0.mode == .bot })
         case .miniGames:
-            return week.filter(isMiniGame).count
+            return week.filter { isMiniGame($0) }.count
         case .oneMiniGame:
             return week.filter { $0.mode == rule.miniGame?.historyMode }.count
         case .practiceQuizzes:
@@ -339,7 +339,7 @@ enum WeeklyChallenges {
                 return rule.morning ? hour < 12 : hour >= 18
             }.count
         case .bestDay:
-            return byDay(week, calendar).values.map(correct).max() ?? 0
+            return byDay(week, calendar).values.map { correct($0) }.max() ?? 0
         case .twoCategories:
             // Half the target in each one, so both have to be played.
             let half = n / 2

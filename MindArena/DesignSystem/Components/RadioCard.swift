@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-// Tappable card with a radio button, used for choosing a role or difficulty.
+// Tappable card with a radio button, used for choosing one option.
 struct RadioCard: View {
     let title: String
     let subtitle: String

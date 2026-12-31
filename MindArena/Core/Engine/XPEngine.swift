@@ -35,6 +35,28 @@ enum XPEngine {
         return correct * perCorrectMultiplayer + (isDraw ? drawBonus : placementBonus(for: placement))
     }
 
+    // Replays
+    // The answers can be memorised, so each replay of a quiz gives less XP: 1st game,
+    // 2nd, 3rd, and the last number for every game after that.
+    static let replayPercents = [100, 50, 25, 10]
+
+    static func replayPercent(timesPlayed: Int) -> Int {
+        replayPercents[min(max(timesPlayed, 0), replayPercents.count - 1)]
+    }
+
+    // timesPlayed is how many times the player finished this quiz before.
+    // A game that earned something always gives at least 1 XP.
+    static func afterReplays(_ xp: Int, timesPlayed: Int) -> Int {
+        guard xp > 0 else { return 0 }
+        return max(1, Int((Double(xp * replayPercent(timesPlayed: timesPlayed)) / 100).rounded()))
+    }
+
+    // Says why the XP is lower, nil for the first game.
+    static func replayNote(timesPlayed: Int) -> String? {
+        guard timesPlayed > 0 else { return nil }
+        return "You played this quiz before, so it gives \(replayPercent(timesPlayed: timesPlayed))% XP."
+    }
+
     // Game rooms
     // Private rooms are easy to set up for easy points, so they only give 12%.
     static let privateRoomPercent = 12
@@ -43,11 +65,12 @@ enum XPEngine {
     static let gamesTogetherWindow: TimeInterval = 24 * 3600
 
     // gamesTogether is how many earlier games in the last 24 hours had the same player.
-    static func room(correct: Int, placement: Int, isDraw: Bool = false, isPrivate: Bool, gamesTogether: Int) -> Int {
+    static func room(correct: Int, placement: Int, isDraw: Bool = false, isPrivate: Bool, gamesTogether: Int,
+                     timesPlayed: Int = 0) -> Int {
         guard gamesTogether < maxGamesTogether else { return 0 }
         let full = multiplayer(correct: correct, placement: placement, isDraw: isDraw)
-        guard isPrivate else { return full }
-        return Int((Double(full * privateRoomPercent) / 100).rounded())
+        let roomXP = isPrivate ? Int((Double(full * privateRoomPercent) / 100).rounded()) : full
+        return afterReplays(roomXP, timesPlayed: timesPlayed)
     }
 
     // Counts per player, so bringing one new person along doesn't start the count again.

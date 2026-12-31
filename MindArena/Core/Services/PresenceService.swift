@@ -132,12 +132,14 @@ final class PresenceService {
                 guard let self, !Task.isCancelled else { return }
                 // Never after stop(), so a removed entry isn't written again.
                 guard !isStopped else { return }
-                if isConnected && hasNetwork {
-                    // Not awaited, so a slow write never holds up the next beat.
-                    ref.updateChildValues(["lastBeat": ServerValue.timestamp()]) { _, _ in }
-                }
+                if isConnected && hasNetwork { sendBeat() }
             }
         }
+    }
+
+    // Not awaited, so a slow write never holds up the next beat.
+    private func sendBeat() {
+        ref.updateChildValues(["lastBeat": ServerValue.timestamp()]) { _, _ in }
     }
 
     // The time the server saw us drop. This also works after the app was closed.

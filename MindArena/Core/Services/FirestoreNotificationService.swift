@@ -60,7 +60,7 @@ enum NotificationSender {
     }
 
     static func send(to uid: String, icon: String, title: String, body: String) async {
-        guard FirebaseApp.app() != nil, !uid.isEmpty else { return }
+        guard FirebaseApp.app() != nil, !uid.isEmpty, !DemoPlayers.isDemo(uid) else { return }
         _ = try? await Firestore.firestore().collection("users").document(uid).collection("notifications")
             .addDocument(data: [
                 "icon": icon,

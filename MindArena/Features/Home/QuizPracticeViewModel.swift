@@ -116,10 +116,11 @@ final class QuizPracticeViewModel {
             startQuestion()
             return
         }
+        isSaving = true
+        let played = await service.timesPlayed(quiz, before: gameID)
         let finished = QuizPracticeResult(id: gameID, quiz: quiz, difficulty: difficulty, points: score,
                                           correct: correctCount, total: questions.count,
-                                          quickCorrect: quickCorrect)
-        isSaving = true
+                                          quickCorrect: quickCorrect, timesPlayed: played)
         await service.save(finished)
         isSaving = false
         result = finished

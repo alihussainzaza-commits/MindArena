@@ -7,8 +7,8 @@
 
 import SwiftUI
 
-// Sign up with a name, email, password and a role choice. Creator and host
-// roles send an approval request. Admin can't be picked here.
+// Sign up with a name, email, password and date of birth. Everyone starts as a
+// player and can apply for another role later, from the profile.
 struct SignUpView: View {
     @Binding var path: [AuthRoute]
     @Environment(SessionStore.self) private var session
@@ -16,7 +16,6 @@ struct SignUpView: View {
     @State private var displayName = ""
     @State private var email = ""
     @State private var password = ""
-    @State private var selectedRole: UserRole = .player
     @State private var birthDate: Date?
     @State private var agreedToTerms = false
     @State private var isSubmitting = false
@@ -27,8 +26,7 @@ struct SignUpView: View {
 
     private var canSubmit: Bool {
         nameValid && email.contains("@") && password.count >= 8
-            && AgeRule.isOldEnough(birthDate) && agreedToTerms
-            && selectedRole != .admin && !isSubmitting
+            && AgeRule.isOldEnough(birthDate) && agreedToTerms && !isSubmitting
     }
 
     var body: some View {
@@ -49,35 +47,13 @@ struct SignUpView: View {
                     BirthDateField(date: $birthDate)
                 }
 
-                Text("I want to…")
-                    .font(MAFont.section)
-                    .foregroundStyle(Color.ma.textPrimary)
-
-                VStack(spacing: MASpacing.sm) {
-                    ForEach(UserRole.selectableAtSignUp) { role in
-                        RadioCard(title: role.displayName,
-                                  subtitle: role.signUpBlurb,
-                                  icon: role.icon,
-                                  isSelected: selectedRole == role) {
-                            selectedRole = role
-                        }
-                    }
-                }
-
-                if selectedRole.requiresApproval {
-                    Label("An admin must approve this. You can play while you wait.",
-                          systemImage: "clock")
-                        .font(MAFont.caption)
-                        .foregroundStyle(Color.ma.textWarning)
-                }
-
                 TermsToggle(isOn: $agreedToTerms)
 
                 if let error = session.authErrorMessage {
                     ErrorBanner(message: error)
                 }
 
-                PrimaryButton(isSubmitting ? "Creating…" : "Sign up as \(selectedRole.displayName)",
+                PrimaryButton(isSubmitting ? "Creating…" : "Sign up",
                               icon: "person.badge.plus",
                               isEnabled: canSubmit) {
                     submit()
@@ -106,7 +82,7 @@ struct SignUpView: View {
         isSubmitting = true
         Task {
             await session.signUp(displayName: displayName, email: email,
-                                 password: password, role: selectedRole, birthDate: birthDate)
+                                 password: password, birthDate: birthDate)
             isSubmitting = false
         }
     }

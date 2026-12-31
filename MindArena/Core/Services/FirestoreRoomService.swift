@@ -372,15 +372,21 @@ struct FirestoreRoomService: RoomServiceProtocol {
                                  standings: standings, strengthTip: tip)
         // Tournament matches always give the full XP, the players don't pick each other.
         guard room.tournamentId.isEmpty, result.xpEarned > 0 else { return result }
-        let others = Set(everyone.map(\.id)).subtracting([uid])
+        // Demo players come back in every demo, so they don't count as the same player.
+        let others = Set(everyone.map(\.id)).subtracting([uid]).filter { !DemoPlayers.isDemo($0) }
         let together = XPEngine.gamesTogether(with: others, in: await recentGames(of: uid, except: room.id))
         let isPrivate = room.visibility == .private
+        let played = await GameRecorder(userRef: db.collection("users").document(uid))
+            .timesPlayed(quizID: room.quizId, except: room.id)
         result.xpEarned = XPEngine.room(correct: correct, placement: place, isDraw: isDraw,
-                                        isPrivate: isPrivate, gamesTogether: together)
+                                        isPrivate: isPrivate, gamesTogether: together,
+                                        timesPlayed: played)
         if together >= XPEngine.maxGamesTogether {
             result.xpNote = "No XP: you already played \(XPEngine.maxGamesTogether) games with the same player in 24 hours."
-        } else if isPrivate {
-            result.xpNote = "Private rooms give \(XPEngine.privateRoomPercent)% XP."
+        } else {
+            let privateNote = isPrivate ? "Private rooms give \(XPEngine.privateRoomPercent)% XP." : nil
+            let notes = [privateNote, XPEngine.replayNote(timesPlayed: played)].compactMap { $0 }
+            result.xpNote = notes.isEmpty ? nil : notes.joined(separator: " ")
         }
         return result
     }

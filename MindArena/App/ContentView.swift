@@ -60,7 +60,7 @@ struct ContentView: View {
 }
 
 // Picks the right home for the user's role, and shows the "request sent" screen
-// once after signing up as a creator or host.
+// once after applying to be a creator or host.
 struct RoleHomeView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AtlasDirector.self) private var atlas: AtlasDirector?
@@ -90,6 +90,8 @@ struct RoleHomeView: View {
                     .transition(.opacity)
                 }
             }
+            // Plays for the demo players while the admin has Demo mode on.
+            .task(id: session.currentUser?.id) { await DemoDirector.shared.run() }
             .fullScreenCover(item: $session.justRequestedRole) { role in
                 RolePendingView(requestedRole: role) {
                     session.justRequestedRole = nil

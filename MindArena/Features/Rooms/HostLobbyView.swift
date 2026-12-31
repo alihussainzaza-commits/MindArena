@@ -104,15 +104,10 @@ final class HostLobbyViewModel {
         }
     }
 
-    // Admin only, for the demo. They're ready straight away.
-    func addDemoPlayer() async {
-        guard !room.isFull, let player = DemoPlayers.nextPlayer(in: room),
-              let firestore = service as? FirestoreRoomService, service.syncsLive else { return }
-        do {
-            try await firestore.addDemoPlayer(player, to: room)
-        } catch {
-            errorMessage = "The fake player couldn't be added."
-        }
+    // For the demo. They're ready straight away.
+    func addDemoPlayers(_ count: Int) async throws {
+        guard let firestore = service as? FirestoreRoomService, service.syncsLive else { return }
+        try await firestore.addDemoPlayers(count, to: room)
     }
 
     func remove(_ player: RoomPlayer) {
@@ -165,9 +160,9 @@ struct HostLobbyView: View {
                          icon: "person.2")
 
                 VStack(spacing: MASpacing.sm) {
-                    if session?.role == .admin {
-                        SecondaryButton("Add fake player", icon: "person.badge.plus") {
-                            Task { await model.addDemoPlayer() }
+                    if session?.role == .admin || DemoDirector.shared.settings.isOn {
+                        DemoFillButton(free: model.room.maxPlayers - model.room.players.count) { count in
+                            try await model.addDemoPlayers(count)
                         }
                     }
                     PrimaryButton("Start", icon: "play.fill", isEnabled: model.canStart) {

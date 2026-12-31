@@ -125,6 +125,8 @@ struct HistoryEntry: Identifiable, Hashable {
     var standings: [MatchStanding] = []
     // The other players in a room, used to limit the XP from playing the same people.
     var playerIDs: [String] = []
+    // The quiz that was played, used to give less XP for replays. Empty for other games.
+    var quizID: String = ""
 
     // The tournament prize is saved in the history too, but it isn't a match.
     var isReward: Bool { mode == .tournament && total == 0 }

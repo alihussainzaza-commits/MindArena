@@ -32,7 +32,7 @@ IT8108 Mobile Programming, group S3-G1.
 |---|---|---|
 | F1 | Login, sign up and roles | Accounts, guests with a room code, password reset, and different screens for each role |
 | F2 | Categories, XP and levels | 5 categories, 3 mini-games, and 12 levels that each unlock something |
-| F3 | Multiplayer rooms | Rooms with a 6-character code. Hosts can play or only monitor |
+| F3 | Multiplayer rooms | Rooms with a 6-character code. Any player can open one for up to 20 people, hosts for up to 100. Hosts can play or only monitor |
 | F4 | Tournaments | Knockout events that start and move to the next round by themselves, with a live bracket |
 | F5 | Timed play and reconnecting | The same timer on every phone, and 45 seconds to come back after losing the connection |
 | F6 | Question review and notifications | Admins approve or reject questions and handle reports |
@@ -49,13 +49,13 @@ Every level has its own title, badge and unlock. Anything locked can't be used b
 |---|---|---|---|
 | 1 | 0 | Newcomer | Quick mixes, mini-games, Atlas, rooms and tournaments |
 | 2 | 100 | Rising Rookie | Green background |
-| 3 | 300 | Quick Learner | Your own public or private rooms for 4 players |
+| 3 | 300 | Quick Learner | Sunset background |
 | 4 | 600 | Problem Solver | Marathon mix, 20 questions |
 | 5 | 1,000 | Sharp Thinker | Avatar colours |
-| 6 | 1,500 | Puzzle Breaker | Your own rooms for 8 players |
+| 6 | 1,500 | Puzzle Breaker | Teal background |
 | 7 | 2,100 | Curious Challenger | Ocean background |
 | 8 | 3,000 | Deep Thinker | Speed round, half the time to answer |
-| 9 | 4,000 | Arena Strategist | Pick a quiz and the timer in your own rooms |
+| 9 | 4,000 | Arena Strategist | Gold background |
 | 10 | 5,200 | Grand Tactician | Violet and Rose backgrounds |
 | 11 | 6,600 | Mastermind | Gold ring around the avatar |
 | 12 | 8,200 | MindArena Master | Crown next to the name in lobbies |
@@ -68,16 +68,20 @@ Every level has its own title, badge and unlock. Anything locked can't be used b
 | Mini-games | 40, or 60 without a mistake |
 | Weekly challenges | 100, 150 or 200 each, plus 200 for finishing all 4 |
 
+Playing the same quiz again gives less XP: 50% the second time, 25% the third time and 10% after that. Tournaments and random mixes always give the full XP.
+
 Practice XP counts for levels but not for the weekly leaderboard.
 
 ## Roles and demo accounts
 
+Everyone signs up as a player. Players can apply to be a Quiz Creator or Challenge Host in their profile, and an admin decides.
+
 | Role | Can do | Demo account |
 |---|---|---|
-| Player | Play, practise, join rooms and tournaments | alex.morgan@mindarena.app |
+| Player | Play, practise, open and join rooms, join tournaments | alex.morgan@mindarena.app |
 | Quiz Creator | Also write quizzes and send them for review | nina.park@mindarena.app |
-| Challenge Host | Also create rooms and tournaments | maya.singh@mindarena.app |
-| Admin | Review questions, reports and role requests | taylor.brooks@mindarena.app |
+| Challenge Host | Also run bigger rooms and create tournaments | maya.singh@mindarena.app |
+| Admin | Review questions, reports and role requests, and run Demo mode | taylor.brooks@mindarena.app |
 | Guest | Join one room with a code, no account needed | |
 
 The tutor gets the passwords privately. Creator and host accounts need the admin's approval.
@@ -105,6 +109,7 @@ Third-party library: [firebase-ios-sdk](https://github.com/firebase/firebase-ios
 5. Choose the `MindArena` scheme and an iPhone or iPad simulator, then press Run.
 6. For AI questions, a new simulator prints an App Check debug token in the console. Add it in Firebase under App Check > Manage debug tokens.
 7. For the demo data, sign in as the admin in a debug build, then Profile > Seed demo data.
+8. To show full rooms and tournaments with few people, turn on Profile > Demo mode as the admin. Demo players join and answer by themselves. Turn it off afterwards.
 
 There are no secret keys in the repo.
 
@@ -140,12 +145,13 @@ MindArenaTests/   Unit tests
 | `tournaments/{id}/registrations` | Events and who takes part |
 | `tournamentPlays/{id}` | One player's answers in one match |
 | `categories`, `roleRequests`, `reports`, `auditLog` | Categories, requests for a role, reported questions and the admin's decisions |
+| `config/demo` | The Demo mode switches |
 
 The Realtime Database only has `presence/{roomId}/{uid}`.
 
 ## Testing
 
-There are 322 unit test cases. They cover XP and levels, every unlock, badges and their colours, rankings, Atlas, the brackets, whole tournaments with 2 to 16 players, the question pool, the weekly challenges, quiz checks, accounts, the admin review, AI answers, readable colours and how Atlas chooses his moves.
+There are 377 unit test cases. They cover XP and levels, every unlock, badges and their colours, rankings, Atlas, the brackets, whole tournaments with 2 to 32 players, the demo players, the question pool, the weekly challenges, quiz checks, accounts, the admin review, AI answers, readable colours and how Atlas chooses his moves.
 
 To run them, open Product > Test Plan > Edit Test Plan, add `MindArenaTests`, then press Cmd + U. Live games were also tried by hand on several simulators.
 

@@ -78,7 +78,7 @@ struct AdminTabs: View {
                 }
                 .environment(activityRouter)
             },
-            // The same screens as a host, so the admin can run demo rooms with fake players.
+            // The same screens as a host, so the admin can run rooms with demo players.
             MATab("Rooms", icon: "square.grid.2x2", goToStart: { roomsRouter.popToRoot() }) {
                 NavigationStack(path: $roomsRouter.path) {
                     HostDashboardView().hostDestinations()

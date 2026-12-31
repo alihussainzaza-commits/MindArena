@@ -22,7 +22,7 @@ struct FriendRoomSection: View {
                 Button { isShown = true } label: {
                     ListRow(title: openRoom == nil ? "Your own room" : "Back to \(openRoom?.name ?? "your room")",
                             detail: openRoom.map { "\($0.code) is still open" }
-                                ?? "Up to \(FriendRoom.playerLimits.last ?? 8) players",
+                                ?? "Up to \(FriendRoom.playerLimits.last ?? 20) players",
                             icon: "person.2.badge.plus", tint: Color.ma.language,
                             trailing: openRoom == nil ? "Create" : "Open")
                 }
