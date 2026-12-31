@@ -89,6 +89,12 @@ final class QuizPracticeViewModel {
         selected = choice
     }
 
+    // First tap picks an answer, a second tap on the same one sends it.
+    // A different answer only moves the pick.
+    func tap(_ choice: Int) {
+        if selected == choice { submit() } else { select(choice) }
+    }
+
     func submit() {
         guard phase == .choosing, let selected, let question else { return }
         let isCorrect = selected == question.correctIndex

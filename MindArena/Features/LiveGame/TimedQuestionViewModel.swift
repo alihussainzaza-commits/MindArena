@@ -189,6 +189,12 @@ final class TimedQuestionViewModel {
         selected = choice
     }
 
+    // First tap picks an answer, a second tap on the same one sends it.
+    // A different answer only moves the pick.
+    func tap(_ choice: Int) {
+        if selected == choice { submit() } else { select(choice) }
+    }
+
     func submit() {
         guard phase == .choosing, !isFrozen, let choice = selected, let question else { return }
         // Once the timer hits 0 the answers are locked, even if the screen hasn't caught up yet.

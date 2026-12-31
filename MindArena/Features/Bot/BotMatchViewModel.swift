@@ -105,6 +105,12 @@ final class BotMatchViewModel {
         selected = choice
     }
 
+    // First tap picks an answer, a second tap on the same one sends it.
+    // A different answer only moves the pick.
+    func tap(_ choice: Int) {
+        if selected == choice { submit() } else { select(choice) }
+    }
+
     func submit() {
         guard phase == .choosing, let choice = selected, let question else { return }
         let isCorrect = choice == question.correctIndex

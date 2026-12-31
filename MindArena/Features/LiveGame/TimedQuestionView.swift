@@ -103,7 +103,7 @@ struct TimedQuestionView<FinishButton: View>: View {
 
                 AnswerGrid(question: question,
                            state: { model.phase.state(of: $0, selected: model.selected, correct: question.correctIndex) },
-                           onSelect: { model.select($0) })
+                           onSelect: { model.tap($0) })
 
                 VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(for: question) }
                     .id(AnswerMoments.feedbackID)
@@ -120,12 +120,12 @@ struct TimedQuestionView<FinishButton: View>: View {
         switch model.phase {
         case .choosing:
             VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Submit", icon: "checkmark", isEnabled: model.selected != nil && !model.isFrozen) {
-                    model.submit()
+                AnswerHint(hasPick: model.selected != nil && !model.isFrozen)
+                if model.isHostDriven {
+                    Text("\(model.answeredCount) of \(model.totalPlayers) answered")
+                        .font(MAFont.caption)
+                        .foregroundStyle(Color.ma.textMuted)
                 }
-                Text(model.selected == nil ? "Pick an answer" : "\(model.answeredCount) of \(model.totalPlayers) answered")
-                    .font(MAFont.caption)
-                    .foregroundStyle(Color.ma.textMuted)
                 if model.hasTimer { InfoNote(text: "Faster answers score more.", icon: "bolt") }
             }
         case .locked(let choice, let points):
@@ -180,6 +180,8 @@ struct AnswerOptionButton: View {
     let state: OptionState
     // In the 2x2 grid the letter is above the text.
     var isTile = false
+    // VoiceOver hint on the picked answer. The quiz creator preview leaves it out.
+    var selectedHint: String?
     let action: () -> Void
 
     @ReducedMotion private var reduceMotion
@@ -244,6 +246,7 @@ struct AnswerOptionButton: View {
         .accessibilityLabel("\(letter). \(text)")
         .accessibilityValue(accessibilityState)
         .accessibilityAddTraits(state == .selected ? .isSelected : [])
+        .accessibilityHint(state == .selected ? (selectedHint ?? "") : "")
     }
 
     private var letterBox: some View {

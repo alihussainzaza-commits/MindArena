@@ -197,8 +197,23 @@ struct AnswerGrid: View {
 
     private func tile(_ choice: Int) -> some View {
         AnswerOptionButton(letter: LiveQuestion.letters[choice], text: question.options[choice],
-                           state: state(choice), isTile: usesTiles) { onSelect(choice) }
+                           state: state(choice), isTile: usesTiles,
+                           selectedHint: "Activate again to confirm your answer.") { onSelect(choice) }
             .modifier(ComesIn(order: choice))
+    }
+}
+
+// Shown where the Submit button was: a second tap on the picked answer sends it.
+struct AnswerHint: View {
+    let hasPick: Bool
+
+    var body: some View {
+        Text(hasPick ? "Tap again to confirm" : "Pick an answer")
+            .font(MAFont.caption.weight(.semibold))
+            .foregroundStyle(hasPick ? Color.ma.textAccent : Color.ma.textMuted)
+            .contentTransition(.opacity)
+            .motion(.easeOut(duration: 0.2), value: hasPick)
+            .frame(maxWidth: .infinity)
     }
 }
 

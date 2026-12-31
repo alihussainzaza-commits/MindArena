@@ -18,6 +18,49 @@ struct GameFlowTests {
         #expect(LeaveGameSheet.liveRoomMessage(isLive: false) == "This match won't be saved.")
     }
 
+    // MARK: Tap twice to answer
+
+    private func quiz() async -> QuizPracticeViewModel {
+        let model = QuizPracticeViewModel(quiz: SeedData.quizzes[0], difficulty: .medium, service: MockQuizPracticeService())
+        await model.load()
+        return model
+    }
+
+    @Test func secondTapOnTheSameAnswerSends() async {
+        let model = await quiz()
+        model.tap(1)
+        #expect(model.selected == 1)
+        #expect(model.phase == .choosing)
+        // Another answer only moves the pick.
+        model.tap(2)
+        #expect(model.selected == 2)
+        #expect(model.phase == .choosing)
+        model.tap(2)
+        #expect(model.phase != .choosing)
+    }
+
+    @Test func answerIsNeverSentTwice() async {
+        let model = await quiz()
+        model.tap(0)
+        model.tap(0)
+        let score = model.score
+        let phase = model.phase
+        model.tap(0)
+        model.tap(1)
+        model.submit()
+        #expect(model.score == score)
+        #expect(model.phase == phase)
+    }
+
+    @Test func pickWithoutConfirmIsNoAnswerWhenTimeRunsOut() async {
+        let model = await quiz()
+        #expect(model.hasTimer)
+        model.tap(model.question?.correctIndex ?? 0)
+        for _ in 0..<200 where model.phase == .choosing { model.tick() }
+        #expect(model.phase == .timedOut)
+        #expect(model.score == 0)
+    }
+
     // MARK: Atlas header
 
     @Test func meterShowsLevelAndStreak() {

@@ -116,7 +116,7 @@ struct BotMatchView: View {
 
                 AnswerGrid(question: question,
                            state: { model.phase.state(of: $0, selected: model.selected, correct: question.correctIndex) },
-                           onSelect: { model.select($0) })
+                           onSelect: { model.tap($0) })
 
                 VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(for: question) }
                     .id(AnswerMoments.feedbackID)
@@ -144,9 +144,7 @@ struct BotMatchView: View {
                 Text(model.atlasAnswered ? "Atlas answered!" : "Thinking…")
                     .font(MAFont.caption.weight(.semibold))
                     .foregroundStyle(model.atlasAnswered ? Color.ma.textWarning : Color.ma.textMuted)
-                PrimaryButton("Submit", icon: "checkmark", isEnabled: model.selected != nil) {
-                    model.submit()
-                }
+                AnswerHint(hasPick: model.selected != nil)
             }
         case .locked(let choice, let points):
             AnswerFeedbackCard(outcome: choice == question.correctIndex ? .correct(points: points) : .wrong,

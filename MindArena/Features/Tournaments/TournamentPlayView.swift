@@ -20,7 +20,7 @@ struct TournamentPlayView: View {
                     QuestionCard(question: question)
                     AnswerGrid(question: question,
                                state: { model.phase.state(of: $0, selected: model.selected, correct: question.correctIndex) },
-                               onSelect: { model.select($0) })
+                               onSelect: { model.tap($0) })
                     VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(question) }
                         .id(AnswerMoments.feedbackID)
                 }
@@ -63,7 +63,7 @@ struct TournamentPlayView: View {
     private func feedback(_ question: LiveQuestion) -> some View {
         switch model.phase {
         case .choosing:
-            PrimaryButton("Submit", icon: "checkmark", isEnabled: model.selected != nil) { model.submit() }
+            AnswerHint(hasPick: model.selected != nil)
         case .locked(let choice, let points):
             AnswerFeedbackCard(outcome: choice == question.correctIndex ? .correct(points: points) : .wrong,
                                question: question) { nextNote }
