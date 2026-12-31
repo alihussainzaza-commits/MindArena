@@ -152,6 +152,10 @@ struct ProfileView: View {
                     NavigationLink { RoleRequestsView() } label: {
                         ListRow(title: "Users & roles", icon: "person.2", tint: Color.ma.reasoning, trailing: "Manage")
                     }
+                    NavigationLink { DemoStudioView() } label: {
+                        ListRow(title: "Demo mode", detail: "Fill rooms and tournaments", icon: "person.3",
+                                tint: Color.ma.language, trailing: "Open")
+                    }
                     #if DEBUG
                     // Only in debug builds, for the demo data.
                     Button {

@@ -371,7 +371,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
                                  standings: standings, strengthTip: tip)
         // Tournament matches always give the full XP, the players don't pick each other.
         guard room.tournamentId.isEmpty, result.xpEarned > 0 else { return result }
-        let others = Set(everyone.map(\.id)).subtracting([uid])
+        // Demo players come back in every demo, so they don't count as the same player.
+        let others = Set(everyone.map(\.id)).subtracting([uid]).filter { !DemoPlayers.isDemo($0) }
         let together = XPEngine.gamesTogether(with: others, in: await recentGames(of: uid, except: room.id))
         let isPrivate = room.visibility == .private
         let played = await GameRecorder(userRef: db.collection("users").document(uid))

@@ -92,7 +92,9 @@ struct RoomSettings: Hashable {
     var allowSpectators = false
     var hostPlays = true
 
-    static let playerLimits = [2, 4, 6, 8, 10, 16]
+    // For a Challenge Host. A player's own room uses FriendRoom.playerLimits.
+    // The biggest one is also the limit in firestore.rules.
+    static let playerLimits = [2, 4, 6, 8, 10, 12, 16, 20, 30, 40, 50, 75, 100]
     static let timerOptions = [10, 15, 20, 30, 45, 60]
 
     // Room names follow the same 2–30 character rule as display names.

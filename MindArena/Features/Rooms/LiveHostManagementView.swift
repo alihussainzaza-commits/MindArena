@@ -36,8 +36,7 @@ final class LiveHostViewModel {
     private(set) var offlineSecondsLeft = TimedQuestionViewModel.reserveSeconds
     // Players already written as left, so it's only sent once.
     private var markedLeft: Set<String> = []
-    // What each fake player will answer, and which answers were already sent.
-    private var demoPlans: [String: BotEngine.Plan] = [:]
+    // Answers of demo players that were already sent.
     private var demoSent: Set<String> = []
 
     init(room: GameRoom, service: RoomServiceProtocol? = nil) {
@@ -255,7 +254,7 @@ final class LiveHostViewModel {
         }
     }
 
-    // Fake players from the admin answer after their own delay, once per question.
+    // Demo players answer after their own delay, once per question.
     private func answerForDemoPlayers() {
         guard let question = currentQuestion, let started = room.questionStartedAt,
               let firestore = service as? FirestoreRoomService else { return }
@@ -264,8 +263,9 @@ final class LiveHostViewModel {
         for player in activePlayers where DemoPlayers.isDemo(player.id) && player.answeredIndex != index {
             let key = "\(player.id)_\(index)"
             guard !demoSent.contains(key) else { continue }
-            let plan = demoPlans[key] ?? DemoPlayers.plan(for: question, timerSeconds: room.timerSeconds)
-            demoPlans[key] = plan
+            let plan = DemoPlayers.answer(player: player.id, game: room.id, index: index,
+                                          difficulty: question.difficulty, timerSeconds: room.timerSeconds,
+                                          facesRealPlayer: true, settings: DemoDirector.shared.settings)
             guard elapsed >= plan.seconds else { continue }
             demoSent.insert(key)
             let points = ScoringEngine.points(difficulty: question.difficulty, isCorrect: plan.isCorrect,

@@ -90,6 +90,8 @@ struct RoleHomeView: View {
                     .transition(.opacity)
                 }
             }
+            // Plays for the demo players while the admin has Demo mode on.
+            .task(id: session.currentUser?.id) { await DemoDirector.shared.run() }
             .fullScreenCover(item: $session.justRequestedRole) { role in
                 RolePendingView(requestedRole: role) {
                     session.justRequestedRole = nil

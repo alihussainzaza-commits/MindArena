@@ -108,6 +108,7 @@ Third-party library: [firebase-ios-sdk](https://github.com/firebase/firebase-ios
 4. Publish `firestore.rules` in Firestore and `database.rules.json` in the Realtime Database.
 5. Choose the `MindArena` scheme and an iPhone or iPad simulator, then press Run.
 6. For AI questions, a new simulator prints an App Check debug token in the console. Add it in Firebase under App Check > Manage debug tokens.
+   With few people, turn on Profile > Demo mode as the admin. It fills rooms and tournaments with demo players who answer like real ones. Turn it off afterwards.
 7. For the demo data, sign in as the admin in a debug build, then Profile > Seed demo data.
 
 There are no secret keys in the repo.

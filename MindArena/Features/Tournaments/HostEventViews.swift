@@ -108,6 +108,10 @@ struct HostEventManagementView: View {
             InfoNote(text: "Starts without you. Absent players lose.",
                      icon: "info.circle")
 
+            if DemoDirector.shared.settings.isOn && tournament.canEdit {
+                DemoEventControls(tournament: tournament) { tournament = await service.refresh(tournament) }
+            }
+
             if tournament.canEdit {
                 SecondaryButton(isWorking ? "Saving…" : tournament.isRegistered ? "Only monitor" : "Play too",
                                 icon: tournament.isRegistered ? "eye" : "gamecontroller") {
