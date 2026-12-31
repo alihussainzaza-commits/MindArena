@@ -31,12 +31,6 @@ struct WelcomeView: View {
                         BrandWordmark()
                     }
 
-                    HStack(spacing: MASpacing.sm) {
-                        Chip(title: "Rooms", icon: "person.2")
-                        Chip(title: "Atlas", icon: "cpu")
-                        Chip(title: "Tournaments", icon: "trophy")
-                    }
-
                     VStack(spacing: MASpacing.md) {
                         PrimaryButton("Sign up", icon: "person.badge.plus") {
                             path.append(.signUp)
