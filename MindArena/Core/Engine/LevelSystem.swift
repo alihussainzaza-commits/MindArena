@@ -112,13 +112,13 @@ enum LevelReward: Int, CaseIterable, Identifiable {
         switch self {
         case .newcomer: "The arena"
         case .rookie: "Green background"
-        case .quickLearner: "Your own rooms"
+        case .quickLearner: "Sunset background"
         case .problemSolver: "Marathon mix"
         case .sharpThinker: "Avatar colours"
-        case .puzzleBreaker: "Bigger rooms"
+        case .puzzleBreaker: "Teal background"
         case .curiousChallenger: "Ocean background"
         case .deepThinker: "Speed round"
-        case .arenaStrategist: "Your own match rules"
+        case .arenaStrategist: "Gold background"
         case .grandTactician: "Violet and Rose backgrounds"
         case .mastermind: "Gold ring"
         case .arenaMaster: "Master's crown"
@@ -129,13 +129,13 @@ enum LevelReward: Int, CaseIterable, Identifiable {
         switch self {
         case .newcomer: "Practice, Atlas, rooms and tournaments."
         case .rookie: "Pick it in Preferences."
-        case .quickLearner: "Your own room for 4 players."
+        case .quickLearner: "Pick it in Preferences."
         case .problemSolver: "20 questions in a row."
         case .sharpThinker: "Pick one in Account details."
-        case .puzzleBreaker: "Up to 8 players in your own rooms."
+        case .puzzleBreaker: "Pick it in Preferences."
         case .curiousChallenger: "Pick it in Preferences."
         case .deepThinker: "Half the time to answer."
-        case .arenaStrategist: "Pick a quiz and the timer in your own rooms."
+        case .arenaStrategist: "Pick it in Preferences."
         case .grandTactician: "Pick them in Preferences."
         case .mastermind: "Around your avatar, also in lobbies."
         case .arenaMaster: "Next to your name in every lobby."
@@ -146,22 +146,15 @@ enum LevelReward: Int, CaseIterable, Identifiable {
 }
 
 // How many people fit in a player's own room. The host counts too.
+// Every player can open one, levels don't change it.
 enum FriendRoom {
-    static func playerLimits(atLevel level: Int) -> [Int] {
-        guard LevelReward.quickLearner.isUnlocked(atLevel: level) else { return [] }
-        return LevelReward.puzzleBreaker.isUnlocked(atLevel: level) ? [2, 4, 6, 8] : [2, 4]
-    }
+    static let playerLimits = [2, 4, 6, 8]
 
-    // Puts anything that isn't unlocked yet back to normal before the room is made.
-    static func allowed(_ settings: RoomSettings, atLevel level: Int) -> RoomSettings? {
-        guard let most = playerLimits(atLevel: level).last else { return nil }
+    // The host always plays in their own room, and it can't go over the limit.
+    static func allowed(_ settings: RoomSettings) -> RoomSettings {
         var settings = settings
         settings.hostPlays = true
-        settings.playerLimit = min(settings.playerLimit, most)
-        if !LevelReward.arenaStrategist.isUnlocked(atLevel: level) {
-            settings.timerSeconds = RoomSettings().timerSeconds
-            if let quiz = settings.quiz, !quiz.isRandomMix { settings.quiz = .randomMix(quiz.category) }
-        }
+        settings.playerLimit = min(settings.playerLimit, playerLimits.last ?? 8)
         return settings
     }
 }

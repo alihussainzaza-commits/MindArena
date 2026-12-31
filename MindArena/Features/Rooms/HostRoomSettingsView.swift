@@ -31,16 +31,10 @@ final class HostRoomSettingsViewModel {
         quizzes = await service.publishedQuizzes()
     }
 
-    // friendLevel is the player's level when it's a friend room, nil for a host.
-    func create(hostName: String, friendLevel: Int? = nil) async -> GameRoom? {
+    // isFriendRoom is true when a player opens their own room, false for a host.
+    func create(hostName: String, isFriendRoom: Bool = false) async -> GameRoom? {
         guard settings.isValid else { return nil }
-        if let friendLevel {
-            guard let allowed = FriendRoom.allowed(settings, atLevel: friendLevel) else {
-                errorMessage = "Your own rooms unlock at level \(LevelReward.quickLearner.level)."
-                return nil
-            }
-            settings = allowed
-        }
+        if isFriendRoom { settings = FriendRoom.allowed(settings) }
         isCreating = true
         defer { isCreating = false }
         do {
@@ -63,17 +57,9 @@ struct HostRoomSettingsView: View {
         return full.split(separator: " ").first.map(String.init) ?? full
     }
 
-    // nil for a host, who can use every setting.
-    private var friendLevel: Int? {
-        router.isFriendRoom ? (session.currentUser?.level ?? 1) : nil
-    }
-    private var hasAllRules: Bool {
-        guard let friendLevel else { return true }
-        return LevelReward.arenaStrategist.isUnlocked(atLevel: friendLevel)
-    }
+    // A player's own room is smaller than a host's.
     private var playerLimits: [Int] {
-        guard let friendLevel else { return RoomSettings.playerLimits }
-        return FriendRoom.playerLimits(atLevel: friendLevel)
+        router.isFriendRoom ? FriendRoom.playerLimits : RoomSettings.playerLimits
     }
 
     var body: some View {
@@ -90,8 +76,8 @@ struct HostRoomSettingsView: View {
             }
             .listRowBackground(Color.ma.bgSurface)
 
-            QuestionPickerSection(quiz: $model.settings.quiz, quizzes: hasAllRules ? model.quizzes : [])
-            if friendLevel == nil {
+            QuestionPickerSection(quiz: $model.settings.quiz, quizzes: model.quizzes)
+            if !router.isFriendRoom {
                 HostRoleSection(hostPlays: $model.settings.hostPlays)
             }
 
@@ -99,7 +85,6 @@ struct HostRoomSettingsView: View {
                 Picker("Player limit", selection: $model.settings.playerLimit) {
                     ForEach(playerLimits, id: \.self) { Text("\($0) players").tag($0) }
                 }
-                if friendLevel != nil, playerLimits.last != 8 { lockedNote(.puzzleBreaker) }
                 Picker("Visibility", selection: $model.settings.visibility) {
                     ForEach(RoomVisibility.allCases) { Text($0.title).tag($0) }
                 }
@@ -111,13 +96,8 @@ struct HostRoomSettingsView: View {
             .listRowBackground(Color.ma.bgSurface)
 
             Section("Match rules") {
-                if hasAllRules {
-                    Picker("Answer timer", selection: $model.settings.timerSeconds) {
-                        ForEach(RoomSettings.timerOptions, id: \.self) { Text("\($0) seconds").tag($0) }
-                    }
-                } else {
-                    LabeledContent("Answer timer", value: "\(model.settings.timerSeconds) seconds")
-                    lockedNote(.arenaStrategist)
+                Picker("Answer timer", selection: $model.settings.timerSeconds) {
+                    ForEach(RoomSettings.timerOptions, id: \.self) { Text("\($0) seconds").tag($0) }
                 }
                 Picker("Start mode", selection: $model.settings.startMode) {
                     ForEach(StartMode.allCases) { Text($0.title).tag($0) }
@@ -138,7 +118,7 @@ struct HostRoomSettingsView: View {
                           icon: "plus.circle",
                           isEnabled: model.settings.isValid && !model.isCreating) {
                 Task {
-                    if let room = await model.create(hostName: hostName, friendLevel: friendLevel) {
+                    if let room = await model.create(hostName: hostName, isFriendRoom: router.isFriendRoom) {
                         router.replaceTop(with: .lobby(room))
                     }
                 }
@@ -154,7 +134,7 @@ struct HostRoomSettingsView: View {
             if model.settings.name.isEmpty {
                 model.settings.name = String("\(hostName)'s game".prefix(30))
                 // A player's own room starts as invite only, they can open it to everyone.
-                if friendLevel != nil { model.settings.visibility = .private }
+                if router.isFriendRoom { model.settings.visibility = .private }
             }
         }
         .task { await model.load() }
@@ -170,12 +150,6 @@ struct HostRoomSettingsView: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(MAFont.caption)
-            .foregroundStyle(Color.ma.textMuted)
-    }
-
-    private func lockedNote(_ reward: LevelReward) -> some View {
-        Label("Level \(reward.level): \(reward.unlockDetail)", systemImage: "lock.fill")
             .font(MAFont.caption)
             .foregroundStyle(Color.ma.textMuted)
     }
