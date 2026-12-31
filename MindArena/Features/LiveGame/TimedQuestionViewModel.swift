@@ -95,6 +95,7 @@ final class TimedQuestionViewModel {
             // Tell the room we're here, and notice straight away if we drop.
             if !link.isHost {
                 let presence = PresenceService(roomId: room.id, uid: link.playerID)
+                presence.sendsBeat = true
                 presence.start()
                 self.presence = presence
             }
@@ -165,6 +166,7 @@ final class TimedQuestionViewModel {
     private func followHost() {
         guard let link else { return }
         link.checkHost()
+        link.checkPlayers()
         // The timer stays where it was until the host is back.
         if link.isHostAway { return }
         if link.questionIndex != index, questions.indices.contains(link.questionIndex) {

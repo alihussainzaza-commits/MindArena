@@ -28,6 +28,10 @@ final class RoomMatchLink {
     private var hostBackAt: Date?
     // Seconds the host has left to come back. Saved on every tick so the screen counts down.
     private(set) var hostSecondsLeft = TimedQuestionViewModel.reserveSeconds
+    // "Sara lost connection" and the like, about the other people in the room.
+    private var notices = ConnectionNotices()
+    private var currentNotice: ConnectionNotices.Notice?
+    var connectionNotice: ConnectionNotices.Notice? { isEnded ? nil : currentNotice }
 
     init(room: GameRoom, playerID: String, service: RoomServiceProtocol? = nil) {
         self.room = room
@@ -86,6 +90,14 @@ final class RoomMatchLink {
             hostBackAt = backAt
             if Date.now.timeIntervalSince(backAt) > 1 { isHostAway = false }
         }
+    }
+
+    // Called on every tick of the question screen, for players and a host who plays.
+    func checkPlayers() {
+        guard isLive else { return }
+        let next = notices.update(entries: presence.entries, players: room.players, removedIDs: room.removedIDs,
+                                  hostId: room.hostId, myId: playerID, isEnded: isEnded, now: ServerClock.now).first
+        if next != currentNotice { currentNotice = next }
     }
 
     private func updateCountdown() {

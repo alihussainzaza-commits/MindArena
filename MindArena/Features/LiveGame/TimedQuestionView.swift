@@ -70,6 +70,10 @@ struct TimedQuestionView<FinishButton: View>: View {
                 .modifier(AnswerMoments(phase: model.phase, selected: model.selected,
                                         correctIndex: model.question?.correctIndex, scroll: proxy))
         }
+        // Live rooms only: says when another player drops or comes back.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if model.isHostDriven { ConnectionBanner(notice: model.link?.connectionNotice) }
+        }
     }
 
     private var questionContent: some View {
