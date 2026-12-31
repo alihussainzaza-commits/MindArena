@@ -18,7 +18,7 @@ struct GameFlowTests {
         #expect(LeaveGameSheet.liveRoomMessage(isLive: false) == "This match won't be saved.")
     }
 
-    // MARK: Tap twice to answer
+    // MARK: One tap to answer
 
     private func quiz() async -> QuizPracticeViewModel {
         let model = QuizPracticeViewModel(quiz: SeedData.quizzes[0], difficulty: .medium, service: MockQuizPracticeService())
@@ -26,16 +26,9 @@ struct GameFlowTests {
         return model
     }
 
-    @Test func secondTapOnTheSameAnswerSends() async {
+    @Test func oneTapSends() async {
         let model = await quiz()
         model.tap(1)
-        #expect(model.selected == 1)
-        #expect(model.phase == .choosing)
-        // Another answer only moves the pick.
-        model.tap(2)
-        #expect(model.selected == 2)
-        #expect(model.phase == .choosing)
-        model.tap(2)
         #expect(model.phase != .choosing)
     }
 
@@ -52,10 +45,10 @@ struct GameFlowTests {
         #expect(model.phase == phase)
     }
 
-    @Test func pickWithoutConfirmIsNoAnswerWhenTimeRunsOut() async {
+    @Test func pickWithoutSendingIsNoAnswerWhenTimeRunsOut() async {
         let model = await quiz()
         #expect(model.hasTimer)
-        model.tap(model.question?.correctIndex ?? 0)
+        model.select(model.question?.correctIndex ?? 0)
         for _ in 0..<200 where model.phase == .choosing { model.tick() }
         #expect(model.phase == .timedOut)
         #expect(model.score == 0)

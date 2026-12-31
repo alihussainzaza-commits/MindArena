@@ -199,10 +199,10 @@ final class TournamentLiveModel {
         if phase == .choosing { selected = choice }
     }
 
-    // First tap picks an answer, a second tap on the same one sends it.
-    // A different answer only moves the pick.
+    // One tap sends the answer.
     func tap(_ choice: Int) {
-        if selected == choice { submit() } else { select(choice) }
+        select(choice)
+        submit()
     }
 
     func submit() {

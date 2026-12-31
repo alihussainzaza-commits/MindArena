@@ -110,6 +110,8 @@ struct AnswerBoard<Footer: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @State private var task: Task<Void, Never>?
+    // Taps in the first 0.3 s of a new question are ignored.
+    @State private var shownAt = Date.now
 
     private var stage: RevealStage { reveal.stage(for: question.id) }
     private var kept: [Int] { phase.keptAnswers(correct: question.correctIndex) }
@@ -122,7 +124,10 @@ struct AnswerBoard<Footer: View>: View {
                 .id(reduceMotion ? stage >= .moved : false)
                 .transition(.opacity)
         }
-        .onAppear { set(phase == .choosing ? .choosing : .done, force: true) }
+        .onAppear {
+            shownAt = .now
+            set(phase == .choosing ? .choosing : .done, force: true)
+        }
         .onChange(of: phase) { old, new in
             if new == .choosing {
                 task?.cancel()
@@ -168,8 +173,7 @@ struct AnswerBoard<Footer: View>: View {
         let order = Double((0..<choice).filter { !kept.contains($0) }.count)
         let state = phase.state(of: choice, selected: selected, correct: question.correctIndex)
         return AnswerOptionButton(letter: LiveQuestion.letters[choice], text: question.options[choice],
-                                  state: state, isTile: usesTiles,
-                                  selectedHint: "Activate again to confirm your answer.") { onTap(choice) }
+                                  state: state, isTile: usesTiles) { if Date.now.timeIntervalSince(shownAt) >= 0.3 { onTap(choice) } }
             .background {
                 // The sparks start on the right answer the moment it turns green.
                 if stage >= .revealed, !reduceMotion, case .locked(let picked, _) = phase,

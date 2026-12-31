@@ -165,8 +165,6 @@ struct AnswerOptionButton: View {
     let state: OptionState
     // In the 2x2 grid the letter is above the text.
     var isTile = false
-    // VoiceOver hint on the picked answer. The quiz creator preview leaves it out.
-    var selectedHint: String?
     let action: () -> Void
 
     @ReducedMotion private var reduceMotion
@@ -233,8 +231,7 @@ struct AnswerOptionButton: View {
         .accessibilityLabel("\(letter). \(text)")
         .accessibilityValue(accessibilityState)
         .accessibilityAddTraits(state == .selected ? .isSelected : [])
-        .accessibilityHint(state == .selected ? (selectedHint ?? "") : "")
-    }
+            }
 
     private var letterBox: some View {
         Text(letter)

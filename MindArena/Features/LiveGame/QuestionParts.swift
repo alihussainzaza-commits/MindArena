@@ -200,8 +200,7 @@ struct AnswerGrid: View {
 
     private func tile(_ choice: Int) -> some View {
         AnswerOptionButton(letter: LiveQuestion.letters[choice], text: question.options[choice],
-                           state: state(choice), isTile: usesTiles,
-                           selectedHint: "Activate again to confirm your answer.") { onSelect(choice) }
+                           state: state(choice), isTile: usesTiles) { onSelect(choice) }
             .modifier(ComesIn(order: choice))
     }
 }
@@ -211,7 +210,7 @@ struct AnswerHint: View {
     let hasPick: Bool
 
     var body: some View {
-        Text(hasPick ? "Tap again to confirm" : "Pick an answer")
+        Text("Pick an answer")
             .font(MAFont.caption.weight(.semibold))
             .foregroundStyle(hasPick ? Color.ma.textAccent : Color.ma.textMuted)
             .contentTransition(.opacity)
