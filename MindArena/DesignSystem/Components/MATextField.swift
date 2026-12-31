@@ -38,9 +38,16 @@ struct MATextField: View {
                 }
                 field
                 if isSecure {
-                    Button(revealed ? "Hide" : "Show") { revealed.toggle() }
-                        .font(MAFont.caption.weight(.medium))
-                        .foregroundStyle(Color.ma.textLink)
+                    Button {
+                        revealed.toggle()
+                    } label: {
+                        Image(systemName: revealed ? "eye.slash" : "eye")
+                            .contentTransition(.symbolEffect(.replace))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.ma.textMuted)
                         .accessibilityLabel(revealed ? "Hide password" : "Show password")
                 }
             }
