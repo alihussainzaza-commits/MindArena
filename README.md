@@ -39,7 +39,7 @@ IT8108 Mobile Programming, group S3-G1.
 | F7 | Custom quizzes and AI questions | A quiz editor with images, audio and video, and questions made with Gemini |
 | F8 | Leaderboards | Weekly, all time and per category |
 | F9 | Atlas, the bot (advanced feature) | Rates the player during the match and changes its accuracy, speed and question difficulty |
-| F10 | Badges and history | 12 achievement badges with bronze, silver and gold, a weekly challenge and past games |
+| F10 | Badges and history | 12 achievement badges with bronze, silver and gold, 4 weekly challenges and past games |
 
 ### Levels
 
@@ -66,7 +66,7 @@ Every level has its own title, badge and unlock. Anything locked can't be used b
 | Tournament champion | 500 extra |
 | Atlas and practice quizzes | 5 per correct answer, plus 20 |
 | Mini-games | 40, or 60 without a mistake |
-| Weekly challenge | 100 |
+| Weekly challenges | 100, 150 or 200 each, plus 200 for finishing all 4 |
 
 Practice XP counts for levels but not for the weekly leaderboard.
 
@@ -127,7 +127,8 @@ MindArenaTests/   Unit tests
 - **Live games:** the host's phone moves to the next question and saves the start time. Every phone counts down from that time with the server's clock, so the timers match.
 - **Tournaments:** no server is needed. Each phone works out the bracket from the start time, the registrations and the saved answers, so everyone gets the same result.
 - **Atlas:** it keeps a rating of the player, like in chess. Quick correct answers raise it, mistakes lower it, and Atlas gets better or worse with it. It also makes believable mistakes.
-- **Random questions:** 176 questions are in the app, and approved quiz questions are added to them. Ones the player just had come last.
+- **Random questions:** 816 questions are in the app, and approved quiz questions are added to them. Ones the player just had come last.
+- **Weekly challenges:** 4 a week from about 170 challenges of 32 kinds, the same for every player. One needs a multiplayer or tournament match. A week never has two of the same kind, the same kind never comes two weeks in a row, and every kind comes once every 8 weeks. Progress is counted from the history.
 
 ## Data in Firestore
 
@@ -144,7 +145,7 @@ The Realtime Database only has `presence/{roomId}/{uid}`.
 
 ## Testing
 
-There are 291 unit test cases. They cover XP and levels, every unlock, badges and their colours, rankings, Atlas, the brackets, whole tournaments with 2 to 16 players, the question pool, quiz checks, accounts, the admin review, AI answers, readable colours and how Atlas chooses his moves.
+There are 322 unit test cases. They cover XP and levels, every unlock, badges and their colours, rankings, Atlas, the brackets, whole tournaments with 2 to 16 players, the question pool, the weekly challenges, quiz checks, accounts, the admin review, AI answers, readable colours and how Atlas chooses his moves.
 
 To run them, open Product > Test Plan > Edit Test Plan, add `MindArenaTests`, then press Cmd + U. Live games were also tried by hand on several simulators.
 

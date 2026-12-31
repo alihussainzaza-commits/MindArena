@@ -137,41 +137,7 @@ enum BadgeEvaluator {
         return (next, unlocked)
     }
 
-    // MARK: Weekly challenge
-
-    // A new challenge each week, picked from the week number, so every player gets the same one.
-    struct WeeklyChallenge: Hashable {
-        let weekID: String
-        let title: String
-        let target: Int
-        let progress: Int
-        static let rewardXP = 100
-
-        var isComplete: Bool { progress >= target }
-    }
-
-    static func weeklyChallenge(weekID: String, history: [HistoryEntry]) -> WeeklyChallenge {
-        let week = history.filter { $0.date.weekID == weekID && !$0.isReward }
-        let number = Int(weekID.split(separator: "W").last ?? "") ?? 0
-        let progress: Int
-        let title: String
-        let target: Int
-        switch number % 3 {
-        case 0:
-            title = "Play 5 games this week"
-            target = 5
-            progress = week.count
-        case 1:
-            title = "Get 30 correct answers this week"
-            target = 30
-            progress = week.reduce(0) { $0 + $1.correct }
-        default:
-            title = "Play 3 different categories this week"
-            target = 3
-            progress = Set(week.map(\.category)).count
-        }
-        return WeeklyChallenge(weekID: weekID, title: title, target: target, progress: min(progress, target))
-    }
+    // The weekly challenges are in WeeklyChallenges.
 
     // The count needed for the next tier, or nil once the top tier is reached.
     static func nextTierTarget(for badge: BadgeID, count: Int) -> Int? {

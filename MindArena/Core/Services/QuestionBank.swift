@@ -13,13 +13,17 @@ import Foundation
 enum QuestionBank {
     static func questions(in category: CategoryToken) -> [LiveQuestion] { all[category] ?? [] }
 
+    // The newer questions go after the first ones, so the ids already saved
+    // in players' seen lists still point at the same questions.
     static let all: [CategoryToken: [LiveQuestion]] = [
-        .reasoning: parse(reasoning, .reasoning),
-        .memory: parse(memory, .memory),
-        .creativity: parse(creativity, .creativity),
-        .language: parse(language, .language),
-        .general: parse(general, .general)
+        .reasoning: parse(reasoning + "\n" + moreReasoning, .reasoning),
+        .memory: parse(memory + "\n" + moreMemory, .memory),
+        .creativity: parse(creativity + "\n" + moreCreativity, .creativity),
+        .language: parse(language + "\n" + moreLanguage, .language),
+        .general: parse(general + "\n" + moreGeneral, .general)
     ]
+
+    static var totalCount: Int { all.values.reduce(0) { $0 + $1.count } }
 
     private static func parse(_ text: String, _ category: CategoryToken) -> [LiveQuestion] {
         text.split(separator: "\n").enumerated().compactMap { index, line in
