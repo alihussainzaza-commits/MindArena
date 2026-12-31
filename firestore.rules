@@ -114,13 +114,11 @@ service cloud.firestore {
            in ['challengeHost', 'admin'];
     }
 
-    // Players open their own rooms, public or private, from level 3 (300 XP), for 4 people.
-    // From level 6 (1500 XP) there's space for 8.
+    // Any player can open their own room, public or private, for up to 8 people.
     function canOpenFriendRoom() {
       let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       return me.role in ['player', 'quizCreator']
-        && me.totalXP >= 300
-        && request.resource.data.maxPlayers <= (me.totalXP >= 1500 ? 8 : 4);
+        && request.resource.data.maxPlayers <= 8;
     }
 
     // The right types and sizes for a new room. It always starts in the lobby.

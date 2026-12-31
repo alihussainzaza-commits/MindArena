@@ -19,18 +19,14 @@ struct FriendRoomSection: View {
     var body: some View {
         Group {
             if let user, user.role == .player || user.role == .quizCreator {
-                if user.has(.quickLearner) {
-                    Button { isShown = true } label: {
-                        ListRow(title: openRoom == nil ? "Your own room" : "Back to \(openRoom?.name ?? "your room")",
-                                detail: openRoom.map { "\($0.code) is still open" }
-                                    ?? "Up to \(FriendRoom.playerLimits(atLevel: user.level).last ?? 4) players",
-                                icon: "person.2.badge.plus", tint: Color.ma.language,
-                                trailing: openRoom == nil ? "Create" : "Open")
-                    }
-                    .buttonStyle(.pressable)
-                } else {
-                    LockedRow(reward: .quickLearner)
+                Button { isShown = true } label: {
+                    ListRow(title: openRoom == nil ? "Your own room" : "Back to \(openRoom?.name ?? "your room")",
+                            detail: openRoom.map { "\($0.code) is still open" }
+                                ?? "Up to \(FriendRoom.playerLimits.last ?? 8) players",
+                            icon: "person.2.badge.plus", tint: Color.ma.language,
+                            trailing: openRoom == nil ? "Create" : "Open")
                 }
+                .buttonStyle(.pressable)
             }
         }
         .task { await findOpenRoom() }
@@ -79,25 +75,21 @@ struct FriendRoomFlow: View {
     }
 }
 
-#Preview("Friend room · level 3") {
+#Preview("Friend room · light") {
     FriendRoomFlow()
         .environment({
             let store = SessionStore()
-            var user = SeedData.player
-            user.level = 3
-            store.debugSignIn(as: user)
+            store.debugSignIn(as: SeedData.player)
             return store
         }())
         .preferredColorScheme(.light)
 }
 
-#Preview("Friend room · level 9") {
+#Preview("Friend room · dark") {
     FriendRoomFlow()
         .environment({
             let store = SessionStore()
-            var user = SeedData.player
-            user.level = 9
-            store.debugSignIn(as: user)
+            store.debugSignIn(as: SeedData.player)
             return store
         }())
         .preferredColorScheme(.dark)

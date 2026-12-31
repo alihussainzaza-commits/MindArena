@@ -59,6 +59,17 @@ struct LevelTests {
         #expect(AppBackground.plain.isUnlocked(for: user(level: 1)))
         #expect(!AppBackground.ocean.isUnlocked(for: user(level: 6)))
         #expect(AppBackground.ocean.isUnlocked(for: user(level: 7)))
+        #expect(!AppBackground.sunset.isUnlocked(for: user(level: 2)))
+        #expect(AppBackground.sunset.isUnlocked(for: user(level: 3)))
+        #expect(!AppBackground.gold.isUnlocked(for: user(level: 8)))
+        #expect(AppBackground.gold.isUnlocked(for: user(level: 9)))
+    }
+
+    // Saved backgrounds keep their number, so nobody's choice changes.
+    @Test func savedBackgroundsKeepTheirNumber() {
+        #expect(AppBackground(rawValue: 2) == .ocean)
+        #expect(AppBackground(rawValue: 5) == .plain)
+        #expect(Set(AppBackground.allCases.map(\.rawValue)) == Set(0..<AppBackground.allCases.count))
     }
 
     @Test func avatarColourNeedsLevelFive() {
@@ -71,13 +82,11 @@ struct LevelTests {
 
     // MARK: Friend rooms
 
-    @Test func friendRoomsNeedLevelThree() {
-        #expect(FriendRoom.allowed(RoomSettings(), atLevel: 2) == nil)
-        #expect(FriendRoom.playerLimits(atLevel: 3) == [2, 4])
-        #expect(FriendRoom.playerLimits(atLevel: 6).last == 8)
+    @Test func friendRoomsHoldUpToEight() {
+        #expect(FriendRoom.playerLimits == [2, 4, 6, 8])
     }
 
-    @Test func lockedRoomRulesGoBackToNormal() throws {
+    @Test func friendRoomKeepsThePlayersRules() {
         var settings = RoomSettings()
         settings.playerLimit = 16
         settings.timerSeconds = 60
@@ -85,29 +94,22 @@ struct LevelTests {
         settings.hostPlays = false
         settings.quiz = SeedData.quizzes[0]
 
-        let early = try #require(FriendRoom.allowed(settings, atLevel: 3))
-        #expect(early.playerLimit == 4)
-        #expect(early.timerSeconds == 20)
-        // Players choose the visibility themselves.
-        #expect(early.visibility == .public)
-        #expect(early.hostPlays)
-        #expect(early.quiz?.isRandomMix == true)
-
-        let later = try #require(FriendRoom.allowed(settings, atLevel: 9))
-        #expect(later.playerLimit == 8)
-        #expect(later.timerSeconds == 60)
-        #expect(later.quiz == SeedData.quizzes[0])
-        #expect(later.visibility == .public)
+        let allowed = FriendRoom.allowed(settings)
+        #expect(allowed.playerLimit == 8)
+        #expect(allowed.hostPlays)
+        // Players choose the quiz, timer and visibility themselves.
+        #expect(allowed.timerSeconds == 60)
+        #expect(allowed.quiz == SeedData.quizzes[0])
+        #expect(allowed.visibility == .public)
     }
 
-    // The model checks the level too, not only the button.
-    @Test func roomIsNotCreatedBelowTheLevel() async {
+    // Any level can open their own room.
+    @Test func roomIsCreatedAtAnyLevel() async {
         let model = HostRoomSettingsViewModel(service: MockRoomService())
         model.settings.name = "Friends"
-        #expect(await model.create(hostName: "Test", friendLevel: 2) == nil)
-        #expect(model.errorMessage != nil)
         model.settings.visibility = .private
-        #expect(await model.create(hostName: "Test", friendLevel: 3)?.visibility == .private)
+        #expect(await model.create(hostName: "Test", isFriendRoom: true)?.visibility == .private)
+        #expect(model.errorMessage == nil)
     }
 
     // MARK: Level up
