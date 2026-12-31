@@ -83,6 +83,12 @@ final class TimedQuestionViewModel {
         othersAnswered + (phase == .choosing ? 0 : 1)
     }
 
+    // Live room: others can still answer, so the result time hasn't started yet.
+    var isQuestionOpen: Bool {
+        guard let link, isHostDriven else { return false }
+        return !link.isTimeUp && answeredCount < totalPlayers
+    }
+
     var progress: Double {
         guard !questions.isEmpty else { return 0 }
         return Double(index) / Double(questions.count)

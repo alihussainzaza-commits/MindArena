@@ -136,8 +136,10 @@ struct TimedQuestionView<FinishButton: View>: View {
     @ViewBuilder
     private func nextButton(_ question: LiveQuestion) -> some View {
         if model.isHostDriven && !model.isFinished {
-            // In a live room the host starts the next question for everyone.
-            Label("Waiting for the host…", systemImage: "hourglass")
+            // In a live room the host starts the next question for everyone, once all have
+            // answered or the time is up, after the result time the host chose.
+            Label(model.isQuestionOpen ? "Waiting for the other players…" : "The next question is coming…",
+                  systemImage: "hourglass")
                 .font(MAFont.caption.weight(.medium))
                 .foregroundStyle(Color.ma.textMuted)
                 .symbolEffect(.pulse, isActive: !reduceMotion)

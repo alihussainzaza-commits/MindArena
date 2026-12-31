@@ -92,6 +92,38 @@ struct GameFlowTests {
         #expect(state.stage(for: "q2") == .choosing)
     }
 
+    // MARK: How long the result shows in a live room
+
+    @Test func newRoomsShowTheResultForFiveSeconds() {
+        #expect(RoomSettings().resultSeconds == 5)
+        #expect(RoomSettings.resultOptions == [3, 5, 8, 10])
+    }
+
+    @Test func resultSecondsAreSavedAndLoaded() throws {
+        var room = SeedData.rooms[0]
+        room.resultSeconds = 8
+        let data = FirestoreRoomService.encode(room)
+        #expect(data["resultSeconds"] as? Int == 8)
+        let loaded = try #require(FirestoreRoomService.decodeRoom(data, id: room.id))
+        #expect(loaded.resultSeconds == 8)
+    }
+
+    @Test func oldRoomsWithoutTheSettingUseThreeSeconds() throws {
+        var data = FirestoreRoomService.encode(SeedData.rooms[0])
+        data["resultSeconds"] = nil
+        let loaded = try #require(FirestoreRoomService.decodeRoom(data, id: "old"))
+        #expect(loaded.resultSeconds == 3)
+    }
+
+    @Test func sampleRoomKeepsTheChosenTime() async throws {
+        var settings = RoomSettings()
+        settings.name = "Test room"
+        settings.quiz = SeedData.quizzes[0]
+        settings.resultSeconds = 10
+        let room = try await MockRoomService().createRoom(settings, hostName: "Host")
+        #expect(room.resultSeconds == 10)
+    }
+
     // MARK: Atlas header
 
     @Test func meterShowsLevelAndStreak() {

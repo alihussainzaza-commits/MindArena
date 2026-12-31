@@ -152,6 +152,7 @@ struct FirestoreRoomService: RoomServiceProtocol {
                             hostId: uid, startMode: settings.startMode)
         room.quizId = quiz.id
         room.hostPlays = settings.hostPlays
+        room.resultSeconds = settings.resultSeconds
         // Picked now and saved with the room, so every player gets the same ones.
         var mix: [LiveQuestion] = []
         if quiz.isRandomMix {
@@ -552,7 +553,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
             questionStartedAt: (data["questionStartedAt"] as? Timestamp)?.dateValue(),
             pausedAt: (data["pausedAt"] as? Timestamp)?.dateValue(),
             tournamentId: data["tournamentId"] as? String ?? "",
-            hostPlays: data["hostPlays"] as? Bool ?? false
+            hostPlays: data["hostPlays"] as? Bool ?? false,
+            resultSeconds: data["resultSeconds"] as? Int ?? 3
         )
     }
 
@@ -573,7 +575,8 @@ struct FirestoreRoomService: RoomServiceProtocol {
             "shuffleAnswers": room.shuffleAnswers,
             "allowSpectators": room.allowSpectators,
             "currentQuestionIndex": room.currentQuestion - 1,
-            "hostPlays": room.hostPlays
+            "hostPlays": room.hostPlays,
+            "resultSeconds": room.resultSeconds
         ]
     }
 }

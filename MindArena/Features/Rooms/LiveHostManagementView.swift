@@ -21,7 +21,7 @@ final class LiveHostViewModel {
     var playerToRemove: RoomPlayer?
     var showEndConfirmation = false
 
-    // How long the right answer shows before the next question.
+    // How long the right answer shows in rooms saved before the host could choose.
     static let revealSeconds = 3
 
     private let service: RoomServiceProtocol
@@ -199,7 +199,8 @@ final class LiveHostViewModel {
             // Without a timer it waits for everyone, or for the host to skip.
             if (room.hasTimer && timeLeft == 0) || everyoneAnswered {
                 isMovingOn = true
-                try? await Task.sleep(for: .seconds(Self.revealSeconds))
+                // The host chose this for the room (3 s in older rooms).
+                try? await Task.sleep(for: .seconds(room.resultSeconds))
                 if !isPaused && !isFinished && hostPresence.isOnline { await nextQuestion() }
                 isMovingOn = false
             }
