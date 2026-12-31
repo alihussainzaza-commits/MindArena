@@ -61,6 +61,37 @@ struct GameFlowTests {
         #expect(model.score == 0)
     }
 
+    // MARK: The result replaces the other answers
+
+    @Test func wrongKeepsThePlayersAnswerAndTheRightOne() {
+        let phase = AnswerPhase.locked(choice: 3, points: 0)
+        #expect(phase.keptAnswers(correct: 1) == [3, 1])
+        #expect(phase.outcome(correct: 1, timedOutMessage: "") == .wrong)
+    }
+
+    @Test func rightKeepsOnlyThePlayersAnswer() {
+        let phase = AnswerPhase.locked(choice: 2, points: 400)
+        #expect(phase.keptAnswers(correct: 2) == [2])
+        #expect(phase.outcome(correct: 2, timedOutMessage: "") == .correct(points: 400))
+    }
+
+    @Test func timesUpKeepsOnlyTheRightAnswer() {
+        #expect(AnswerPhase.timedOut.keptAnswers(correct: 0) == [0])
+        #expect(AnswerPhase.timedOut.outcome(correct: 0, timedOutMessage: "No answer") == .timedOut(message: "No answer"))
+    }
+
+    @Test func choosingKeepsEverythingAndHasNoResult() {
+        #expect(AnswerPhase.choosing.keptAnswers(correct: 0).isEmpty)
+        #expect(AnswerPhase.choosing.outcome(correct: 0, timedOutMessage: "") == nil)
+    }
+
+    // The stage of an old question never leaks into the new one.
+    @Test func revealStageBelongsToItsQuestion() {
+        let state = RevealState(questionID: "q1", stage: .done)
+        #expect(state.stage(for: "q1") == .done)
+        #expect(state.stage(for: "q2") == .choosing)
+    }
+
     // MARK: Atlas header
 
     @Test func meterShowsLevelAndStreak() {

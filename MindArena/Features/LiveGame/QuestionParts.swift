@@ -168,7 +168,10 @@ struct AnswerGrid: View {
     let onSelect: (Int) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var usesTiles: Bool {
+    private var usesTiles: Bool { Self.usesTiles(question, typeSize: typeSize) }
+
+    // Also used by the answer board, so both pick the same layout.
+    static func usesTiles(_ question: LiveQuestion, typeSize: DynamicTypeSize) -> Bool {
         typeSize < .xxLarge && question.options.allSatisfy { option in
             option.count <= 26 && !option.split(separator: " ").contains { $0.count > 14 }
         }
@@ -218,7 +221,7 @@ struct AnswerHint: View {
 }
 
 // The tiles come in one after another. They can be tapped from the start.
-private struct ComesIn: ViewModifier {
+struct ComesIn: ViewModifier {
     let order: Int
     @ReducedMotion private var reduceMotion
     @State private var isIn = false

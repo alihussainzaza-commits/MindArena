@@ -32,26 +32,37 @@ struct AnswerFeedbackCard<Footer: View>: View {
 
     @ReducedMotion private var reduceMotion
     @State private var appeared = false
+    // VoiceOver goes to the result first, then the explanation, then Next.
+    @AccessibilityFocusState private var isFocused: Bool
 
     var body: some View {
+        // The answer board moves the card in. Here the icon pops and the parts fade in after it.
         VStack(alignment: .leading, spacing: 0) {
             header
-            VStack(alignment: .leading, spacing: MASpacing.md) {
-                if outcomeIsMiss { rightAnswer }
-                if !question.explanation.isEmpty { explanation }
+                .accessibilityElement(children: .combine)
+                .accessibilityFocused($isFocused)
+            VStack(alignment: .leading, spacing: MASpacing.sm) {
+                if !question.explanation.isEmpty {
+                    explanation
+                        .modifier(FadesIn(isIn: appeared, order: 1))
+                }
                 footer()
+                    .modifier(FadesIn(isIn: appeared, order: 2))
             }
-            .padding(MASpacing.card)
+            .padding(.horizontal, MASpacing.md)
+            .padding(.vertical, MASpacing.sm)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .cardSurface(radius: MARadius.lg)
-        .scaleEffect(appeared || reduceMotion ? 1 : 0.94)
-        .opacity(appeared || reduceMotion ? 1 : 0)
         .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.spring(duration: 0.4, bounce: 0.35)) { appeared = true }
+            if reduceMotion {
+                appeared = true
+            } else {
+                withAnimation(.spring(duration: 0.35, bounce: 0.45)) { appeared = true }
+            }
+            isFocused = true
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     // MARK: Parts
@@ -59,13 +70,11 @@ struct AnswerFeedbackCard<Footer: View>: View {
     private var header: some View {
         HStack(spacing: MASpacing.md) {
             Image(systemName: icon)
-                .font(.title2.weight(.bold))
+                .font(.title3.weight(.bold))
                 .foregroundStyle(Color.ma.textOnPrimary)
-                .frame(width: 48, height: 48)
+                .frame(width: 40, height: 40)
                 .background(tint, in: Circle())
-                .background {
-                    if isCorrect && !reduceMotion { SparkBurst() }
-                }
+                .scaleEffect(appeared || reduceMotion ? 1 : 0.4)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: MASpacing.xs) {
                 Text(title)
@@ -82,7 +91,8 @@ struct AnswerFeedbackCard<Footer: View>: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(MASpacing.card)
+        .padding(.horizontal, MASpacing.md)
+        .padding(.vertical, MASpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(headerTint)
     }
@@ -113,25 +123,6 @@ struct AnswerFeedbackCard<Footer: View>: View {
             .background(Color.ma.accent, in: Capsule())
     }
 
-    private var rightAnswer: some View {
-        HStack(spacing: MASpacing.md) {
-            Text(question.correctLetter)
-                .font(.headline)
-                .foregroundStyle(Color.ma.textOnPrimary)
-                .frame(width: 32, height: 32)
-                .background(Color.ma.correct, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Right answer")
-                    .font(MAFont.contextLabel)
-                    .textCase(.uppercase)
-                    .foregroundStyle(Color.ma.textMuted)
-                Text(question.options[question.correctIndex])
-                    .font(MAFont.section)
-                    .foregroundStyle(Color.ma.textPrimary)
-            }
-        }
-    }
-
     private var explanation: some View {
         HStack(alignment: .top, spacing: MASpacing.md) {
             Image(systemName: "lightbulb.fill")
@@ -148,8 +139,9 @@ struct AnswerFeedbackCard<Footer: View>: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(MASpacing.md)
+        .padding(MASpacing.sm)
         .background(Color.ma.bgHighlight, in: RoundedRectangle(cornerRadius: MARadius.md, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Text and colour for each outcome
@@ -158,8 +150,6 @@ struct AnswerFeedbackCard<Footer: View>: View {
         if case .correct = outcome { return true }
         return false
     }
-
-    private var outcomeIsMiss: Bool { !isCorrect }
 
     private var title: String {
         switch outcome {
@@ -202,8 +192,22 @@ struct AnswerFeedbackCard<Footer: View>: View {
     }
 }
 
+// The parts of the result card fade in one after the other.
+private struct FadesIn: ViewModifier {
+    let isIn: Bool
+    let order: Int
+    @ReducedMotion private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isIn ? 1 : 0)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2).delay(Double(order) * RevealTiming.partStagger),
+                       value: isIn)
+    }
+}
+
 // A quick burst of dots in the category colours, for a right answer.
-private struct SparkBurst: View {
+struct SparkBurst: View {
     @State private var burst = false
 
     private let colors = [Color.ma.accent, Color.ma.primary, Color.ma.reasoning,

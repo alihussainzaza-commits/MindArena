@@ -98,6 +98,11 @@ struct BotMatchView: View {
         return full.split(separator: " ").first.map(String.init) ?? full
     }
 
+    // How far the answer reveal is. Next shows once it's done.
+    @State private var reveal = RevealState()
+    // The question Next was tapped on, so more taps during the change do nothing.
+    @State private var movedOnFrom: String?
+
     var body: some View {
         ScrollViewReader { proxy in
             matchContent
@@ -107,19 +112,14 @@ struct BotMatchView: View {
     }
 
     private var matchContent: some View {
-        RoomScreen(navigationTitle: "Atlas", spacing: MASpacing.lg) {
+        RoomScreen(navigationTitle: "Atlas", spacing: MASpacing.md) {
             VersusHeader(playerName: playerName, playerColor: playerColor, model: model)
                 .id(AnswerMoments.topID)
 
             if let question = model.question {
-                QuestionCard(question: question, label: "Question \(model.index + 1) of \(model.totalQuestions) · \(categoryName)")
-
-                AnswerGrid(question: question,
-                           state: { model.phase.state(of: $0, selected: model.selected, correct: question.correctIndex) },
-                           onSelect: { model.tap($0) })
-
-                VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(for: question) }
-                    .id(AnswerMoments.feedbackID)
+                QuestionStage(question: question, label: "Question \(model.index + 1) of \(model.totalQuestions) · \(categoryName)",
+                              phase: model.phase, selected: model.selected, reveal: $reveal,
+                              onTap: { model.tap($0) }) { atlasPick(question) }
             } else if model.isLoading {
                 LoadingView()
             } else {
@@ -129,6 +129,12 @@ struct BotMatchView: View {
             }
         }
         .navigationBarBackButtonHidden()
+        // Always visible at the bottom. Only the player's tap moves on.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let question = model.question, model.result == nil {
+                bottomBar(question)
+            }
+        }
         .task { await model.run() }
     }
 
@@ -136,41 +142,40 @@ struct BotMatchView: View {
         SeedData.categories.first { $0.token == model.setup.category }?.name ?? ""
     }
 
-    @ViewBuilder
-    private func feedback(for question: LiveQuestion) -> some View {
-        switch model.phase {
-        case .choosing:
-            VStack(spacing: MASpacing.sm) {
-                Text(model.atlasAnswered ? "Atlas answered!" : "Thinking…")
+    private func bottomBar(_ question: LiveQuestion) -> some View {
+        QuestionBottomBar(isRevealed: reveal.stage(for: question.id) == .done) {
+            VStack(spacing: MASpacing.xs) {
+                Text(model.atlasAnswered ? "Atlas answered!" : "Atlas is thinking…")
                     .font(MAFont.caption.weight(.semibold))
                     .foregroundStyle(model.atlasAnswered ? Color.ma.textWarning : Color.ma.textMuted)
                 AnswerHint(hasPick: model.selected != nil)
             }
-        case .locked(let choice, let points):
-            AnswerFeedbackCard(outcome: choice == question.correctIndex ? .correct(points: points) : .wrong,
-                               question: question) { atlasPick }
-            nextButton
-        case .timedOut:
-            AnswerFeedbackCard(outcome: .timedOut(message: "No answer, 0 points."),
-                               question: question) { atlasPick }
-            nextButton
+        } revealed: {
+            PrimaryButton(model.isLastQuestion ? "Results" : "Next", icon: "arrow.right",
+                          isEnabled: movedOnFrom != question.id) {
+                guard movedOnFrom != question.id else { return }
+                movedOnFrom = question.id
+                Task { await model.nextQuestion() }
+            }
         }
     }
 
-    // Shows what Atlas chose once the question is over.
+    // What Atlas chose, with the answer's text because his tile may have faded away.
     @ViewBuilder
-    private var atlasPick: some View {
-        if let plan = model.atlasPlan, model.atlasAnswered {
-            Text("Atlas picked \(LiveQuestion.letters[plan.choice]) in \(Int(plan.seconds.rounded()))s · \(plan.isCorrect ? "correct" : "wrong")")
-                .font(MAFont.caption.weight(.semibold))
-                .foregroundStyle(Color.ma.textMuted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var nextButton: some View {
-        PrimaryButton(model.isLastQuestion ? "Results" : "Next", icon: "arrow.right") {
-            Task { await model.nextQuestion() }
+    private func atlasPick(_ question: LiveQuestion) -> some View {
+        if let plan = model.atlasPlan, model.atlasAnswered, question.options.indices.contains(plan.choice) {
+            HStack(spacing: MASpacing.sm) {
+                AtlasHead(pose: AtlasPose(face: plan.isCorrect ? .happy : .defeated))
+                    .frame(width: 200, height: 200)
+                    .scaleEffect(26 / 200)
+                    .frame(width: 26, height: 26)
+                    .accessibilityHidden(true)
+                Text("Atlas picked \(LiveQuestion.letters[plan.choice]), \(question.options[plan.choice]), in \(Int(plan.seconds.rounded()))s · \(plan.isCorrect ? "correct" : "wrong")")
+                    .font(MAFont.caption.weight(.semibold))
+                    .foregroundStyle(Color.ma.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -199,10 +204,12 @@ private struct VersusHeader: View {
     private var meter: DifficultyMeter { DifficultyMeter(model.adaptive, justRaised: change == .harder) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MASpacing.md) {
-            Text("\(playerName) vs. Atlas")
-                .font(MAFont.pageTitle)
-                .foregroundStyle(Color.ma.textPrimary)
+        VStack(alignment: .leading, spacing: 0) {
+            // Not shown, to save space. VoiceOver still reads it as the screen's heading.
+            Color.clear
+                .frame(height: 1)
+                .accessibilityElement()
+                .accessibilityLabel("\(playerName) vs. Atlas")
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: MASpacing.md) {
                 panel(score: model.playerScore, name: "You", isLeading: true) {

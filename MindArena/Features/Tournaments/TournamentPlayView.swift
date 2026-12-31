@@ -11,22 +11,30 @@ import SwiftUI
 struct TournamentPlayView: View {
     let model: TournamentLiveModel
     @State private var isLeaving = false
+    // How far the answer reveal is.
+    @State private var reveal = RevealState()
 
     var body: some View {
         ScrollViewReader { proxy in
-            RoomScreen(navigationTitle: model.tournament.name, spacing: MASpacing.lg) {
+            RoomScreen(navigationTitle: model.tournament.name, spacing: MASpacing.md) {
                 if let question = model.question, let play = model.play {
                     header(play)
-                    QuestionCard(question: question)
-                    AnswerGrid(question: question,
-                               state: { model.phase.state(of: $0, selected: model.selected, correct: question.correctIndex) },
-                               onSelect: { model.tap($0) })
-                    VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(question) }
-                        .id(AnswerMoments.feedbackID)
+                    QuestionStage(question: question, phase: model.phase, selected: model.selected,
+                                  reveal: $reveal, onTap: { model.tap($0) }) { EmptyView() }
                 }
             }
             .modifier(AnswerMoments(phase: model.phase, selected: model.selected,
                                     correctIndex: model.question?.correctIndex, scroll: proxy))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let question = model.question, model.play != nil {
+                    // The next question comes by itself after a fixed time, on every phone.
+                    QuestionBottomBar(isRevealed: reveal.stage(for: question.id) == .done) {
+                        AnswerHint(hasPick: model.selected != nil)
+                    } revealed: {
+                        nextNote
+                    }
+                }
+            }
         }
         .navigationBarBackButtonHidden()
         .hidesTabBar()
@@ -59,24 +67,11 @@ struct TournamentPlayView: View {
         model.snapshot.registrations.first { $0.id == model.play?.opponentId }?.name ?? "Opponent"
     }
 
-    @ViewBuilder
-    private func feedback(_ question: LiveQuestion) -> some View {
-        switch model.phase {
-        case .choosing:
-            AnswerHint(hasPick: model.selected != nil)
-        case .locked(let choice, let points):
-            AnswerFeedbackCard(outcome: choice == question.correctIndex ? .correct(points: points) : .wrong,
-                               question: question) { nextNote }
-        case .timedOut:
-            AnswerFeedbackCard(outcome: .timedOut(message: "No answer, 0 points."),
-                               question: question) { nextNote }
-        }
-    }
-
     private var nextNote: some View {
         Text(model.play?.finishedAt == nil ? "Next question is coming." : "That was the last one.")
             .font(MAFont.caption)
             .foregroundStyle(Color.ma.textMuted)
+            .frame(maxWidth: .infinity)
     }
 }
 
