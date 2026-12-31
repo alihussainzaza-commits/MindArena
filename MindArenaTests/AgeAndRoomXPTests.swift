@@ -35,7 +35,7 @@ struct AgeAndRoomXPTests {
 
     @Test func tooYoungCannotSignUp() async {
         let store = SessionStore(auth: MockAuthService())
-        await store.signUp(displayName: "Sam", email: "sam@test.com", password: "12345678", role: .player, birthDate: .now)
+        await store.signUp(displayName: "Sam", email: "sam@test.com", password: "12345678", birthDate: .now)
         #expect(store.currentUser == nil)
         #expect(store.authErrorMessage == AuthError.tooYoung.errorDescription)
     }
@@ -53,6 +53,26 @@ struct AgeAndRoomXPTests {
         #expect(XPEngine.room(correct: 5, placement: 1, isPrivate: false, gamesTogether: 4) > 0)
         #expect(XPEngine.room(correct: 5, placement: 1, isPrivate: false, gamesTogether: 5) == 0)
         #expect(XPEngine.room(correct: 5, placement: 1, isPrivate: true, gamesTogether: 5) == 0)
+    }
+
+    // MARK: Replays
+
+    @Test func replaysGiveLessUntilTheMinimum() {
+        let xp = (0...5).map {
+            XPEngine.room(correct: 10, placement: 1, isPrivate: false, gamesTogether: 0, timesPlayed: $0)
+        }
+        #expect(xp == [230, 115, 58, 23, 23, 23])
+    }
+
+    @Test func replaysAlsoLowerPrivateRooms() {
+        #expect(XPEngine.room(correct: 10, placement: 1, isPrivate: true, gamesTogether: 0, timesPlayed: 1) == 14)
+        #expect(XPEngine.room(correct: 1, placement: 4, isPrivate: true, gamesTogether: 0, timesPlayed: 9) == 1)
+        #expect(XPEngine.room(correct: 0, placement: 1, isPrivate: false, gamesTogether: 0, timesPlayed: 9) == 0)
+    }
+
+    @Test func onlyReplaysHaveANote() {
+        #expect(XPEngine.replayNote(timesPlayed: 0) == nil)
+        #expect(XPEngine.replayNote(timesPlayed: 1)?.contains("50%") == true)
     }
 
     @Test func gamesTogetherCountsTheMostRepeatedPlayer() {

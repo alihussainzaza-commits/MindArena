@@ -20,20 +20,25 @@ struct QuizPracticeResult: Hashable {
     let correct: Int
     let total: Int
     let quickCorrect: Int
+    // How many times the player finished this quiz before.
+    var timesPlayed = 0
 
     var isPerfect: Bool { total > 0 && correct == total }
-    var xp: Int { XPEngine.practice(correct: correct) }
+    var xp: Int { XPEngine.afterReplays(XPEngine.practice(correct: correct), timesPlayed: timesPlayed) }
 }
 
 protocol QuizPracticeServiceProtocol: Sendable {
     // Empty means the questions couldn't be loaded.
     func questions(for quiz: QuizSummary, level: Difficulty) async -> [LiveQuestion]
+    // How many times the player finished this quiz before this game.
+    func timesPlayed(_ quiz: QuizSummary, before gameID: String) async -> Int
     func save(_ result: QuizPracticeResult) async
 }
 
 // Previews use the sample questions and don't save anything.
 struct MockQuizPracticeService: QuizPracticeServiceProtocol {
     func questions(for quiz: QuizSummary, level: Difficulty) async -> [LiveQuestion] { SeedData.liveQuestions }
+    func timesPlayed(_ quiz: QuizSummary, before gameID: String) async -> Int { 0 }
     func save(_ result: QuizPracticeResult) async {}
 }
 
@@ -46,6 +51,12 @@ struct FirestoreQuizPracticeService: QuizPracticeServiceProtocol {
         return questions
     }
 
+    func timesPlayed(_ quiz: QuizSummary, before gameID: String) async -> Int {
+        guard FirebaseApp.app() != nil, let uid = Auth.auth().currentUser?.uid else { return 0 }
+        return await GameRecorder(userRef: Firestore.firestore().collection("users").document(uid))
+            .timesPlayed(quizID: quiz.id, except: gameID)
+    }
+
     // Practice xp only goes to totalXP, so the weekly rank doesn't change.
     func save(_ result: QuizPracticeResult) async {
         guard FirebaseApp.app() != nil, let uid = Auth.auth().currentUser?.uid else { return }
@@ -53,7 +64,7 @@ struct FirestoreQuizPracticeService: QuizPracticeServiceProtocol {
                                  mode: .quiz, category: result.quiz.category,
                                  placement: "Practice", points: result.points,
                                  correct: result.correct, total: result.total,
-                                 xp: result.xp, date: .now)
+                                 xp: result.xp, date: .now, quizID: result.quiz.id)
         let event = GameEvent(mode: .quiz, category: result.quiz.category,
                               correct: result.correct, total: result.total,
                               quickCorrect: result.quickCorrect, finalDifficulty: result.difficulty,

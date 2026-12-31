@@ -170,7 +170,12 @@ struct ProfileView: View {
                 }
                 .buttonStyle(.pressable)
             }
-        case .player, .challengeHost, .guest:
+        case .player:
+            // Hidden once a role is approved, until the player opens the new dashboard.
+            if session.grantedRole == nil {
+                section("Apply for a role") { RoleApplicationCards() }
+            }
+        case .challengeHost, .guest:
             EmptyView()
         }
     }

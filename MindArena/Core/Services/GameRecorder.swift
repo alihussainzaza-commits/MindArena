@@ -71,6 +71,14 @@ struct GameRecorder {
         return unlocked
     }
 
+    // How many times the player finished this quiz before, in rooms and alone.
+    // A random mix has new questions each time, so it never counts as a replay.
+    func timesPlayed(quizID: String, except gameID: String) async -> Int {
+        guard !quizID.isEmpty, !QuizSummary.isRandomMix(quizID) else { return 0 }
+        let games = try? await userRef.collection("history").whereField("quizID", isEqualTo: quizID).getDocuments()
+        return (games?.documents ?? []).count { $0.documentID != gameID }
+    }
+
     // MARK: Helpers
 
     // Throws if the badges can't be read, so they are never saved again from 0.

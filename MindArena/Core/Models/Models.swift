@@ -30,14 +30,31 @@ enum UserRole: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    // Short line shown on the sign-up role cards.
-    var signUpBlurb: String {
+    // What the role is for, shown where players apply for it.
+    var summary: String {
         switch self {
-        case .player: "Play and compete"
-        case .quizCreator: "Build question sets"
-        case .challengeHost: "Run games & events"
-        case .admin: "Admin access requires an invitation"
-        case .guest: "Join a single room with a code"
+        case .player: "Play quizzes, join rooms and compete."
+        case .quizCreator: "Write the quizzes that everyone in MindArena plays."
+        case .challengeHost: "Organise live games and tournaments for other players."
+        case .admin: "Review questions, reports and role requests."
+        case .guest: "Join a single room with a code."
+        }
+    }
+
+    // What someone with a role you can apply for is expected to do.
+    var responsibilities: [String] {
+        switch self {
+        case .quizCreator: [
+            "Write clear questions with correct answers and explanations",
+            "Send each quiz to an admin for review before it's published",
+            "Fix questions that are sent back with feedback"
+        ]
+        case .challengeHost: [
+            "Create game rooms and run the match",
+            "Plan tournaments and manage who takes part",
+            "Keep games fair and remove disruptive players"
+        ]
+        case .player, .admin, .guest: []
         }
     }
 
@@ -51,8 +68,8 @@ enum UserRole: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    // Roles you can pick when signing up. Admin isn't here on purpose.
-    static var selectableAtSignUp: [UserRole] { [.player, .quizCreator, .challengeHost, .admin] }
+    // Roles a player can apply for in the profile. Admin isn't here on purpose.
+    static var openToApply: [UserRole] { allCases.filter(\.requiresApproval) }
 
     // Creator and host have to be approved by an admin first.
     var requiresApproval: Bool { self == .quizCreator || self == .challengeHost }

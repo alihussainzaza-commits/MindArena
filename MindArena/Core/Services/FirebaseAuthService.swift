@@ -35,7 +35,7 @@ final class FirebaseAuthService: AuthServiceProtocol {
         }
     }
 
-    func signUp(displayName: String, email: String, password: String, role: UserRole, birthDate: Date) async throws -> AppUser {
+    func signUp(displayName: String, email: String, password: String, birthDate: Date) async throws -> AppUser {
         let name = displayName.trimmingCharacters(in: .whitespaces)
         let email = Self.cleanEmail(email)
         guard (2...30).contains(name.count) else { throw AuthError.invalidDisplayName }
@@ -49,12 +49,9 @@ final class FirebaseAuthService: AuthServiceProtocol {
             throw Self.map(error)
         }
 
-        // Admin can't be picked at sign up. Creators and hosts start as a
-        // player until an admin approves the request.
-        let pending: UserRole? = role.requiresApproval ? role : nil
+        // Everyone starts as a player. Creator and host are requested from the profile.
         let user = AppUser(
             id: uid, displayName: name, email: email, role: .player,
-            pendingRoleRequest: pending,
             prefs: UserPrefs(ageRange: AgeRange(age: AgeRule.age(bornOn: birthDate)))
         )
         let batch = db.batch()
@@ -67,9 +64,6 @@ final class FirebaseAuthService: AuthServiceProtocol {
             // try again, and the next launch would sign them in without a date of birth.
             try? await Auth.auth().currentUser?.delete()
             throw error
-        }
-        if let pending {
-            try await saveRoleRequest(pending, for: user)
         }
         return user
     }
@@ -114,9 +108,20 @@ final class FirebaseAuthService: AuthServiceProtocol {
     }
 
     func requestRole(_ role: UserRole, for user: AppUser) async throws -> AppUser {
-        try await saveRoleRequest(role, for: user)
-        try await db.collection("users").document(user.id)
-            .updateData(["pendingRoleRequest": role.rawValue])
+        // One batch, so a failed save can't leave a request the profile doesn't know about.
+        // Name and email are copied in so the admin list doesn't need extra reads.
+        let batch = db.batch()
+        batch.setData([
+            "uid": user.id,
+            "displayName": user.displayName,
+            "email": user.email,
+            "requestedRole": role.rawValue,
+            "status": "pending",
+            "createdAt": FieldValue.serverTimestamp()
+        ], forDocument: db.collection("roleRequests").document())
+        batch.updateData(["pendingRoleRequest": role.rawValue],
+                         forDocument: db.collection("users").document(user.id))
+        try await batch.commit()
         var updated = user
         updated.pendingRoleRequest = role
         return updated
@@ -248,18 +253,6 @@ final class FirebaseAuthService: AuthServiceProtocol {
             let reason = Self.map(error)
             throw reason == .invalidCredentials ? .wrongPassword : reason
         }
-    }
-
-    // Name and email are copied in so the admin list doesn't need extra reads.
-    private func saveRoleRequest(_ role: UserRole, for user: AppUser) async throws {
-        try await db.collection("roleRequests").addDocument(data: [
-            "uid": user.id,
-            "displayName": user.displayName,
-            "email": user.email,
-            "requestedRole": role.rawValue,
-            "status": "pending",
-            "createdAt": FieldValue.serverTimestamp()
-        ])
     }
 
     private func loadProfile(uid: String, fallbackEmail: String) async throws -> AppUser {

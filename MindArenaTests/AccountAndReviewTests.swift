@@ -85,16 +85,25 @@ struct AccountTests {
         #expect(FirebaseAuthService.map(firebaseError(17011)) == FirebaseAuthService.map(firebaseError(17009)))
     }
 
-    // Sign up shows the admin card with a note, but its button stays off.
     @Test func creatorsAndHostsNeedApproval() {
-        #expect(!UserRole.selectableAtSignUp.contains(.guest))
+        #expect(UserRole.openToApply == [.quizCreator, .challengeHost])
+        #expect(UserRole.openToApply.allSatisfy { !$0.responsibilities.isEmpty })
         #expect(UserRole.quizCreator.requiresApproval && UserRole.challengeHost.requiresApproval)
         #expect(!UserRole.player.requiresApproval)
     }
 
-    @Test func creatorStartsAsAPlayerUntilApproved() async {
+    @Test func everyoneSignsUpAsAPlayerAndCanApplyOnce() async {
         let session = SessionStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
-        await session.signUp(displayName: "Sam", email: "sam@test.com", password: "12345678", role: .quizCreator, birthDate: .distantPast)
+        await session.signUp(displayName: "Sam", email: "sam@test.com", password: "12345678", birthDate: .distantPast)
+        #expect(session.role == .player)
+        #expect(session.currentUser?.pendingRoleRequest == nil)
+        #expect(session.justRequestedRole == nil)
+
+        await session.requestRole(.admin)
+        #expect(session.currentUser?.pendingRoleRequest == nil)
+
+        await session.requestRole(.quizCreator)
+        await session.requestRole(.challengeHost)
         #expect(session.role == .player)
         #expect(session.currentUser?.pendingRoleRequest == .quizCreator)
         #expect(session.justRequestedRole == .quizCreator)

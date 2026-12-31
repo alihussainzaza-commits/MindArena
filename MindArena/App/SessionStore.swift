@@ -24,7 +24,7 @@ final class SessionStore {
     // Set when a sign in / sign up fails, so the screen can show the message.
     var authErrorMessage: String?
 
-    // Set after signing up as a creator or host so we can show the
+    // Set after applying to be a creator or host so we can show the
     // "request sent" screen once. The UI clears it when it's dismissed.
     var justRequestedRole: UserRole?
 
@@ -74,17 +74,15 @@ final class SessionStore {
         }
     }
 
-    func signUp(displayName: String, email: String, password: String, role: UserRole, birthDate: Date) async {
+    // Everyone starts as a player. Other roles are requested from the profile.
+    func signUp(displayName: String, email: String, password: String, birthDate: Date) async {
         await run {
             let user = try await self.auth.signUp(
-                displayName: displayName, email: email, password: password, role: role,
+                displayName: displayName, email: email, password: password,
                 birthDate: birthDate
             )
             self.setSignedIn(user)
             self.isNewPlayer = true
-            if role.requiresApproval {
-                self.justRequestedRole = role
-            }
         }
     }
 
@@ -101,7 +99,9 @@ final class SessionStore {
     }
 
     func requestRole(_ role: UserRole) async {
-        guard let user = currentUser else { return }
+        // Only players can apply, with one request at a time.
+        guard let user = currentUser, user.role == .player, user.pendingRoleRequest == nil,
+              role.requiresApproval else { return }
         await run {
             let updated = try await self.auth.requestRole(role, for: user)
             self.currentUser = updated

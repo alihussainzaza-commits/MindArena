@@ -125,6 +125,7 @@ struct QuizPracticeResultView: View {
                 MetricTile(count: result.points, label: "Points", icon: "star")
                 MetricTile(count: result.xp, sign: "+", label: "XP", icon: "bolt")
             }
+            if let note = XPEngine.replayNote(timesPlayed: result.timesPlayed) { InfoNote(text: note, icon: "bolt") }
             InfoNote(text: "Rank unchanged")
             PrimaryButton("Play again", icon: "arrow.clockwise", action: onPlayAgain)
             SecondaryButton("Done", action: onDone)

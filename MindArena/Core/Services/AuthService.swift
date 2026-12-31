@@ -51,7 +51,7 @@ struct RoleUpdate: Equatable, Sendable {
 // Firebase directly, so we can swap the real version in later.
 protocol AuthServiceProtocol: Sendable {
     func signIn(email: String, password: String) async throws -> AppUser
-    func signUp(displayName: String, email: String, password: String, role: UserRole, birthDate: Date) async throws -> AppUser
+    func signUp(displayName: String, email: String, password: String, birthDate: Date) async throws -> AppUser
     func signInGuest(roomCode: String, nickname: String) async throws -> AppUser
     func sendPasswordReset(email: String) async throws
     func requestRole(_ role: UserRole, for user: AppUser) async throws -> AppUser
@@ -88,7 +88,7 @@ struct MockAuthService: AuthServiceProtocol {
         return SeedData.player
     }
 
-    func signUp(displayName: String, email: String, password: String, role: UserRole, birthDate: Date) async throws -> AppUser {
+    func signUp(displayName: String, email: String, password: String, birthDate: Date) async throws -> AppUser {
         try await Task.sleep(for: .milliseconds(300))
         guard (2...30).contains(displayName.trimmingCharacters(in: .whitespaces).count) else {
             throw AuthError.invalidDisplayName
@@ -97,14 +97,11 @@ struct MockAuthService: AuthServiceProtocol {
         guard password.count >= 8 else { throw AuthError.weakPassword }
         guard email.contains("@"), !email.hasPrefix("taken@") else { throw AuthError.duplicateEmail }
 
-        // Creators and hosts start as a normal player with a request waiting.
-        let grantedRole: UserRole = role.requiresApproval ? .player : role
         return AppUser(
             id: UUID().uuidString,
             displayName: displayName,
             email: email,
-            role: grantedRole,
-            pendingRoleRequest: role.requiresApproval ? role : nil,
+            role: .player,
             level: 1, totalXP: 0, weeklyXP: 0, weeklyRank: 0,
             prefs: UserPrefs(ageRange: AgeRange(age: AgeRule.age(bornOn: birthDate)))
         )

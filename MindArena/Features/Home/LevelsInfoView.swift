@@ -47,6 +47,7 @@ struct LevelsInfoView: View {
                     bullet("Multiplayer", "\(XPEngine.perCorrectMultiplayer) XP per right answer, plus your place: \(placementText).")
                     bullet("Private rooms", "\(XPEngine.privateRoomPercent)% of the multiplayer XP.")
                     bullet("Same players", "After \(XPEngine.maxGamesTogether) room games with the same player in 24 hours, games with them give no XP.")
+                    bullet("Playing a quiz again", "\(replayText) of the XP. Tournaments and random mixes always give the full XP.")
                     bullet("Practice and Atlas", "\(XPEngine.perCorrectPractice) XP per right answer, plus \(XPEngine.practiceBase). Doesn't change your rank.")
                     bullet("Mini-games", "\(XPEngine.miniGameComplete) XP, or \(XPEngine.miniGamePerfect) if perfect.")
                     bullet("Tournament champion", "\(XPEngine.championBonus) XP and a badge.")
@@ -67,6 +68,15 @@ struct LevelsInfoView: View {
         let places = ["1st", "2nd", "3rd"]
         let top = zip(places, XPEngine.placementBonuses).map { "\($0) \($1)" }
         return (top + ["4th+ \(XPEngine.otherPlacementBonus)", "Draw \(XPEngine.drawBonus)"]).joined(separator: " · ")
+    }
+
+    // e.g. "2nd time 50% · 3rd time 25% · 4th time and later 10%"
+    private var replayText: String {
+        let percents = XPEngine.replayPercents
+        return percents.indices.dropFirst().map { index in
+            let time = FirestoreProgressService.ordinal(index + 1)
+            return "\(time) time\(index == percents.count - 1 ? " and later" : "") \(percents[index])%"
+        }.joined(separator: " · ")
     }
 
     // A titled card with a list of points inside.

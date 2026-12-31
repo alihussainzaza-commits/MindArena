@@ -18,7 +18,7 @@ private final class FakeAuth: AuthServiceProtocol, @unchecked Sendable {
     init(saved: AppUser? = nil) { self.saved = saved }
 
     func signIn(email: String, password: String) async throws -> AppUser { try #require(saved) }
-    func signUp(displayName: String, email: String, password: String, role: UserRole, birthDate: Date) async throws -> AppUser {
+    func signUp(displayName: String, email: String, password: String, birthDate: Date) async throws -> AppUser {
         try #require(saved)
     }
     func signInGuest(roomCode: String, nickname: String) async throws -> AppUser {
@@ -148,7 +148,7 @@ struct SessionTests {
         let store = SessionStore(auth: auth, defaults: defaults)
         await store.signIn(email: "t@test.com", password: "12345678")
         #expect(!store.isNewPlayer)
-        await store.signUp(displayName: "Test", email: "t@test.com", password: "12345678", role: .player, birthDate: .distantPast)
+        await store.signUp(displayName: "Test", email: "t@test.com", password: "12345678", birthDate: .distantPast)
         #expect(store.isNewPlayer)
         store.finishWelcome()
         #expect(!store.isNewPlayer)

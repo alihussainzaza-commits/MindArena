@@ -68,9 +68,13 @@ Every level has its own title, badge and unlock. Anything locked can't be used b
 | Mini-games | 40, or 60 without a mistake |
 | Weekly challenge | 100 |
 
+Playing the same quiz again gives less XP: 50% the second time, 25% the third time and 10% after that. Tournaments and random mixes always give the full XP.
+
 Practice XP counts for levels but not for the weekly leaderboard.
 
 ## Roles and demo accounts
+
+Everyone signs up as a player. Players can apply to be a Quiz Creator or Challenge Host in their profile, and an admin decides.
 
 | Role | Can do | Demo account |
 |---|---|---|
