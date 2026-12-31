@@ -39,6 +39,9 @@ struct MemoryGameView: View {
         }
         .maScreenBackground()
         .screenTitle("Memory")
+        // The back button asks first while a game is running.
+        .asksBeforeGoingBack(isActive: model.result == nil, title: "Leave the game?",
+                             message: "This game won't be saved.")
         .onChange(of: model.result) { _, result in
             if let result { session.addXP(result.xp) }
         }

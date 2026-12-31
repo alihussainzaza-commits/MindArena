@@ -58,6 +58,10 @@ struct MatchFlowView: View {
     @State private var model: MatchResultsViewModel
     @State private var link: RoomMatchLink
     @State private var path: [MatchRoute] = []
+    @State private var isLeaving = false
+
+    // Asks before leaving only while the questions are still running.
+    private var isPlaying: Bool { !link.isEnded && path.isEmpty }
 
     init(room: GameRoom, playerID: String = "") {
         self.room = room
@@ -70,9 +74,11 @@ struct MatchFlowView: View {
             LiveMatchView(room: room, link: link)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Leave game") { dismiss() }
+                        Button("Leave game") { if isPlaying { isLeaving = true } else { dismiss() } }
                     }
                 }
+                .leaveGameSheet(isPresented: $isLeaving, isActive: isPlaying, title: "Leave the game?",
+                                message: LeaveGameSheet.liveRoomMessage(isLive: link.isLive)) { dismiss() }
                 .navigationDestination(for: MatchRoute.self) { route in
                     switch route {
                     case .results:

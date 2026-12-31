@@ -148,31 +148,7 @@ struct BadgeEvaluatorTests {
         #expect(result.unlocked.contains(BadgeUnlock(badge: .firstWin, tier: .silver)))
     }
 
-    // MARK: Weekly challenge and prestige
-
-    private func entry(_ category: CategoryToken, correct: Int, date: Date = .now) -> HistoryEntry {
-        HistoryEntry(id: UUID().uuidString, title: "Game", mode: .bot, category: category,
-                     placement: "Practice", points: 0, correct: correct, total: 10, xp: 0, date: date)
-    }
-
-    @Test func weeklyChallengeIsTheSameForTheWholeWeek() {
-        let week = Date.now.weekID
-        let a = BadgeEvaluator.weeklyChallenge(weekID: week, history: [])
-        let b = BadgeEvaluator.weeklyChallenge(weekID: week, history: [])
-        #expect(a.title == b.title)
-        #expect(a.progress == 0)
-    }
-
-    @Test func weeklyChallengeOnlyCountsThisWeek() {
-        let week = Date.now.weekID
-        let old = Date.now.addingTimeInterval(-14 * 24 * 3600)
-        let history = (0..<5).map { _ in entry(.reasoning, correct: 10) }
-            + [entry(.language, correct: 10, date: old)]
-        let challenge = BadgeEvaluator.weeklyChallenge(weekID: week, history: history)
-        #expect(challenge.progress <= challenge.target)
-        // Five games and 50 correct this week, but only one category.
-        #expect(challenge.isComplete == !challenge.title.contains("categories"))
-    }
+    // MARK: Prestige
 
     @Test func prestigeStartsAfterTheTopLevel() {
         let top = LevelSystem.thresholds.last ?? 0

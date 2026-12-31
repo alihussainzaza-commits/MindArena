@@ -143,21 +143,41 @@ struct GameRecorder {
         (savedWeek == week ? saved : 0) + xp
     }
 
-    // Gives the challenge reward once per week, the first time it's complete.
+    // Gives the reward of each weekly challenge once, the first time it's complete,
+    // and a bonus when all four are done. The ids already paid are saved on the profile.
     private func checkWeeklyChallenge() async {
         let week = Date.now.weekID
-        let data = (try? await userRef.getDocument())?.data() ?? [:]
-        guard data["challengeWeek"] as? String != week else { return }
-        guard let history = try? await FirestoreProgressService().history() else { return }
-        let challenge = BadgeEvaluator.weeklyChallenge(weekID: week, history: history)
-        guard challenge.isComplete else { return }
-        let reward = BadgeEvaluator.WeeklyChallenge.rewardXP
-        let total = (data["totalXP"] as? Int ?? 0) + reward
-        try? await userRef.updateData(["challengeWeek": week, "totalXP": total, "level": LevelSystem.level(for: total)])
-        await NotificationSender.send(to: userRef.documentID, icon: "flag.checkered",
-                                      title: "Weekly challenge complete",
-                                      body: "\(challenge.title) · +\(reward) XP")
-        await notifyLevelUp(from: total - reward, adding: reward)
+        guard let data = (try? await userRef.getDocument())?.data(),
+              let history = try? await FirestoreProgressService().weekHistory() else { return }
+        let challenges = WeeklyChallenges.challenges(weekID: week, history: history)
+        var claimed = Self.claimedChallenges(saved: data, week: week)
+        var total = data["totalXP"] as? Int ?? 0
+
+        var rewards = challenges.filter { $0.isComplete && !claimed.contains($0.id) }
+            .map { (id: $0.id, xp: $0.rewardXP, title: "Weekly challenge complete", body: $0.title) }
+        if challenges.allSatisfy(\.isComplete) && !claimed.contains(WeeklyChallenges.sweepID) {
+            rewards.append((id: WeeklyChallenges.sweepID, xp: WeeklyChallenges.sweepBonusXP,
+                            title: "All weekly challenges done", body: "Clean sweep bonus"))
+        }
+        // One save per reward, so a single save never adds more xp than the rules allow.
+        for reward in rewards {
+            claimed.append(reward.id)
+            let before = total
+            total += reward.xp
+            do {
+                try await userRef.updateData(["challengeWeek": week, "challengesClaimed": claimed,
+                                              "totalXP": total, "level": LevelSystem.level(for: total)])
+            } catch { return }
+            await NotificationSender.send(to: userRef.documentID, icon: "flag.checkered",
+                                          title: reward.title, body: "\(reward.body) · +\(reward.xp) XP")
+            await notifyLevelUp(from: before, adding: reward.xp)
+        }
+    }
+
+    // The challenges already paid this week. A new week starts with none.
+    static func claimedChallenges(saved: [String: Any], week: String) -> [String] {
+        guard saved["challengeWeek"] as? String == week else { return [] }
+        return saved["challengesClaimed"] as? [String] ?? []
     }
 
     // One notification for each level passed, so no reward is missed.

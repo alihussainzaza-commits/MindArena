@@ -56,11 +56,11 @@ enum DemoPlayers {
     // can never disagree. Every player has their own skill and speed.
     static func answer(player: String, game: String, round: Int = 1, index: Int, difficulty: Difficulty,
                        timerSeconds: Int, facesRealPlayer: Bool, settings: DemoSettings) -> Answer {
-        var person = SeededGenerator("\(game)|\(player)")
+        var person = SeededGenerator(seed: "\(game)|\(player)")
         let skill = Double.random(in: 0.45...0.9, using: &person)
         let pace = Double.random(in: 4...11, using: &person)
 
-        var question = SeededGenerator("\(game)|\(player)|\(round)|\(index)")
+        var question = SeededGenerator(seed: "\(game)|\(player)|\(round)|\(index)")
         let harder = switch difficulty {
         case .easy: 0.08
         case .medium: 0.0
@@ -104,7 +104,7 @@ enum DemoPlayers {
                     if let next { moves.append(.answer(next)) }
                 } else {
                     // They don't all open the match in the same second.
-                    var generator = SeededGenerator("\(snapshot.tournament.id)|\(uid)|join\(round)")
+                    var generator = SeededGenerator(seed: "\(snapshot.tournament.id)|\(uid)|join\(round)")
                     let joinAt = state.roundStart.addingTimeInterval(.random(in: 0.5...5, using: &generator))
                     guard time >= joinAt, now <= state.roundStart.addingTimeInterval(TournamentSchedule.joinWindow) else { continue }
                     moves.append(.join(TournamentPlay(
@@ -140,25 +140,6 @@ enum DemoPlayers {
         guard next.results.count > play.results.count else { return nil }
         if next.results.count >= questions.count { next.finishedAt = now }
         return next
-    }
-}
-
-// Random numbers that are the same on every phone for the same text.
-struct SeededGenerator: RandomNumberGenerator {
-    private var state: UInt64
-
-    init(_ seed: String) {
-        // FNV-1a. Swift's own hashValue changes every time the app starts.
-        state = seed.utf8.reduce(0xcbf2_9ce4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }
-    }
-
-    mutating func next() -> UInt64 {
-        // SplitMix64
-        state &+= 0x9e37_79b9_7f4a_7c15
-        var z = state
-        z = (z ^ (z >> 30)) &* 0xbf58_476d_1ce4_e5b9
-        z = (z ^ (z >> 27)) &* 0x94d0_49bb_1331_11eb
-        return z ^ (z >> 31)
     }
 }
 

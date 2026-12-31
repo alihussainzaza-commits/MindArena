@@ -12,6 +12,10 @@ struct QuizPracticeView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var model: QuizPracticeViewModel
+    // How far the answer reveal is. Next shows once it's done.
+    @State private var reveal = RevealState()
+    // The question Next was tapped on, so more taps during the change do nothing.
+    @State private var movedOnFrom: String?
 
     init(quiz: QuizSummary, difficulty: Difficulty, service: QuizPracticeServiceProtocol? = nil) {
         _model = State(initialValue: QuizPracticeViewModel(quiz: quiz, difficulty: difficulty, service: service))
@@ -20,7 +24,7 @@ struct QuizPracticeView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: MASpacing.lg) {
+                VStack(alignment: .leading, spacing: model.result == nil ? MASpacing.md : MASpacing.lg) {
                     if let result = model.result {
                         QuizPracticeResultView(result: result,
                                                onPlayAgain: { model.restart() },
@@ -42,9 +46,15 @@ struct QuizPracticeView: View {
             }
             .modifier(AnswerMoments(phase: model.phase, selected: model.selected,
                                     correctIndex: model.question?.correctIndex, scroll: proxy))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if model.result == nil, let question = model.question { bottomBar(question) }
+            }
         }
         .maScreenBackground()
         .screenTitle(model.quiz.title)
+        // The back button asks first while the quiz is running.
+        .asksBeforeGoingBack(isActive: model.result == nil && model.question != nil,
+                             title: "Leave the quiz?", message: "This quiz won't be saved.")
         .task { await model.load() }
         .task { await model.run() }
         .onChange(of: model.result) { _, result in
@@ -69,35 +79,21 @@ struct QuizPracticeView: View {
                        isStopped: model.phase != .choosing)
             .id(AnswerMoments.topID)
 
-        QuestionCard(question: question)
-
-        AnswerGrid(question: question,
-                   state: { model.phase.state(of: $0, selected: model.selected, correct: question.correctIndex) },
-                   onSelect: { model.select($0) })
-
-        VStack(alignment: .leading, spacing: MASpacing.lg) {
-            switch model.phase {
-            case .choosing:
-                PrimaryButton("Submit", icon: "checkmark", isEnabled: model.selected != nil) {
-                    model.submit()
-                }
-            case .locked(let choice, let points):
-                AnswerFeedbackCard(outcome: choice == question.correctIndex ? .correct(points: points) : .wrong,
-                                   question: question) { EmptyView() }
-                nextButton
-            case .timedOut:
-                AnswerFeedbackCard(outcome: .timedOut(message: "No answer, 0 points."),
-                                   question: question) { EmptyView() }
-                nextButton
-            }
-        }
-        .id(AnswerMoments.feedbackID)
+        QuestionStage(question: question, phase: model.phase, selected: model.selected, reveal: $reveal,
+                      onTap: { model.tap($0) }) { EmptyView() }
     }
 
-    private var nextButton: some View {
-        PrimaryButton(model.isLastQuestion ? (model.isSaving ? "Saving…" : "Results") : "Next",
-                      icon: "arrow.right", isEnabled: !model.isSaving) {
-            Task { await model.next() }
+    // Always visible at the bottom. Only the player's tap moves on.
+    private func bottomBar(_ question: LiveQuestion) -> some View {
+        QuestionBottomBar(isRevealed: reveal.stage(for: question.id) == .done) {
+            AnswerHint(hasPick: model.selected != nil)
+        } revealed: {
+            PrimaryButton(model.isLastQuestion ? (model.isSaving ? "Saving…" : "Results") : "Next",
+                          icon: "arrow.right", isEnabled: !model.isSaving && movedOnFrom != question.id) {
+                guard movedOnFrom != question.id else { return }
+                movedOnFrom = question.id
+                Task { await model.next() }
+            }
         }
     }
 }

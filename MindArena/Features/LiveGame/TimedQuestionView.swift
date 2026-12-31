@@ -12,6 +12,11 @@ import SwiftUI
 struct TimedQuestionView<FinishButton: View>: View {
     @State private var model: TimedQuestionViewModel
     @ReducedMotion private var reduceMotion
+    @State private var isLeaving = false
+    // How far the answer reveal is. What comes next shows once it's done.
+    @State private var reveal = RevealState()
+    // The question Next was tapped on, so more taps do nothing.
+    @State private var movedOnFrom: String?
     let onLeave: () -> Void
     @ViewBuilder let finishButton: () -> FinishButton
 
@@ -28,7 +33,7 @@ struct TimedQuestionView<FinishButton: View>: View {
             case .online:
                 questionScreen
             case .reconnecting(let attempt):
-                ConnectionLostView(model: model, attempt: attempt, onLeave: leave)
+                ConnectionLostView(model: model, attempt: attempt, onLeave: { isLeaving = true })
             case .rejoined:
                 RejoinedView(model: model)
             case .expired:
@@ -54,6 +59,9 @@ struct TimedQuestionView<FinishButton: View>: View {
                 }
             }
         }
+        .leaveGameSheet(isPresented: $isLeaving, isActive: !model.isFinished && model.connection != .expired,
+                        title: "Leave the game?",
+                        message: LeaveGameSheet.liveRoomMessage(isLive: model.isHostDriven), onLeave: leave)
         .task { await model.load() }
         .task { await model.run() }
         .onDisappear { model.leave() }
@@ -70,10 +78,14 @@ struct TimedQuestionView<FinishButton: View>: View {
                 .modifier(AnswerMoments(phase: model.phase, selected: model.selected,
                                         correctIndex: model.question?.correctIndex, scroll: proxy))
         }
+        // Live rooms only: says when another player drops or comes back.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if model.isHostDriven { ConnectionBanner(notice: model.link?.connectionNotice) }
+        }
     }
 
     private var questionContent: some View {
-        RoomScreen(navigationTitle: model.room.name, spacing: MASpacing.lg) {
+        RoomScreen(navigationTitle: model.room.name, spacing: MASpacing.md) {
             QuestionHeader(index: min(model.index, max(model.questions.count, 1) - 1), count: max(model.questions.count, 1),
                            score: model.score, secondsLeft: model.hasTimer ? model.timeLeft : nil,
                            totalSeconds: model.timerSeconds, isStopped: model.isFrozen || model.phase != .choosing)
@@ -91,74 +103,55 @@ struct TimedQuestionView<FinishButton: View>: View {
             }
 
             if let question = model.question {
-                QuestionCard(question: question, label: "\(question.category.name) · \(question.difficulty.title)")
-
-                AnswerGrid(question: question,
-                           state: { model.phase.state(of: $0, selected: model.selected, correct: question.correctIndex) },
-                           onSelect: { model.select($0) })
-
-                VStack(alignment: .leading, spacing: MASpacing.lg) { feedback(for: question) }
-                    .id(AnswerMoments.feedbackID)
+                QuestionStage(question: question, label: "\(question.category.name) · \(question.difficulty.title)",
+                              phase: model.phase, selected: model.selected,
+                              timedOutMessage: model.answerWasLate ? "Too late, 0 points." : "No answer, 0 points.",
+                              reveal: $reveal, onTap: { model.tap($0) }) { EmptyView() }
             } else {
                 LoadingView(text: model.questionsFailed ? "Couldn't load. Trying again…" : "Loading…")
             }
         }
+        // Always at the bottom, so the result never needs scrolling to find what comes next.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let question = model.question { bottomBar(question) }
+        }
     }
 
-    // MARK: Feedback under the answers
+    // MARK: Under the answers
 
-    @ViewBuilder
-    private func feedback(for question: LiveQuestion) -> some View {
-        switch model.phase {
-        case .choosing:
-            VStack(spacing: MASpacing.sm) {
-                PrimaryButton("Submit", icon: "checkmark", isEnabled: model.selected != nil && !model.isFrozen) {
-                    model.submit()
-                }
-                Text(model.selected == nil ? "Pick an answer" : "\(model.answeredCount) of \(model.totalPlayers) answered")
+    private func bottomBar(_ question: LiveQuestion) -> some View {
+        QuestionBottomBar(isRevealed: reveal.stage(for: question.id) == .done) {
+            VStack(spacing: MASpacing.xs) {
+                AnswerHint(hasPick: model.selected != nil && !model.isFrozen)
+                Text(model.isHostDriven ? "\(model.answeredCount) of \(model.totalPlayers) answered"
+                                        : "Faster answers score more.")
                     .font(MAFont.caption)
                     .foregroundStyle(Color.ma.textMuted)
-                if model.hasTimer { InfoNote(text: "Faster answers score more.", icon: "bolt") }
             }
-        case .locked(let choice, let points):
-            AnswerFeedbackCard(outcome: choice == question.correctIndex ? .correct(points: points) : .wrong,
-                               question: question) { totalScore }
-            nextButton
-        case .timedOut:
-            AnswerFeedbackCard(outcome: .timedOut(message: model.answerWasLate
-                                                  ? "Too late, 0 points."
-                                                  : "No answer, 0 points."),
-                               question: question) { totalScore }
-            nextButton
+        } revealed: {
+            nextButton(question)
         }
-    }
-
-    private var totalScore: some View {
-        HStack {
-            Text("Score")
-                .foregroundStyle(Color.ma.textMuted)
-            Spacer()
-            Text(model.score.formatted())
-                .fontWeight(.bold)
-                .monospacedDigit()
-                .foregroundStyle(Color.ma.textPrimary)
-        }
-        .font(MAFont.body)
     }
 
     @ViewBuilder
-    private var nextButton: some View {
+    private func nextButton(_ question: LiveQuestion) -> some View {
         if model.isHostDriven && !model.isFinished {
-            // In a live room the host starts the next question for everyone.
-            Label("Waiting for the host…", systemImage: "hourglass")
+            // In a live room the host starts the next question for everyone, once all have
+            // answered or the time is up, after the result time the host chose.
+            Label(model.isQuestionOpen ? "Waiting for the other players…" : "The next question is coming…",
+                  systemImage: "hourglass")
                 .font(MAFont.caption.weight(.medium))
                 .foregroundStyle(Color.ma.textMuted)
                 .symbolEffect(.pulse, isActive: !reduceMotion)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: 50)
         } else if model.isLastQuestion || model.isFinished {
             finishButton()
         } else {
-            PrimaryButton("Next", icon: "arrow.right") { model.nextQuestion() }
+            PrimaryButton("Next", icon: "arrow.right", isEnabled: movedOnFrom != question.id) {
+                guard movedOnFrom != question.id else { return }
+                movedOnFrom = question.id
+                model.nextQuestion()
+            }
         }
     }
 }
@@ -183,7 +176,7 @@ struct AnswerOptionButton: View {
         Button(action: action) {
             Group {
                 if isTile {
-                    VStack(alignment: .leading, spacing: MASpacing.md) {
+                    VStack(alignment: .leading, spacing: MASpacing.sm) {
                         HStack {
                             letterBox
                             Spacer()
@@ -192,7 +185,7 @@ struct AnswerOptionButton: View {
                         Spacer(minLength: 0)
                         words
                     }
-                    .frame(maxWidth: .infinity, minHeight: 74, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .topLeading)
                 } else {
                     HStack(spacing: MASpacing.md) {
                         letterBox
@@ -224,8 +217,10 @@ struct AnswerOptionButton: View {
             view.scaleEffect(scale)
         } keyframes: { _ in
             KeyframeTrack {
-                SpringKeyframe(1.06, duration: 0.14)
-                SpringKeyframe(1, duration: 0.3)
+                // Presses in, then a small pop.
+                SpringKeyframe(0.97, duration: 0.08)
+                SpringKeyframe(1.04, duration: 0.14)
+                SpringKeyframe(1, duration: 0.25)
             }
         }
         .onChange(of: state) { _, new in
@@ -236,12 +231,12 @@ struct AnswerOptionButton: View {
         .accessibilityLabel("\(letter). \(text)")
         .accessibilityValue(accessibilityState)
         .accessibilityAddTraits(state == .selected ? .isSelected : [])
-    }
+            }
 
     private var letterBox: some View {
         Text(letter)
             .font(MAFont.section)
-            .frame(width: 34, height: 34)
+            .frame(width: isTile ? 28 : 34, height: isTile ? 28 : 34)
             .background(isFilled ? tint : Color.ma.bgHighlight, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .foregroundStyle(isFilled ? Color.ma.textOnPrimary : Color.ma.textPrimary)
     }
@@ -352,10 +347,10 @@ struct AnswerMoments: ViewModifier {
             }
             .onChange(of: phase) { _, new in
                 playSound(for: new)
-                let isNewQuestion = new == .choosing
+                // The result now fits on the same screen, so it only scrolls back up for a new question.
+                guard new == .choosing else { return }
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
-                    scroll.scrollTo(isNewQuestion ? Self.topID : Self.feedbackID,
-                                    anchor: isNewQuestion ? .top : .bottom)
+                    scroll.scrollTo(Self.topID, anchor: .top)
                 }
             }
     }

@@ -32,6 +32,8 @@ extension View {
 final class ProgressViewModel {
     private(set) var badges: [BadgeProgress] = []
     private(set) var history: [HistoryEntry] = []
+    // Every game of this week, for the challenges.
+    private(set) var weekGames: [HistoryEntry] = []
     private(set) var state: LoadState = .loading
 
     enum LoadState { case loading, ready, failed }
@@ -47,10 +49,11 @@ final class ProgressViewModel {
     var practice: [HistoryEntry] { history.filter(\.mode.isPractice) }
     var earnedCount: Int { badges.filter(\.isEarned).count }
 
-    // This week's challenge, worked out from the saved history.
-    var challenge: BadgeEvaluator.WeeklyChallenge {
-        BadgeEvaluator.weeklyChallenge(weekID: Date.now.weekID, history: history)
+    // This week's four challenges, worked out from the saved history.
+    var challenges: [WeeklyChallenge] {
+        WeeklyChallenges.challenges(weekID: Date.now.weekID, history: weekGames)
     }
+    var completedChallenges: Int { challenges.filter(\.isComplete).count }
 
     // The unearned badge the player is closest to.
     var nextBadge: BadgeProgress? {
@@ -77,6 +80,9 @@ final class ProgressViewModel {
         do {
             let badges = try await service.badges()
             history = try await service.history()
+            // The newest 50 games still work if this one fails.
+            let week = Date.now.weekID
+            weekGames = (try? await service.weekHistory()) ?? history.filter { $0.date.weekID == week }
             self.badges = badges
             state = .ready
             return true
@@ -271,24 +277,56 @@ struct ProgressHomeView: View {
     }
 
     private var challengeCard: some View {
-        let challenge = model.challenge
+        let challenges = model.challenges
+        let allDone = model.completedChallenges == challenges.count
         return VStack(alignment: .leading, spacing: MASpacing.md) {
-            RoomSectionHeader(title: "Weekly challenge")
-            CardView(fill: challenge.isComplete ? Color.ma.bgSelected : Color.ma.bgSurface) {
+            HStack {
+                RoomSectionHeader(title: "Weekly challenges")
+                Spacer()
+                Text(WeeklyChallenges.timeLeftText())
+                    .font(MAFont.caption)
+                    .foregroundStyle(Color.ma.textMuted)
+            }
+            VStack(spacing: MASpacing.sm) {
+                ForEach(challenges) { WeeklyChallengeRow(challenge: $0) }
+            }
+            Label(allDone
+                  ? "Clean sweep! +\(WeeklyChallenges.sweepBonusXP) XP bonus. New challenges on Monday."
+                  : "\(model.completedChallenges) of \(challenges.count) done · finish all for +\(WeeklyChallenges.sweepBonusXP) XP",
+                  systemImage: allDone ? "checkmark.seal.fill" : "flag.checkered")
+                .font(MAFont.caption.weight(.medium))
+                .foregroundStyle(allDone ? Color.ma.gold : Color.ma.textLink)
+        }
+    }
+}
+
+// One weekly challenge with its progress and reward.
+struct WeeklyChallengeRow: View {
+    let challenge: WeeklyChallenge
+
+    var body: some View {
+        CardView(fill: challenge.isComplete ? Color.ma.bgSelected : Color.ma.bgSurface) {
+            HStack(alignment: .top, spacing: MASpacing.md) {
+                Image(systemName: challenge.isComplete ? "checkmark.seal.fill" : challenge.icon)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(challenge.isComplete ? Color.ma.gold : Color.ma.textLink)
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: MASpacing.sm) {
-                    Label(challenge.title, systemImage: challenge.isComplete ? "checkmark.seal.fill" : "flag.checkered")
+                    Text(challenge.title)
                         .font(MAFont.rowTitle)
                         .foregroundStyle(Color.ma.textPrimary)
-                    ProgressBarView(value: Double(challenge.progress) / Double(challenge.target))
+                        .fixedSize(horizontal: false, vertical: true)
+                    ProgressBarView(value: challenge.fraction)
                     Text(challenge.isComplete
-                         ? "Done! +\(BadgeEvaluator.WeeklyChallenge.rewardXP) XP. New one on Monday."
-                         : "\(challenge.progress)/\(challenge.target) · +\(BadgeEvaluator.WeeklyChallenge.rewardXP) XP")
+                         ? "Done! +\(challenge.rewardXP) XP"
+                         : "\(challenge.progress.formatted())/\(challenge.target.formatted()) · +\(challenge.rewardXP) XP")
                         .font(MAFont.caption)
                         .foregroundStyle(Color.ma.textMuted)
                 }
             }
-            .accessibilityElement(children: .combine)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

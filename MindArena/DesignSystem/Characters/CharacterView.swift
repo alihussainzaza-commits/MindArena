@@ -237,13 +237,23 @@ struct PlayerBlob: View {
     var isOpen = false
     var crown: Color?
     var hasGoldRing = false
+    // Only the Atlas match sets this. nil keeps the usual smile.
+    var mood: Mood?
+
+    enum Mood { case neutral, happy, sad }
 
     var body: some View {
         UnevenRoundedRectangle(topLeadingRadius: size / 2, bottomLeadingRadius: size * 0.1,
                                bottomTrailingRadius: size * 0.1, topTrailingRadius: size / 2, style: .continuous)
             .fill(color)
             .frame(width: size, height: height ?? size)
-            .overlay(alignment: .top) { SmileFace(size: size * 0.62, isOpen: isOpen).padding(.top, size * 0.3) }
+            .overlay(alignment: .top) {
+                if let mood {
+                    MoodFace(size: size * 0.62, mood: mood).padding(.top, size * 0.3)
+                } else {
+                    SmileFace(size: size * 0.62, isOpen: isOpen).padding(.top, size * 0.3)
+                }
+            }
             .overlay {
                 if hasGoldRing {
                     UnevenRoundedRectangle(topLeadingRadius: size / 2, bottomLeadingRadius: size * 0.1,
@@ -259,6 +269,36 @@ struct PlayerBlob: View {
                 }
             }
             .accessibilityHidden(true)
+    }
+}
+
+// The player's face in the Atlas match: waiting, right or wrong.
+private struct MoodFace: View {
+    let size: CGFloat
+    let mood: PlayerBlob.Mood
+
+    var body: some View {
+        VStack(spacing: size * 0.16) {
+            HStack(spacing: size * 0.42) { eye; eye }
+            switch mood {
+            case .happy:
+                UnevenRoundedRectangle(bottomLeadingRadius: size, bottomTrailingRadius: size)
+                    .fill(Color.ma.textOnPrimary)
+                    .frame(width: size * 0.42, height: size * 0.2)
+            case .neutral:
+                Capsule().fill(Color.ma.textOnPrimary)
+                    .frame(width: size * 0.34, height: size * 0.09)
+            case .sad:
+                SmileShape(bend: -1)
+                    .stroke(Color.ma.textOnPrimary, style: StrokeStyle(lineWidth: size * 0.09, lineCap: .round))
+                    .frame(width: size * 0.42, height: size * 0.12)
+            }
+        }
+    }
+
+    private var eye: some View {
+        Circle().fill(Color.ma.textOnPrimary)
+            .frame(width: size * 0.2, height: size * 0.2)
     }
 }
 

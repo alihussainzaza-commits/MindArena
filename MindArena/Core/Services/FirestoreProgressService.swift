@@ -44,6 +44,18 @@ struct FirestoreProgressService: ProgressServiceProtocol {
         return try await load(latest).compactMap { Self.decode($0.data(), id: $0.documentID) }
     }
 
+    func weekHistory() async throws -> [HistoryEntry] {
+        guard isFirebaseReady, let userRef else { return try await MockProgressService.shared.weekHistory() }
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = .current
+        let start = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+        // A new week has no games yet, so an empty answer is fine here.
+        let snapshot = try await userRef.collection("history")
+            .whereField("date", isGreaterThanOrEqualTo: Timestamp(date: start))
+            .getDocuments()
+        return snapshot.documents.compactMap { Self.decode($0.data(), id: $0.documentID) }
+    }
+
     // Offline, Firestore answers with an empty list instead of an error.
     private func load(_ query: Query) async throws -> [QueryDocumentSnapshot] {
         let snapshot = try await query.getDocuments()

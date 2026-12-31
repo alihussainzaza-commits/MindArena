@@ -12,6 +12,8 @@ protocol ProgressServiceProtocol: Sendable {
     // Both throw when nothing could be loaded, so the screens can offer a retry.
     func badges() async throws -> [BadgeProgress]
     func history() async throws -> [HistoryEntry]
+    // Every game of this week, for the weekly challenges. history() stops at 50 games.
+    func weekHistory() async throws -> [HistoryEntry]
     // Saves a finished bot match so it shows in the practice history.
     // Returns the badges it unlocked, and throws if it couldn't be saved.
     func saveBotMatch(_ result: BotMatchResult, category: CategoryToken) async throws -> [BadgeUnlock]
@@ -24,6 +26,14 @@ protocol ProgressServiceProtocol: Sendable {
     func claimChampionRewards() async -> Int
     // The xp saved on the profile, or nil if it couldn't be read.
     func totalXP() async -> Int?
+}
+
+extension ProgressServiceProtocol {
+    // Test versions keep few games, so the normal history is enough.
+    func weekHistory() async throws -> [HistoryEntry] {
+        let week = Date.now.weekID
+        return try await history().filter { $0.date.weekID == week }
+    }
 }
 
 // MARK: - Test version

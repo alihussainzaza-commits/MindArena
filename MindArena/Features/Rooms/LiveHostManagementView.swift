@@ -21,7 +21,7 @@ final class LiveHostViewModel {
     var playerToRemove: RoomPlayer?
     var showEndConfirmation = false
 
-    // How long the right answer shows before the next question.
+    // How long the right answer shows in rooms saved before the host could choose.
     static let revealSeconds = 3
 
     private let service: RoomServiceProtocol
@@ -36,6 +36,11 @@ final class LiveHostViewModel {
     private(set) var offlineSecondsLeft = TimedQuestionViewModel.reserveSeconds
     // Players already written as left, so it's only sent once.
     private var markedLeft: Set<String> = []
+    // "Sara lost connection" and the like, for a host who only watches.
+    private var notices = ConnectionNotices()
+    private var currentNotice: ConnectionNotices.Notice?
+    // Offline we can't tell who else is connected, so nothing is shown.
+    var connectionNotice: ConnectionNotices.Notice? { isOffline || isFinished ? nil : currentNotice }
     // Answers of demo players that were already sent.
     private var demoSent: Set<String> = []
 
@@ -105,6 +110,7 @@ final class LiveHostViewModel {
         hostPresence.onReturn = { [weak self] droppedAt in
             await self?.cameBack(droppedAt: droppedAt)
         }
+        hostPresence.sendsBeat = true
         hostPresence.start()
         // If the app was closed mid-game the timer has to be moved on before it runs again.
         for _ in 0..<20 where !hostPresence.isReady {
@@ -155,6 +161,13 @@ final class LiveHostViewModel {
         }
     }
 
+    private func checkNotices() {
+        let next = notices.update(entries: presence.entries, players: room.players, removedIDs: room.removedIDs,
+                                  hostId: room.hostId, myId: room.hostId,
+                                  isEnded: isFinished || room.status == .ended, now: ServerClock.now).first
+        if next != currentNotice { currentNotice = next }
+    }
+
     // Ticks once a second until the match ends.
     private func run() async {
         var tick = 0
@@ -165,6 +178,7 @@ final class LiveHostViewModel {
                 // Offline we can't tell who else is connected, so nothing moves.
                 if isOffline { continue }
                 checkConnections()
+                checkNotices()
                 if isForfeit {
                     for id in markedLeft { await service.markLeft(playerID: id, in: room) }
                     endGame()
@@ -184,7 +198,8 @@ final class LiveHostViewModel {
             // Without a timer it waits for everyone, or for the host to skip.
             if (room.hasTimer && timeLeft == 0) || everyoneAnswered {
                 isMovingOn = true
-                try? await Task.sleep(for: .seconds(Self.revealSeconds))
+                // The host chose this for the room (3 s in older rooms).
+                try? await Task.sleep(for: .seconds(room.resultSeconds))
                 if !isPaused && !isFinished && hostPresence.isOnline { await nextQuestion() }
                 isMovingOn = false
             }
@@ -369,6 +384,9 @@ struct LiveHostManagementView: View {
                 }
                 .buttonStyle(.pressable)
             }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ConnectionBanner(notice: model.connectionNotice)
         }
         .sheet(isPresented: $showShare) {
             ShareRoomCodeView(room: model.room)
