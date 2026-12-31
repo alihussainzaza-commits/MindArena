@@ -60,7 +60,7 @@ struct QuestionHistory {
     private let key: String
     private let defaults: UserDefaults
     // More than the biggest category, so it never fills up with one game.
-    static let limit = 400
+    static let limit = 2000
 
     init(uid: String?, defaults: UserDefaults = .standard) {
         key = "seenQuestions.\(uid ?? "guest")"
