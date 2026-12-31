@@ -89,6 +89,12 @@ final class QuizPracticeViewModel {
         selected = choice
     }
 
+    // One tap sends the answer.
+    func tap(_ choice: Int) {
+        select(choice)
+        submit()
+    }
+
     func submit() {
         guard phase == .choosing, let selected, let question else { return }
         let isCorrect = selected == question.correctIndex

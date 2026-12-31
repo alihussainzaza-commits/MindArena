@@ -99,6 +99,10 @@ struct HostRoomSettingsView: View {
                 Picker("Answer timer", selection: $model.settings.timerSeconds) {
                     ForEach(RoomSettings.timerOptions, id: \.self) { Text("\($0) seconds").tag($0) }
                 }
+                // How long everyone sees the result before the next question.
+                Picker("Show the result for", selection: $model.settings.resultSeconds) {
+                    ForEach(RoomSettings.resultOptions, id: \.self) { Text("\($0) seconds").tag($0) }
+                }
                 Picker("Start mode", selection: $model.settings.startMode) {
                     ForEach(StartMode.allCases) { Text($0.title).tag($0) }
                 }

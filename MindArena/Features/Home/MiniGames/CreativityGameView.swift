@@ -38,6 +38,9 @@ struct CreativityGameView: View {
         .scrollDismissesKeyboard(.interactively)
         .maScreenBackground()
         .screenTitle("Creativity")
+        // The back button asks first while a game is running.
+        .asksBeforeGoingBack(isActive: model.result == nil, title: "Leave the game?",
+                             message: "This game won't be saved.")
         // Runs again on play again so the timer starts over.
         .task(id: model.round) { await model.runTimer() }
         .onChange(of: model.result) { _, result in

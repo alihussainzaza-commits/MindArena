@@ -29,6 +29,9 @@ final class PresenceService {
     var onReturn: ((Date?) async -> Void)?
     // True after the first connection is fully set up.
     private(set) var isReady = false
+    // In the match, also write lastBeat every 5 s, so the others notice a sudden drop sooner.
+    var sendsBeat = false
+    private var beatTask: Task<Void, Never>?
 
     private let roomId: String
     private let uid: String
@@ -83,6 +86,8 @@ final class PresenceService {
     // The match ended or the player left on purpose, so nobody has to wait 45 s for them.
     func stop() {
         isStopped = true
+        beatTask?.cancel()
+        beatTask = nil
         monitor.cancel()
         guard let connectedHandle else { return }
         connectedRef.removeObserver(withHandle: connectedHandle)
@@ -115,6 +120,24 @@ final class PresenceService {
         // Set up the "I dropped" message first, then say we're here.
         ref.onDisconnectSetValue(["online": false, "disconnectedAt": ServerValue.timestamp()])
         ref.setValue(["online": true, "lastSeen": ServerValue.timestamp()])
+        startBeat()
+    }
+
+    // Only for the "lost connection" banner, not for the 45 s seat.
+    private func startBeat() {
+        guard sendsBeat, beatTask == nil, !isStopped else { return }
+        beatTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard let self, !Task.isCancelled else { return }
+                // Never after stop(), so a removed entry isn't written again.
+                guard !isStopped else { return }
+                if isConnected && hasNetwork {
+                    // Not awaited, so a slow write never holds up the next beat.
+                    ref.updateChildValues(["lastBeat": ServerValue.timestamp()]) { _, _ in }
+                }
+            }
+        }
     }
 
     // The time the server saw us drop. This also works after the app was closed.
@@ -151,6 +174,8 @@ final class RoomPresenceWatcher {
     nonisolated struct Entry: Sendable {
         var online: Bool
         var disconnectedAt: Date?
+        // Written every 5 s by a phone in the match. Only used for the banner.
+        var lastBeat: Date? = nil
     }
 
     private(set) var entries: [String: Entry] = [:]
@@ -173,8 +198,10 @@ final class RoomPresenceWatcher {
             for case let child as DataSnapshot in snapshot.children {
                 let data = child.value as? [String: Any] ?? [:]
                 let milliseconds = (data["disconnectedAt"] as? NSNumber)?.doubleValue
+                let beat = (data["lastBeat"] as? NSNumber)?.doubleValue
                 found[child.key] = Entry(online: data["online"] as? Bool ?? false,
-                                         disconnectedAt: milliseconds.map { Date(timeIntervalSince1970: $0 / 1000) })
+                                         disconnectedAt: milliseconds.map { Date(timeIntervalSince1970: $0 / 1000) },
+                                         lastBeat: beat.map { Date(timeIntervalSince1970: $0 / 1000) })
             }
             Task { @MainActor in self?.entries = found }
         }

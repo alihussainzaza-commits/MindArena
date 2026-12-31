@@ -199,6 +199,12 @@ final class TournamentLiveModel {
         if phase == .choosing { selected = choice }
     }
 
+    // One tap sends the answer.
+    func tap(_ choice: Int) {
+        select(choice)
+        submit()
+    }
+
     func submit() {
         guard isAnswering, phase == .choosing, let selected, let question else { return }
         let left = questionEndsAt.timeIntervalSince(ServerClock.now)

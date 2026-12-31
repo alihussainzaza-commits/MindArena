@@ -83,6 +83,12 @@ final class TimedQuestionViewModel {
         othersAnswered + (phase == .choosing ? 0 : 1)
     }
 
+    // Live room: others can still answer, so the result time hasn't started yet.
+    var isQuestionOpen: Bool {
+        guard let link, isHostDriven else { return false }
+        return !link.isTimeUp && answeredCount < totalPlayers
+    }
+
     var progress: Double {
         guard !questions.isEmpty else { return 0 }
         return Double(index) / Double(questions.count)
@@ -95,6 +101,7 @@ final class TimedQuestionViewModel {
             // Tell the room we're here, and notice straight away if we drop.
             if !link.isHost {
                 let presence = PresenceService(roomId: room.id, uid: link.playerID)
+                presence.sendsBeat = true
                 presence.start()
                 self.presence = presence
             }
@@ -165,6 +172,7 @@ final class TimedQuestionViewModel {
     private func followHost() {
         guard let link else { return }
         link.checkHost()
+        link.checkPlayers()
         // The timer stays where it was until the host is back.
         if link.isHostAway { return }
         if link.questionIndex != index, questions.indices.contains(link.questionIndex) {
@@ -185,6 +193,12 @@ final class TimedQuestionViewModel {
     func select(_ choice: Int) {
         guard phase == .choosing, !isFrozen else { return }
         selected = choice
+    }
+
+    // One tap sends the answer.
+    func tap(_ choice: Int) {
+        select(choice)
+        submit()
     }
 
     func submit() {
