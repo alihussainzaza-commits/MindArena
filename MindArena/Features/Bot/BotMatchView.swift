@@ -20,8 +20,12 @@ struct BotFlowView: View {
     @Environment(SessionStore.self) private var session
     @State private var model: BotMatchViewModel
     @State private var path: [BotFlowRoute] = []
+    @State private var isLeaving = false
 
     private let setup: BotSetup
+
+    // Not while loading, on an error or after the match.
+    private var isPlaying: Bool { model.result == nil && model.question != nil }
 
     init(setup: BotSetup) {
         self.setup = setup
@@ -40,9 +44,12 @@ struct BotFlowView: View {
                 .id(ObjectIdentifier(model))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Leave") { dismiss() }
+                        // Asks first while the match is running.
+                        Button("Leave") { if isPlaying { isLeaving = true } else { dismiss() } }
                     }
                 }
+                .leaveGameSheet(isPresented: $isLeaving, isActive: isPlaying, title: "Leave the match?",
+                                message: "This match won't be saved.") { dismiss() }
                 .navigationDestination(for: BotFlowRoute.self) { route in
                     switch route {
                     case .results:

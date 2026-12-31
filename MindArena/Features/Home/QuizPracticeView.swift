@@ -45,6 +45,9 @@ struct QuizPracticeView: View {
         }
         .maScreenBackground()
         .screenTitle(model.quiz.title)
+        // The back button asks first while the quiz is running.
+        .asksBeforeGoingBack(isActive: model.result == nil && model.question != nil,
+                             title: "Leave the quiz?", message: "This quiz won't be saved.")
         .task { await model.load() }
         .task { await model.run() }
         .onChange(of: model.result) { _, result in

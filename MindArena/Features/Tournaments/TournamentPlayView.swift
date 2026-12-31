@@ -35,11 +35,9 @@ struct TournamentPlayView: View {
                 Button("Give up") { isLeaving = true }
             }
         }
-        .confirmationDialog("Give up this match?", isPresented: $isLeaving, titleVisibility: .visible) {
-            Button("Give up", role: .destructive) { model.leaveMatch() }
-        } message: {
-            Text("You'll be out of the tournament.")
-        }
+        .leaveGameSheet(isPresented: $isLeaving, isActive: model.play?.finishedAt == nil,
+                        title: "Give up this match?", message: "You'll be out of the tournament.",
+                        leaveTitle: "Give up") { model.leaveMatch() }
     }
 
     @ViewBuilder

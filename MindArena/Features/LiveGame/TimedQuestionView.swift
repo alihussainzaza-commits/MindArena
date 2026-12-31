@@ -12,6 +12,7 @@ import SwiftUI
 struct TimedQuestionView<FinishButton: View>: View {
     @State private var model: TimedQuestionViewModel
     @ReducedMotion private var reduceMotion
+    @State private var isLeaving = false
     let onLeave: () -> Void
     @ViewBuilder let finishButton: () -> FinishButton
 
@@ -28,7 +29,7 @@ struct TimedQuestionView<FinishButton: View>: View {
             case .online:
                 questionScreen
             case .reconnecting(let attempt):
-                ConnectionLostView(model: model, attempt: attempt, onLeave: leave)
+                ConnectionLostView(model: model, attempt: attempt, onLeave: { isLeaving = true })
             case .rejoined:
                 RejoinedView(model: model)
             case .expired:
@@ -54,6 +55,9 @@ struct TimedQuestionView<FinishButton: View>: View {
                 }
             }
         }
+        .leaveGameSheet(isPresented: $isLeaving, isActive: !model.isFinished && model.connection != .expired,
+                        title: "Leave the game?",
+                        message: LeaveGameSheet.liveRoomMessage(isLive: model.isHostDriven), onLeave: leave)
         .task { await model.load() }
         .task { await model.run() }
         .onDisappear { model.leave() }
